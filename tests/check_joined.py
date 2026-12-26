@@ -15,6 +15,7 @@ from check_v16_integrated import build
 
 def atomic(candidate, dynamic=False, multislot=False):
     """Setup and first fill together, including rollback after three token calls."""
+    differences = []
     cases = [(1, 1_000_001, True), (1, -999_999, True), (1, 0, False),
              (1, 500_000_000, False), (2, 1_000_001, True)]
     if dynamic:
@@ -38,6 +39,8 @@ def atomic(candidate, dynamic=False, multislot=False):
         print('atomic', n, size, len(ref[2]), ref[1], got[1], ref[-1], got[-1])
         assert (ref[1] is None) == expected and len(ref[4]) == 3
         assert ref[2:4] == got[2:4] and len(ref[2]) <= 1232
+        if ref[:-1] != got[:-1]:
+            differences.append(f"atomic capacity={n} size={size}")
         if n == 1:
             assert ref[:-1] == got[:-1], (n, size, ref[1], got[1])
             if size == 1_000_001:
@@ -48,6 +51,7 @@ def atomic(candidate, dynamic=False, multislot=False):
                 assert a[0] == b[0] and a[2:5] == b[2:5]
                 assert 'InstructionErrorCustom(9)' in a[1] and 'InstructionErrorCustom(2)' in b[1]
                 print('duplicate portfolio, rollback with differing errors', a[1], b[1])
+                differences.append("duplicate portfolio")
         elif multislot:
             assert ref[:-1] == got[:-1], (n, size, ref[1], got[1])
         elif dynamic:
@@ -58,6 +62,7 @@ def atomic(candidate, dynamic=False, multislot=False):
         else:
             # A real two-slot transaction must succeed in Rust but fail at InitMarket here.
             assert 'InstructionErrorCustom(5)' in got[1] and not got[4]
+    return differences
 
 
 if __name__ == '__main__':
@@ -82,5 +87,7 @@ if __name__ == '__main__':
     else:
         binary.write_bytes(candidate)
     independent()
-    atomic(candidate, dynamic, multislot)
+    differences = atomic(candidate, dynamic, multislot)
     replay(candidate, {tag: candidate for tag in (0, 1, 3, 9)}, stem + '-first-fill.csv', resize=args.positions)
+    if args.strict and differences:
+        raise SystemExit("Strict comparison failed for " + ", ".join(differences))

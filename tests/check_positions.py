@@ -9,7 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_multislot as opening
 from check_multislot import HEADER, STRIDE, trade, value, put
 
-IMAGE = "f71177fcfbef406832b7d37abd3f471f75c75ac3bdae88ab2558a4fc487ff3f7"
+IMAGE = "86e825c827376dfd689518dc1a208bcb1401b69bc9e1d0804e906e9deee72fd0"
+EXTENDED_TRANSCRIPT = "1d5e303a2bd8aa69b4da814f6096e5c1e51e89036c70c279227e2441d6e2ec71"
 RUST_TRANSCRIPT = "a0353d3707d3504aa6a96d31db830cb46edb6d711eda46eb0a69ac0c28cb7baa"
 MAX = 10**14
 LEG = 144
@@ -207,6 +208,27 @@ class Changes(opening.Replay):
                 self.validate(result, 6)
                 assert value(result[v.portfolio].data, 348, 8) == int(bool(extra))
 
+    def extended(self):
+        """The fixed prefix is required. Extra bytes remain outside position state."""
+        ops = opening.setup(3)
+        for left, right in ((1, 0), (0, 1), (7, 257)):
+            key = (left, right)
+            start = v.address_data(5)
+            for account, extra in ((v.portfolio, left), (v.peer_portfolio, right)):
+                start[account] = v.Account(10**9, b"\xa5" * (v.N + extra), v.program)
+            state = self.test(("extended-setup", key), start, ops, cpi=3)
+            self.validate(state, 1)
+            # Initialization clears the entire account, including the extension.
+            for dest, extra, marker in ((v.portfolio, left, 0x37), (v.peer_portfolio, right, 0x81)):
+                assert state[dest].data[v.N:] == bytes(extra)
+                state[dest] = v.patch(state[dest], v.N, bytes([marker]) * extra)
+            # model() rebuilds the prefix and carries forward the original suffix verbatim.
+            for delta in (1234, 500, -750, -984):
+                state = self.step(("suffix", key), state, 2, delta)
+            self.test(("extended-atomic", key), start, ops + [trade(2, 1234)], cpi=3)
+            self.test(("extended-rollback", key), start, ops + [trade(2, 1234), trade(3, 1)],
+                      success=False, cpi=3)
+
     def run(self):
         self.sequences()
         self.limits()
@@ -244,11 +266,19 @@ def main():
     print(dict(suite.counts), "positions transcript", digest, flush=True)
     if not args.reference_only:
         assert digest == RUST_TRANSCRIPT
+    extended = Changes(image, reference)
+    extended.extended()
+    ext_digest = extended.digest.hexdigest()
+    print(dict(extended.counts), "extended transcript", ext_digest, flush=True)
+    if not args.reference_only:
+        assert ext_digest == EXTENDED_TRANSCRIPT
     if args.validator:
-        checked = subprocess.run([str(args.validator.resolve())], input=suite.post, stdout=subprocess.PIPE, check=True)
-        summary = checked.stdout.decode().strip()
-        assert summary == "validated open={} trade={}".format(suite.counts["validated", 1], suite.counts["validated", 6])
-        print(summary)
+        for group in (suite, extended):
+            checked = subprocess.run([str(args.validator.resolve())], input=group.post, stdout=subprocess.PIPE, check=True)
+            summary = checked.stdout.decode().strip()
+            counts = group.counts
+            assert summary == "validated open={} trade={}".format(counts["validated", 1], counts["validated", 6])
+            print(summary)
     if not args.reference_only:
         previous = opening.Replay(image, reference, resize=True)
         previous.run()

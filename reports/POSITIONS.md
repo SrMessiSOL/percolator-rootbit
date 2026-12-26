@@ -8,6 +8,12 @@ conditions of [multi-slot opening](MULTISLOT.md). Each signed trade adds its
 quantity to A and subtracts it from B. Locate the position by asset and market
 ID in the portfolio. Never use an asset index as a portfolio index.
 
+A portfolio must contain at least the 9,419-byte V16 prefix. The initializer
+may clear a longer account. A trade must consume only the prefix, preserve
+every byte beyond it and keep the full account length. Test an extra byte on
+either side and distinct trailing data on both sides. Keep these cases
+separate from the original transcript.
+
 * Increasing and reducing preserve the physical leg. Recompute exposure from
   the final signed quantity. Charge fees on the absolute **change** at the
   effective mark. Round each step independently. Recompute risk on the absolute
@@ -48,9 +54,9 @@ It required manual sign handling in both the scan and the update.
 [Rootbit 4d04a78](https://github.com/SrMessiSOL/rootbit/blob/4d04a7848afe53b53f95217ae1a3a04452de0ff0/scale/SIGNED_RECORDS.md)
 allows the same quantity to be declared as i128 in fixed and variable
 regions. Independent sensor calibration tests exercise the full signed
-range. No protocol-specific compiler logic is involved. The signed build
-costs 648 additional bytes compared with the unsigned control on this
-bundle. Its typed entry compiled without falling back to legacy lowering.
+range. No protocol-specific compiler logic is involved. The initial signed
+build at 8728b2d cost 648 additional bytes compared with the unsigned
+control. Its typed entry compiled without falling back to legacy lowering.
 
 A close keeps the other physical indices intact. A direction reversal
 reattaches at the lowest free index after releasing the old one. Starting
@@ -73,8 +79,10 @@ custom 14. Exceeding only the latter returns custom 18.
 
 ### Results
 
-The compiled twelve-selector ELF is 747,000 bytes with SHA-256
-`f71177fcfbef406832b7d37abd3f471f75c75ac3bdae88ab2558a4fc487ff3f7`.
+The reviewed twelve-selector build uses `--positions --rust-transfers` and
+[Rootbit 80dc917](https://github.com/SrMessiSOL/rootbit/commit/80dc9171bcb5b9458848ef69276fa6fd2d1fc605).
+Its ELF is 747,032 bytes with SHA-256
+`86e825c827376dfd689518dc1a208bcb1401b69bc9e1d0804e906e9deee72fd0`.
 The Rust-only transcript has SHA-256
 `a0353d3707d3504aa6a96d31db830cb46edb6d711eda46eb0a69ac0c28cb7baa`.
 At 1,400,000 CU, [the suite](../tests/check_positions.py) matched all 373
@@ -91,23 +99,33 @@ observations, including 346 successes and 27 expected rejections.
 | Invalid data, permissions, margin and size rejections | 25 |
 | Combined transactions, two committed and two rolled back | 4 |
 
+At 8728b2d a 9,420-byte portfolio on either side passed setup and failed
+the first trade with custom 6. Rust accepted it. Declaring both accounts
+as prefixes uses the existing minimum-length check. The original
+opening-only control remains unchanged. A separate 21-case comparison
+covers one extra byte on either side and asymmetric 7- and 257-byte
+extensions. It includes initialization, nonzero trailing markers, position
+changes, setup plus a trade and a late rollback. The Rust-only digest is
+`1d5e303a2bd8aa69b4da814f6096e5c1e51e89036c70c279227e2441d6e2ec71`.
+
 The local host checked 74 initialization and 618 post-trade portfolio
-images. These are per-account checks on the same observations. The
-CI rebuilds the image, verifies the archived Rust transcript, repeats
-the 533 original opening cases and replays the mixed and budget controls.
+images for the original workload, plus 6 and 24 for extended accounts.
+These are per-account checks on the same observations. The CI rebuilds
+the image, verifies both Rust digests, repeats the 533 original opening
+cases and replays the mixed and budget controls.
 Live comparison against the upstream ELF and the host validator are
 separate local runs.
 
 | One signed transaction | Bytes | Rust CU | Rootbit CU |
 |---|---:|---:|---:|
-| Setup, open, increase, reduce, close | 1,143 | 610,768 | 180,471 |
-| Same sequence and reopen on another asset | 1,186 | 701,665 | 201,240 |
+| Setup, open, increase, reduce, close | 1,143 | 610,768 | 180,487 |
+| Same sequence and reopen on another asset | 1,186 | 701,665 | 201,260 |
 
 Both transactions include two deposits and insurance. A bad index or
 insufficient margin at the last instruction instead restored all accounts
 except the transaction fee. Costs are specific to these sequences.
 For the original setup with three distinct openings, this more general
-handler costs 163,998 CU versus 149,998 in the opening-only image.
+handler costs 164,010 CU versus 149,998 in the opening-only image.
 
 All 39 historical first fills and the three previously rejected second
 fills matched. The earlier opening-only build still reproduces its hash.
@@ -131,11 +149,14 @@ python -I tests/check_slot_reuse.py
 python -I tests/check_positions.py
 python -I tests/check_positions.py build --reference-only
 python -I tests/check_positions.py build --validator build/validate_initialization
-python -I tests/check_joined.py build --positions --strict --validator build/validate_initialization
+python -I tests/check_joined.py build --positions --validator build/validate_initialization
 python -I tests/check_v16_integrated.py build --positions --rust-transfers
-python -I -S tests/check_reports.py build/integrated-f71177fcfbef --joined
+python -I -S tests/check_reports.py build/integrated-86e825c82737 --joined
 ~~~
 
+Add `--strict` to the joined replay to fail on the known duplicate portfolio
+difference. Both programs roll back, but Rust returns custom 9 and the
+candidate returns custom 2. The earlier strict driver missed this mismatch.
 The integrated run intentionally reports failure for the eight historical
 differences. Run the report comparison separately. No real accounts or
 funds are involved. The fixed-clock, constant-mark assumptions exclude

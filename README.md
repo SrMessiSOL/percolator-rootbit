@@ -4,8 +4,10 @@
 
 The [position experiment](reports/POSITIONS.md) opens, increases, reduces,
 closes and reverses paired positions in manual markets. A close releases
-the leg for reuse without moving neighbors. The `--positions` build requires
-[Rootbit's checked i128 record views](https://github.com/SrMessiSOL/rootbit/blob/4d04a7848afe53b53f95217ae1a3a04452de0ff0/scale/SIGNED_RECORDS.md).
+the leg for reuse without moving neighbors. The recorded experiments use
+`--positions --rust-transfers` and
+[Rootbit's checked i128 record views](https://github.com/SrMessiSOL/rootbit/blob/80dc9171bcb5b9458848ef69276fa6fd2d1fc605/scale/SIGNED_RECORDS.md).
+Trading preserves bytes beyond the 9,419-byte portfolio prefix.
 The original nine-route build remains the default. All profiles are offline
 experiments. Prices and time stay fixed during position changes.
 
