@@ -13,7 +13,7 @@ from check_first_fill import replay, independent
 from check_v16_integrated import build
 
 
-def atomic(candidate, dynamic=False):
+def atomic(candidate, dynamic=False, multislot=False):
     """Setup and first fill together, including rollback after three token calls."""
     cases = [(1, 1_000_001, True), (1, -999_999, True), (1, 0, False),
              (1, 500_000_000, False), (2, 1_000_001, True)]
@@ -48,6 +48,8 @@ def atomic(candidate, dynamic=False):
                 assert a[0] == b[0] and a[2:5] == b[2:5]
                 assert 'InstructionErrorCustom(9)' in a[1] and 'InstructionErrorCustom(2)' in b[1]
                 print('duplicate portfolio, rollback with differing errors', a[1], b[1])
+        elif multislot:
+            assert ref[:-1] == got[:-1], (n, size, ref[1], got[1])
         elif dynamic:
             # The first fill still requires one slot. The failure must be at tag 6,
             # after the same three token calls. execute() verifies full rollback.
@@ -59,11 +61,15 @@ def atomic(candidate, dynamic=False):
 
 
 if __name__ == '__main__':
-    candidate = build(rust_transfers=True, joined=True, dynamic_market=args.dynamic_market)
+    dynamic = args.dynamic_market or args.multislot
+    candidate = build(rust_transfers=True, joined=True, dynamic_market=dynamic, multislot=args.multislot)
     print('combined', len(candidate), sha256(candidate).hexdigest())
     stem = 'joined-dynamic' if args.dynamic_market else 'joined'
     expected = ('60e6af7cc003be1dbadc60acf1c05ec8dcfb2914410d4c9ce262e00faf3d72a3' if args.dynamic_market
                 else 'e87ac75f481d7aa2f2da2404d94f50dbb4c598c6155ab6669bb0ef6402989b1f')
+    if args.multislot:
+        stem = 'joined-multislot'
+        expected = '8d5aa3b7ed1b093c3004b246d158b3835eac8106f24a8e0b90727488673f93a1'
     assert sha256(candidate).hexdigest() == expected
     binary = args.artifacts / (stem + '.so')
     if binary.exists():
@@ -71,5 +77,5 @@ if __name__ == '__main__':
     else:
         binary.write_bytes(candidate)
     independent()
-    atomic(candidate, args.dynamic_market)
+    atomic(candidate, dynamic, args.multislot)
     replay(candidate, {tag: candidate for tag in (0, 1, 3, 9)}, stem + '-first-fill.csv')

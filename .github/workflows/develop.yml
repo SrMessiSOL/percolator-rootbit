@@ -1,7 +1,7 @@
 name: V16 reference regressions
 on:
   push:
-    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market]
+    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: c8f3fdcc3656252bb5942227a65395951b9791f9
+          ref: 9f8ae880af25a4df3b39347ae70e7f4d37033f41
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -58,3 +58,7 @@ jobs:
         run: python -I port/tests/check_dynamic_market.py
       - name: Rebuild and replay both historical and both combined dispatch programs
         run: python -I port/tests/check_frozen.py --joined --dynamic-market
+      - name: Check independent slot routing with lighting fixtures
+        run: python -I port/tests/check_slot_routing.py
+      - name: Verify distinct-asset trading against the pinned Rust transcript
+        run: python -I port/tests/check_multislot.py

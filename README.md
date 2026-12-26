@@ -1,5 +1,13 @@
 # Percolator on Rootbit
 
+## Distinct-asset trading experiment
+
+The [multi-slot report](reports/MULTISLOT.md) covers a pair of portfolios
+opening positions in up to 14 distinct manual assets in one market with up to
+32 allocated slots. A 1,100-byte transaction combines setup and the first
+three openings. Repeated trades on an existing position remain unsupported.
+The original nine-route build remains the default.
+
 ## Local v4 experiment
 
 The [behavior contract and results](reports/BEHAVIOR.md) separate the original

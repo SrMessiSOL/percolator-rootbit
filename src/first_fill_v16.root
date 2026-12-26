@@ -5,9 +5,7 @@ include "extended_records.inc"
 include "market_header.inc"
 record Tally blockers:u64 materialized:u64 stale_certificates:u64 stale_accounts:u64
 record FreshAccount magic:u64 header:u64 group:pubkey identity:pubkey wallet:pubkey version:u32 authority:pubkey capital:u128 history:opaque184 bitmap:u64 active:u8 index:u32 market_id:u64 side:u8 quantity:i128 adl:u128 snapshots:opaque40 weight:u128 rest:opaque8474 equity:i128 initial:u128 maintenance:u128 deficit:u128 worst:u128 epochs:opaque32 certified_bitmap:u64 valid:u8 tail:opaque366
-input tag:u8 asset:u16 size_q:i128 reported:u64 requested:u64
-account signer_a signer
-account signer_b signer
+include "trade_signers.inc"
 account market mut owned ...MarketHeader profile:opaque512 id:u64 retired:u64 life:u8 raw:u64 effective:u64 funding_price:u64 asset_slot:u64 a_long:u128 a_short:u128 accumulators:opaque192 oi_long:u128 oi_short:u128 count_long:u64 count_short:u64 obligations:opaque32 weight_long:u128 weight_short:u128 residual:opaque114 budget_long:u128 budget_short:u128 other:opaque754
 account a mut owned ...FreshAccount
 account b mut owned ...FreshAccount
@@ -36,25 +34,7 @@ require market.a_long == 1000000000000000 else 34
 require market.a_short == 1000000000000000 else 34
 require is_zero(market, 1783, 192) == 1 else 34
 require is_zero(market, 1975, 226) == 1 else 34
-require market.locked == 0 else 17
-require market.stress == 0 else 17
-require market.stale == 0 else 17
-require is_zero(market, 981, 16) == 1 else 34
-require is_zero(market, 1021, 16) == 1 else 34
-require a.magic == market.magic else 29
-require b.magic == market.magic else 29
-require a.header == 131088 else 32
-require b.header == 131088 else 32
-require a.version == 1114113 else 26
-require b.version == 1114113 else 26
-require a.group == market.key else 26
-require b.group == market.key else 26
-require a.identity == a.key else 26
-require b.identity == b.key else 26
-require a.authority == signer_a.key else 25
-require b.authority == signer_b.key else 25
-require a.wallet == signer_a.key else 26
-require b.wallet == signer_b.key else 26
+include "trade_identity.inc"
 require a.bitmap == 0 else 34
 require b.bitmap == 0 else 34
 require market.current == clock_slot() else 17
@@ -87,39 +67,9 @@ require market.total + market.insurance == market.vault else 34
 require market.vault <= 10000000000000000 else 34
 require market.budget == market.insurance else 34
 require market.budget_long + market.budget_short == market.budget else 34
-require size_q != 0 else 24
-require size_q != -170141183460469231731687303715884105728 else 24
-var fee_bps:u64 = load64(market, 144)
-if requested > fee_bps
-    fee_bps = requested
-end
-require fee_bps <= load64(market, 566) else 24
-var delta:i128 = size_q
-if size_q < 0
-    delta = 0 - size_q
-end
-let magnitude:u128 = u128(delta)
-require magnitude <= 100000000000000 else 34
+include "trade_amount.inc"
 let notional:u128 = ceil_charge(magnitude, u128(market.effective), 1000000)
-let fee:u128 = ceil_charge(notional, u128(fee_bps), 10000)
-view risk = market.config[0] as Engine
-    var initial_req:u128 = notional * u128(risk.im_bps) / 10000
-    if initial_req < risk.im_floor
-        initial_req = risk.im_floor
-    end
-    var maintenance_req:u128 = notional * u128(risk.mm_bps) / 10000
-    if maintenance_req < risk.mm_floor
-        maintenance_req = risk.mm_floor
-    end
-endview
-require a.capital >= fee else 34
-require b.capital >= fee else 34
-a.capital = a.capital - fee
-b.capital = b.capital - fee
-let fees:u128 = fee * 2
-market.total = market.total - fees
-market.insurance = market.insurance + fees
-market.budget = market.budget + fees
+include "trade_charge.inc"
 market.budget_long = market.budget_long + fee
 market.budget_short = market.budget_short + fee
 view mut tally = market.counts[0] as Tally
