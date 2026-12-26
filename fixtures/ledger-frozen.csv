@@ -1,0 +1,752 @@
+group,tag,case,amount,original,candidate,accounts,cpi,original_cu,candidate_cu,matched
+prior,9,market1_two_funded,0,,,True,True,11712,8190,True
+fresh,9,market1_two_funded,0,,,True,True,12595,8703,True
+prior,9,market1_two_funded,1,,,True,True,20665,9572,True
+fresh,9,market1_two_funded,1,,,True,True,21548,10086,True
+prior,9,market1_two_funded,2,,,True,True,20665,9572,True
+fresh,9,market1_two_funded,2,,,True,True,21548,10086,True
+prior,9,market1_two_funded,7,,,True,True,20665,9572,True
+fresh,9,market1_two_funded,7,,,True,True,21548,10086,True
+prior,9,market1_two_funded,500000000,,,True,True,20665,9572,True
+fresh,9,market1_two_funded,500000000,,,True,True,21548,10086,True
+prior,9,market1_two_funded,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market1_two_funded,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market1_two_funded,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market1_two_funded,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market1_insured,0,,,True,True,11712,8188,True
+fresh,9,market1_insured,0,,,True,True,12595,8697,True
+prior,9,market1_insured,1,,,True,True,20665,9568,True
+fresh,9,market1_insured,1,,,True,True,21548,10078,True
+prior,9,market1_insured,2,,,True,True,20665,9568,True
+fresh,9,market1_insured,2,,,True,True,21548,10078,True
+prior,9,market1_insured,7,,,True,True,20665,9568,True
+fresh,9,market1_insured,7,,,True,True,21548,10078,True
+prior,9,market1_insured,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market1_insured,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market1_insured,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market1_insured,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market1_insured,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market1_insured,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market1_open0,0,,,True,True,11712,8188,True
+fresh,9,market1_open0,0,,,True,True,12595,8697,True
+prior,9,market1_open0,1,,,True,True,20665,9568,True
+fresh,9,market1_open0,1,,,True,True,21548,10078,True
+prior,9,market1_open0,2,,,True,True,20665,9568,True
+fresh,9,market1_open0,2,,,True,True,21548,10078,True
+prior,9,market1_open0,7,,,True,True,20665,9568,True
+fresh,9,market1_open0,7,,,True,True,21548,10078,True
+prior,9,market1_open0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market1_open0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market1_open0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market1_open0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market1_open0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market1_open0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market1_closed0,0,,,True,True,11712,8188,True
+fresh,9,market1_closed0,0,,,True,True,12595,8697,True
+prior,9,market1_closed0,1,,,True,True,20665,9568,True
+fresh,9,market1_closed0,1,,,True,True,21548,10078,True
+prior,9,market1_closed0,2,,,True,True,20665,9568,True
+fresh,9,market1_closed0,2,,,True,True,21548,10078,True
+prior,9,market1_closed0,7,,,True,True,20665,9568,True
+fresh,9,market1_closed0,7,,,True,True,21548,10078,True
+prior,9,market1_closed0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market1_closed0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market1_closed0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market1_closed0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market1_closed0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market1_closed0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market1_resolved,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market1_resolved,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market1_resolved,1,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market1_resolved,1,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market1_resolved,2,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market1_resolved,2,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market1_resolved,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market1_resolved,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market1_resolved,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market1_resolved,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market1_resolved,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market1_resolved,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market1_resolved,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market1_resolved,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market2_two_funded,0,,,True,True,11712,8190,True
+fresh,9,market2_two_funded,0,,,True,True,12595,8703,True
+prior,9,market2_two_funded,1,,,True,True,20665,9572,True
+fresh,9,market2_two_funded,1,,,True,True,21548,10086,True
+prior,9,market2_two_funded,2,,,True,True,20665,9572,True
+fresh,9,market2_two_funded,2,,,True,True,21548,10086,True
+prior,9,market2_two_funded,7,,,True,True,20665,9572,True
+fresh,9,market2_two_funded,7,,,True,True,21548,10086,True
+prior,9,market2_two_funded,500000000,,,True,True,20665,9572,True
+fresh,9,market2_two_funded,500000000,,,True,True,21548,10086,True
+prior,9,market2_two_funded,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_two_funded,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_two_funded,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market2_two_funded,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market2_insured,0,,,True,True,11712,8188,True
+fresh,9,market2_insured,0,,,True,True,12595,8697,True
+prior,9,market2_insured,1,,,True,True,20665,9568,True
+fresh,9,market2_insured,1,,,True,True,21548,10078,True
+prior,9,market2_insured,2,,,True,True,20665,9568,True
+fresh,9,market2_insured,2,,,True,True,21548,10078,True
+prior,9,market2_insured,7,,,True,True,20665,9568,True
+fresh,9,market2_insured,7,,,True,True,21548,10078,True
+prior,9,market2_insured,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_insured,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_insured,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_insured,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_insured,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market2_insured,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market2_open0,0,,,True,True,11712,8188,True
+fresh,9,market2_open0,0,,,True,True,12595,8697,True
+prior,9,market2_open0,1,,,True,True,20665,9568,True
+fresh,9,market2_open0,1,,,True,True,21548,10078,True
+prior,9,market2_open0,2,,,True,True,20665,9568,True
+fresh,9,market2_open0,2,,,True,True,21548,10078,True
+prior,9,market2_open0,7,,,True,True,20665,9568,True
+fresh,9,market2_open0,7,,,True,True,21548,10078,True
+prior,9,market2_open0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_open0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_open0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_open0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_open0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market2_open0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market2_open1,0,,,True,True,11712,8188,True
+fresh,9,market2_open1,0,,,True,True,12595,8697,True
+prior,9,market2_open1,1,,,True,True,20665,9568,True
+fresh,9,market2_open1,1,,,True,True,21548,10078,True
+prior,9,market2_open1,2,,,True,True,20665,9568,True
+fresh,9,market2_open1,2,,,True,True,21548,10078,True
+prior,9,market2_open1,7,,,True,True,20665,9568,True
+fresh,9,market2_open1,7,,,True,True,21548,10078,True
+prior,9,market2_open1,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_open1,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_open1,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_open1,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_open1,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market2_open1,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market2_closed0,0,,,True,True,11712,8188,True
+fresh,9,market2_closed0,0,,,True,True,12595,8697,True
+prior,9,market2_closed0,1,,,True,True,20665,9568,True
+fresh,9,market2_closed0,1,,,True,True,21548,10078,True
+prior,9,market2_closed0,2,,,True,True,20665,9568,True
+fresh,9,market2_closed0,2,,,True,True,21548,10078,True
+prior,9,market2_closed0,7,,,True,True,20665,9568,True
+fresh,9,market2_closed0,7,,,True,True,21548,10078,True
+prior,9,market2_closed0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_closed0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_closed0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_closed0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_closed0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market2_closed0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market2_closed1,0,,,True,True,11712,8188,True
+fresh,9,market2_closed1,0,,,True,True,12595,8697,True
+prior,9,market2_closed1,1,,,True,True,20665,9568,True
+fresh,9,market2_closed1,1,,,True,True,21548,10078,True
+prior,9,market2_closed1,2,,,True,True,20665,9568,True
+fresh,9,market2_closed1,2,,,True,True,21548,10078,True
+prior,9,market2_closed1,7,,,True,True,20665,9568,True
+fresh,9,market2_closed1,7,,,True,True,21548,10078,True
+prior,9,market2_closed1,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_closed1,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_closed1,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market2_closed1,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market2_closed1,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market2_closed1,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market2_resolved,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market2_resolved,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market2_resolved,1,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market2_resolved,1,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market2_resolved,2,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market2_resolved,2,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market2_resolved,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market2_resolved,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market2_resolved,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market2_resolved,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market2_resolved,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market2_resolved,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market2_resolved,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market2_resolved,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market5_two_funded,0,,,True,True,11712,8190,True
+fresh,9,market5_two_funded,0,,,True,True,12595,8703,True
+prior,9,market5_two_funded,1,,,True,True,20665,9572,True
+fresh,9,market5_two_funded,1,,,True,True,21548,10086,True
+prior,9,market5_two_funded,2,,,True,True,20665,9572,True
+fresh,9,market5_two_funded,2,,,True,True,21548,10086,True
+prior,9,market5_two_funded,7,,,True,True,20665,9572,True
+fresh,9,market5_two_funded,7,,,True,True,21548,10086,True
+prior,9,market5_two_funded,500000000,,,True,True,20665,9572,True
+fresh,9,market5_two_funded,500000000,,,True,True,21548,10086,True
+prior,9,market5_two_funded,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_two_funded,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_two_funded,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_two_funded,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_insured,0,,,True,True,11712,8188,True
+fresh,9,market5_insured,0,,,True,True,12595,8697,True
+prior,9,market5_insured,1,,,True,True,20665,9568,True
+fresh,9,market5_insured,1,,,True,True,21548,10078,True
+prior,9,market5_insured,2,,,True,True,20665,9568,True
+fresh,9,market5_insured,2,,,True,True,21548,10078,True
+prior,9,market5_insured,7,,,True,True,20665,9568,True
+fresh,9,market5_insured,7,,,True,True,21548,10078,True
+prior,9,market5_insured,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_insured,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_insured,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_insured,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_insured,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_insured,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_open0,0,,,True,True,11712,8188,True
+fresh,9,market5_open0,0,,,True,True,12595,8697,True
+prior,9,market5_open0,1,,,True,True,20665,9568,True
+fresh,9,market5_open0,1,,,True,True,21548,10078,True
+prior,9,market5_open0,2,,,True,True,20665,9568,True
+fresh,9,market5_open0,2,,,True,True,21548,10078,True
+prior,9,market5_open0,7,,,True,True,20665,9568,True
+fresh,9,market5_open0,7,,,True,True,21548,10078,True
+prior,9,market5_open0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_open0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_open1,0,,,True,True,11712,8188,True
+fresh,9,market5_open1,0,,,True,True,12595,8697,True
+prior,9,market5_open1,1,,,True,True,20665,9568,True
+fresh,9,market5_open1,1,,,True,True,21548,10078,True
+prior,9,market5_open1,2,,,True,True,20665,9568,True
+fresh,9,market5_open1,2,,,True,True,21548,10078,True
+prior,9,market5_open1,7,,,True,True,20665,9568,True
+fresh,9,market5_open1,7,,,True,True,21548,10078,True
+prior,9,market5_open1,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open1,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open1,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open1,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open1,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_open1,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_open2,0,,,True,True,11712,8188,True
+fresh,9,market5_open2,0,,,True,True,12595,8697,True
+prior,9,market5_open2,1,,,True,True,20665,9568,True
+fresh,9,market5_open2,1,,,True,True,21548,10078,True
+prior,9,market5_open2,2,,,True,True,20665,9568,True
+fresh,9,market5_open2,2,,,True,True,21548,10078,True
+prior,9,market5_open2,7,,,True,True,20665,9568,True
+fresh,9,market5_open2,7,,,True,True,21548,10078,True
+prior,9,market5_open2,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open2,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open2,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open2,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open2,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_open2,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_open3,0,,,True,True,11712,8188,True
+fresh,9,market5_open3,0,,,True,True,12595,8697,True
+prior,9,market5_open3,1,,,True,True,20665,9568,True
+fresh,9,market5_open3,1,,,True,True,21548,10078,True
+prior,9,market5_open3,2,,,True,True,20665,9568,True
+fresh,9,market5_open3,2,,,True,True,21548,10078,True
+prior,9,market5_open3,7,,,True,True,20665,9568,True
+fresh,9,market5_open3,7,,,True,True,21548,10078,True
+prior,9,market5_open3,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open3,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open3,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open3,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open3,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_open3,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_open4,0,,,True,True,11712,8188,True
+fresh,9,market5_open4,0,,,True,True,12595,8697,True
+prior,9,market5_open4,1,,,True,True,20665,9568,True
+fresh,9,market5_open4,1,,,True,True,21548,10078,True
+prior,9,market5_open4,2,,,True,True,20665,9568,True
+fresh,9,market5_open4,2,,,True,True,21548,10078,True
+prior,9,market5_open4,7,,,True,True,20665,9568,True
+fresh,9,market5_open4,7,,,True,True,21548,10078,True
+prior,9,market5_open4,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open4,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open4,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_open4,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_open4,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_open4,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_closed0,0,,,True,True,11712,8188,True
+fresh,9,market5_closed0,0,,,True,True,12595,8697,True
+prior,9,market5_closed0,1,,,True,True,20665,9568,True
+fresh,9,market5_closed0,1,,,True,True,21548,10078,True
+prior,9,market5_closed0,2,,,True,True,20665,9568,True
+fresh,9,market5_closed0,2,,,True,True,21548,10078,True
+prior,9,market5_closed0,7,,,True,True,20665,9568,True
+fresh,9,market5_closed0,7,,,True,True,21548,10078,True
+prior,9,market5_closed0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed0,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed0,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_closed0,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_closed1,0,,,True,True,11712,8188,True
+fresh,9,market5_closed1,0,,,True,True,12595,8697,True
+prior,9,market5_closed1,1,,,True,True,20665,9568,True
+fresh,9,market5_closed1,1,,,True,True,21548,10078,True
+prior,9,market5_closed1,2,,,True,True,20665,9568,True
+fresh,9,market5_closed1,2,,,True,True,21548,10078,True
+prior,9,market5_closed1,7,,,True,True,20665,9568,True
+fresh,9,market5_closed1,7,,,True,True,21548,10078,True
+prior,9,market5_closed1,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed1,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed1,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed1,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed1,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_closed1,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_closed2,0,,,True,True,11712,8188,True
+fresh,9,market5_closed2,0,,,True,True,12595,8697,True
+prior,9,market5_closed2,1,,,True,True,20665,9568,True
+fresh,9,market5_closed2,1,,,True,True,21548,10078,True
+prior,9,market5_closed2,2,,,True,True,20665,9568,True
+fresh,9,market5_closed2,2,,,True,True,21548,10078,True
+prior,9,market5_closed2,7,,,True,True,20665,9568,True
+fresh,9,market5_closed2,7,,,True,True,21548,10078,True
+prior,9,market5_closed2,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed2,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed2,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed2,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed2,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_closed2,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_closed3,0,,,True,True,11712,8188,True
+fresh,9,market5_closed3,0,,,True,True,12595,8697,True
+prior,9,market5_closed3,1,,,True,True,20665,9568,True
+fresh,9,market5_closed3,1,,,True,True,21548,10078,True
+prior,9,market5_closed3,2,,,True,True,20665,9568,True
+fresh,9,market5_closed3,2,,,True,True,21548,10078,True
+prior,9,market5_closed3,7,,,True,True,20665,9568,True
+fresh,9,market5_closed3,7,,,True,True,21548,10078,True
+prior,9,market5_closed3,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed3,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed3,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed3,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed3,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_closed3,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_closed4,0,,,True,True,11712,8188,True
+fresh,9,market5_closed4,0,,,True,True,12595,8697,True
+prior,9,market5_closed4,1,,,True,True,20665,9568,True
+fresh,9,market5_closed4,1,,,True,True,21548,10078,True
+prior,9,market5_closed4,2,,,True,True,20665,9568,True
+fresh,9,market5_closed4,2,,,True,True,21548,10078,True
+prior,9,market5_closed4,7,,,True,True,20665,9568,True
+fresh,9,market5_closed4,7,,,True,True,21548,10078,True
+prior,9,market5_closed4,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed4,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed4,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9663,7503,True
+fresh,9,market5_closed4,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,9933,7535,True
+prior,9,market5_closed4,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9387,7496,True
+fresh,9,market5_closed4,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True,True,9657,7528,True
+prior,9,market5_resolved,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market5_resolved,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market5_resolved,1,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market5_resolved,1,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market5_resolved,2,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market5_resolved,2,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market5_resolved,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market5_resolved,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market5_resolved,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market5_resolved,500000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market5_resolved,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market5_resolved,500000001,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,market5_resolved,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2522,1299,True
+fresh,9,market5_resolved,18446744073709551616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,2792,1331,True
+prior,9,unsigned,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6))))",True,True,1571,52,True
+fresh,9,unsigned,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6))))",True,True,1823,60,True
+prior,9,readonly0,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1574,61,True
+fresh,9,readonly0,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1826,69,True
+prior,9,readonly1,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1576,71,True
+fresh,9,readonly1,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1828,79,True
+prior,9,readonly2,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1578,93,True
+fresh,9,readonly2,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1830,101,True
+prior,9,wrong_vault,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(12))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(12))))",True,True,9378,7468,True
+fresh,9,wrong_vault,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(12))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(12))))",True,True,9648,7500,True
+prior,9,cpi_failure,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(77))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(77))))",True,True,20211,9491,True
+fresh,9,cpi_failure,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(77))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(77))))",True,True,21037,10001,True
+prior,9,wrong_market_owner,7,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,1581,132,True
+fresh,9,wrong_market_owner,7,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,1833,150,True
+prior,9,key_0_1214,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,2549,1314,True
+fresh,9,key_0_1214,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,2819,1346,True
+prior,9,key_1_0,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",True,True,5940,1326,True
+fresh,9,key_1_0,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",True,True,6210,1358,True
+prior,9,key_1_32,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,5953,1338,True
+fresh,9,key_1_32,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True,True,6223,1370,True
+prior,9,key_2_0,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",True,True,6294,1350,True
+fresh,9,key_2_0,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",True,True,6564,1382,True
+prior,9,key_2_32,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(12))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(12))))",True,True,6307,4401,True
+fresh,9,key_2_32,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(12))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(12))))",True,True,6577,4433,True
+prior,9,market_1214,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,2551,1318,True
+fresh,9,market_1214,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,2821,1350,True
+prior,9,market_1214,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,2551,1318,True
+fresh,9,market_1214,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,2821,1350,True
+prior,9,market_1191,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2469,1245,True
+fresh,9,market_1191,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2739,1277,True
+prior,9,market_1191,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2469,1245,True
+fresh,9,market_1191,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2739,1277,True
+prior,9,market_1192,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2469,1247,True
+fresh,9,market_1192,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2739,1279,True
+prior,9,market_1192,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2469,1247,True
+fresh,9,market_1192,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2739,1279,True
+prior,9,market_1193,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2453,1083,True
+fresh,9,market_1193,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2723,1115,True
+prior,9,market_1193,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2453,1083,True
+fresh,9,market_1193,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2723,1115,True
+prior,9,market_1198,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2429,1098,True
+fresh,9,market_1198,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2699,1130,True
+prior,9,market_1198,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2429,1098,True
+fresh,9,market_1198,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2699,1130,True
+prior,9,market_1200,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2431,1113,True
+fresh,9,market_1200,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2701,1145,True
+prior,9,market_1200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2431,1113,True
+fresh,9,market_1200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2701,1145,True
+prior,9,market_1204,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2437,1188,True
+fresh,9,market_1204,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2707,1220,True
+prior,9,market_1204,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2437,1188,True
+fresh,9,market_1204,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2707,1220,True
+prior,9,market_1208,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2460,1230,True
+fresh,9,market_1208,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2730,1262,True
+prior,9,market_1208,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2460,1230,True
+fresh,9,market_1208,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2730,1262,True
+prior,9,market_1414,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2474,1259,True
+fresh,9,market_1414,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2744,1291,True
+prior,9,market_1414,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2474,1259,True
+fresh,9,market_1414,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2744,1291,True
+prior,9,market_1557,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2514,1293,True
+fresh,9,market_1557,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2784,1325,True
+prior,9,market_1557,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2514,1293,True
+fresh,9,market_1557,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2784,1325,True
+prior,9,market_2233,0,,,True,True,11712,8188,True
+fresh,9,market_2233,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,10699,7563,True
+prior,9,market_2233,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,10551,7605,True
+fresh,9,market_2233,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,10699,7563,True
+prior,9,market_2249,0,,,True,True,11712,8188,True
+fresh,9,market_2249,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,10722,7585,True
+prior,9,market_2249,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,14052,7627,True
+fresh,9,market_2249,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,10722,7585,True
+prior,9,market_204,0,,,True,True,11712,8188,True
+fresh,9,market_204,0,,,True,True,12595,8697,True
+prior,9,market_204,7,,,True,True,20665,9568,True
+fresh,9,market_204,7,,,True,True,21548,10078,True
+prior,9,market_208,0,,,True,True,11985,8188,True
+fresh,9,market_208,0,,,True,True,12868,8697,True
+prior,9,market_208,7,,,True,True,20938,9764,True
+fresh,9,market_208,7,,,True,True,21821,10276,True
+prior,9,market_925,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,11692,8036,True
+fresh,9,market_925,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,12499,8545,True
+prior,9,market_925,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,10583,7649,True
+fresh,9,market_925,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,11297,7943,True
+prior,9,market_550,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2005,660,True
+fresh,9,market_550,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2275,692,True
+prior,9,market_550,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2005,660,True
+fresh,9,market_550,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2275,692,True
+sync,54,1_two_funded,0,,,True,True,1891,1369,True
+sync,54,1_insured,0,,,True,True,1891,1365,True
+sync,54,1_open0,0,,,True,True,1891,1365,True
+sync,54,1_closed0,0,,,True,True,1891,1365,True
+sync,54,1_resolved,0,,,True,True,1891,1365,True
+sync,54,2_two_funded,0,,,True,True,1891,1369,True
+sync,54,2_insured,0,,,True,True,1891,1365,True
+sync,54,2_open0,0,,,True,True,1891,1365,True
+sync,54,2_open1,0,,,True,True,1891,1365,True
+sync,54,2_closed0,0,,,True,True,1891,1365,True
+sync,54,2_closed1,0,,,True,True,1891,1365,True
+sync,54,2_resolved,0,,,True,True,1891,1365,True
+sync,54,5_two_funded,0,,,True,True,1891,1369,True
+sync,54,5_insured,0,,,True,True,1891,1365,True
+sync,54,5_open0,0,,,True,True,1891,1365,True
+sync,54,5_open1,0,,,True,True,1891,1365,True
+sync,54,5_open2,0,,,True,True,1891,1365,True
+sync,54,5_open3,0,,,True,True,1891,1365,True
+sync,54,5_open4,0,,,True,True,1891,1365,True
+sync,54,5_closed0,0,,,True,True,1891,1365,True
+sync,54,5_closed1,0,,,True,True,1891,1365,True
+sync,54,5_closed2,0,,,True,True,1891,1365,True
+sync,54,5_closed3,0,,,True,True,1891,1365,True
+sync,54,5_closed4,0,,,True,True,1891,1365,True
+sync,54,5_resolved,0,,,True,True,1891,1365,True
+profile5,9,profile1_1_valid,7,,,True,True,20705,9591,True
+profile6,9,profile1_1_valid,7,,,True,True,21588,10101,True
+profile_sync,54,profile1_1_valid,0,,,True,True,1911,1388,True
+profile5,9,profile1_1_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2468,1235,True
+profile6,9,profile1_1_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2738,1267,True
+profile_sync,54,profile1_1_0,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1428,1036,True
+profile5,9,profile1_1_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2462,1237,True
+profile6,9,profile1_1_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2732,1269,True
+profile_sync,54,profile1_1_1,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1422,1038,True
+profile5,9,profile1_1_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2464,1239,True
+profile6,9,profile1_1_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2734,1271,True
+profile_sync,54,profile1_1_2,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1424,1040,True
+profile5,9,profile1_1_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2453,1083,True
+profile6,9,profile1_1_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2723,1115,True
+profile_sync,54,profile1_1_3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1413,884,True
+profile5,9,profile1_1_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2429,1098,True
+profile6,9,profile1_1_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2699,1130,True
+profile_sync,54,profile1_1_8,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1389,899,True
+profile5,9,profile1_1_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2460,1230,True
+profile6,9,profile1_1_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2730,1262,True
+profile_sync,54,profile1_1_18,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1420,1031,True
+profile5,9,profile1_1_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2477,1249,True
+profile6,9,profile1_1_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2747,1281,True
+profile_sync,54,profile1_1_168,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1437,1050,True
+profile5,9,profile1_1_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2482,1259,True
+profile6,9,profile1_1_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2752,1291,True
+profile_sync,54,profile1_1_200,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1442,1060,True
+profile5,9,profile1_1_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2484,1264,True
+profile6,9,profile1_1_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2754,1296,True
+profile_sync,54,profile1_1_184,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1444,1065,True
+profile5,9,profile1_1_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2511,1293,True
+profile6,9,profile1_1_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2781,1325,True
+profile_sync,54,profile1_1_224,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1471,1094,True
+profile5,9,profile1_1_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2471,1271,True
+profile6,9,profile1_1_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2741,1303,True
+profile_sync,54,profile1_1_152,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1431,1072,True
+profile5,9,profile1_2_valid,7,,,True,True,20703,9616,True
+profile6,9,profile1_2_valid,7,,,True,True,21586,10126,True
+profile_sync,54,profile1_2_valid,0,,,True,True,1910,1413,True
+profile5,9,profile1_2_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2468,1235,True
+profile6,9,profile1_2_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2738,1267,True
+profile_sync,54,profile1_2_0,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1428,1036,True
+profile5,9,profile1_2_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2462,1237,True
+profile6,9,profile1_2_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2732,1269,True
+profile_sync,54,profile1_2_1,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1422,1038,True
+profile5,9,profile1_2_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2464,1239,True
+profile6,9,profile1_2_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2734,1271,True
+profile_sync,54,profile1_2_2,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1424,1040,True
+profile5,9,profile1_2_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2453,1083,True
+profile6,9,profile1_2_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2723,1115,True
+profile_sync,54,profile1_2_3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1413,884,True
+profile5,9,profile1_2_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2429,1098,True
+profile6,9,profile1_2_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2699,1130,True
+profile_sync,54,profile1_2_8,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1389,899,True
+profile5,9,profile1_2_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2460,1230,True
+profile6,9,profile1_2_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2730,1262,True
+profile_sync,54,profile1_2_18,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1420,1031,True
+profile5,9,profile1_2_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2477,1249,True
+profile6,9,profile1_2_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2747,1281,True
+profile_sync,54,profile1_2_168,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1437,1050,True
+profile5,9,profile1_2_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2482,1259,True
+profile6,9,profile1_2_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2752,1291,True
+profile_sync,54,profile1_2_200,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1442,1060,True
+profile5,9,profile1_2_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2484,1264,True
+profile6,9,profile1_2_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2754,1296,True
+profile_sync,54,profile1_2_184,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1444,1065,True
+profile5,9,profile1_2_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2511,1293,True
+profile6,9,profile1_2_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2781,1325,True
+profile_sync,54,profile1_2_224,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1471,1094,True
+profile5,9,profile1_2_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2471,1271,True
+profile6,9,profile1_2_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2741,1303,True
+profile_sync,54,profile1_2_152,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1431,1072,True
+profile5,9,profile1_2_duplicate,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2525,1338,True
+profile6,9,profile1_2_duplicate,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2795,1370,True
+profile_sync,54,profile1_2_duplicate,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1485,1139,True
+profile5,9,profile1_3_valid,7,,,True,True,20701,9644,True
+profile6,9,profile1_3_valid,7,,,True,True,21584,10154,True
+profile_sync,54,profile1_3_valid,0,,,True,True,1909,1441,True
+profile5,9,profile1_3_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2468,1235,True
+profile6,9,profile1_3_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2738,1267,True
+profile_sync,54,profile1_3_0,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1428,1036,True
+profile5,9,profile1_3_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2462,1237,True
+profile6,9,profile1_3_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2732,1269,True
+profile_sync,54,profile1_3_1,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1422,1038,True
+profile5,9,profile1_3_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2464,1239,True
+profile6,9,profile1_3_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2734,1271,True
+profile_sync,54,profile1_3_2,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1424,1040,True
+profile5,9,profile1_3_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2453,1083,True
+profile6,9,profile1_3_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2723,1115,True
+profile_sync,54,profile1_3_3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1413,884,True
+profile5,9,profile1_3_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2429,1098,True
+profile6,9,profile1_3_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2699,1130,True
+profile_sync,54,profile1_3_8,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1389,899,True
+profile5,9,profile1_3_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2460,1230,True
+profile6,9,profile1_3_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2730,1262,True
+profile_sync,54,profile1_3_18,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1420,1031,True
+profile5,9,profile1_3_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2477,1249,True
+profile6,9,profile1_3_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2747,1281,True
+profile_sync,54,profile1_3_168,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1437,1050,True
+profile5,9,profile1_3_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2482,1259,True
+profile6,9,profile1_3_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2752,1291,True
+profile_sync,54,profile1_3_200,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1442,1060,True
+profile5,9,profile1_3_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2484,1264,True
+profile6,9,profile1_3_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2754,1296,True
+profile_sync,54,profile1_3_184,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1444,1065,True
+profile5,9,profile1_3_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2511,1293,True
+profile6,9,profile1_3_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2781,1325,True
+profile_sync,54,profile1_3_224,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1471,1094,True
+profile5,9,profile1_3_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2471,1271,True
+profile6,9,profile1_3_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2741,1303,True
+profile_sync,54,profile1_3_152,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1431,1072,True
+profile5,9,profile1_3_duplicate,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2525,1338,True
+profile6,9,profile1_3_duplicate,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2795,1370,True
+profile_sync,54,profile1_3_duplicate,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1485,1139,True
+profile5,9,profile1_3_duplicate3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2540,1390,True
+profile6,9,profile1_3_duplicate3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2810,1422,True
+profile_sync,54,profile1_3_duplicate3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1500,1191,True
+profile5,9,profile2_0_valid,7,,,True,True,20703,9653,True
+profile6,9,profile2_0_valid,7,,,True,True,21586,10163,True
+profile_sync,54,profile2_0_valid,0,,,True,True,1910,1450,True
+profile5,9,profile2_0_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2468,1235,True
+profile6,9,profile2_0_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2738,1267,True
+profile_sync,54,profile2_0_0,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1428,1036,True
+profile5,9,profile2_0_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2462,1237,True
+profile6,9,profile2_0_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2732,1269,True
+profile_sync,54,profile2_0_1,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1422,1038,True
+profile5,9,profile2_0_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2464,1239,True
+profile6,9,profile2_0_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2734,1271,True
+profile_sync,54,profile2_0_2,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1424,1040,True
+profile5,9,profile2_0_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2453,1083,True
+profile6,9,profile2_0_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2723,1115,True
+profile_sync,54,profile2_0_3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1413,884,True
+profile5,9,profile2_0_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2429,1098,True
+profile6,9,profile2_0_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2699,1130,True
+profile_sync,54,profile2_0_8,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1389,899,True
+profile5,9,profile2_0_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2460,1230,True
+profile6,9,profile2_0_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2730,1262,True
+profile_sync,54,profile2_0_18,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1420,1031,True
+profile5,9,profile2_0_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2482,1249,True
+profile6,9,profile2_0_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2752,1281,True
+profile_sync,54,profile2_0_168,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1442,1050,True
+profile5,9,profile2_0_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2487,1259,True
+profile6,9,profile2_0_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2757,1291,True
+profile_sync,54,profile2_0_200,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1447,1060,True
+profile5,9,profile2_0_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2489,1264,True
+profile6,9,profile2_0_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2759,1296,True
+profile_sync,54,profile2_0_184,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1449,1065,True
+profile5,9,profile2_0_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2493,1282,True
+profile6,9,profile2_0_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2763,1314,True
+profile_sync,54,profile2_0_224,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1453,1083,True
+profile5,9,profile2_0_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2476,1378,True
+profile6,9,profile2_0_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2746,1410,True
+profile_sync,54,profile2_0_152,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1436,1179,True
+profile5,9,profile3_0_valid,7,,,True,True,20705,9662,True
+profile6,9,profile3_0_valid,7,,,True,True,21588,10172,True
+profile_sync,54,profile3_0_valid,0,,,True,True,1911,1459,True
+profile5,9,profile3_0_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2468,1235,True
+profile6,9,profile3_0_0,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2738,1267,True
+profile_sync,54,profile3_0_0,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1428,1036,True
+profile5,9,profile3_0_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2462,1237,True
+profile6,9,profile3_0_1,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2732,1269,True
+profile_sync,54,profile3_0_1,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1422,1038,True
+profile5,9,profile3_0_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2464,1239,True
+profile6,9,profile3_0_2,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2734,1271,True
+profile_sync,54,profile3_0_2,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1424,1040,True
+profile5,9,profile3_0_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2453,1083,True
+profile6,9,profile3_0_3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2723,1115,True
+profile_sync,54,profile3_0_3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1413,884,True
+profile5,9,profile3_0_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2429,1098,True
+profile6,9,profile3_0_8,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2699,1130,True
+profile_sync,54,profile3_0_8,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1389,899,True
+profile5,9,profile3_0_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2460,1230,True
+profile6,9,profile3_0_18,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2730,1262,True
+profile_sync,54,profile3_0_18,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1420,1031,True
+profile5,9,profile3_0_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2484,1249,True
+profile6,9,profile3_0_168,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2754,1281,True
+profile_sync,54,profile3_0_168,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1444,1050,True
+profile5,9,profile3_0_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2486,1259,True
+profile6,9,profile3_0_200,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2756,1291,True
+profile_sync,54,profile3_0_200,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1446,1060,True
+profile5,9,profile3_0_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2488,1269,True
+profile6,9,profile3_0_184,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2758,1301,True
+profile_sync,54,profile3_0_184,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1448,1070,True
+profile5,9,profile3_0_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2494,1291,True
+profile6,9,profile3_0_224,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2764,1323,True
+profile_sync,54,profile3_0_224,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1454,1092,True
+profile5,9,profile3_0_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2477,1387,True
+profile6,9,profile3_0_152,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,2747,1419,True
+profile_sync,54,profile3_0_152,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1437,1188,True
+ledger,9,fresh_dirty,0,,,True,True,12595,8697,True
+ledger,9,fresh_dirty,7,,,True,True,21548,10078,True
+ledger_sync,54,fresh_dirty,0,,,True,True,1891,1365,True
+ledger,9,fresh_extended,0,,,True,True,12595,8697,True
+ledger,9,fresh_extended,7,,,True,True,21548,10078,True
+ledger_sync,54,fresh_extended,0,,,True,True,1891,1365,True
+ledger,9,fresh_dirty_extended,0,,,False,True,12595,8697,False
+ledger,9,fresh_dirty_extended,7,,,False,True,21548,10078,False
+ledger_sync,54,fresh_dirty_extended,0,,,False,True,1891,1365,False
+ledger,9,initialized_extended,0,,,True,True,12646,8821,True
+ledger,9,initialized_extended,7,,,True,True,21599,10202,True
+ledger_sync,54,initialized_extended,0,,,True,True,1942,1484,True
+ledger,9,profit,0,,,True,True,12646,8821,True
+ledger,9,profit,7,,,True,True,21599,10202,True
+ledger_sync,54,profit,0,,,True,True,1942,1484,True
+ledger,9,loss,0,,,True,True,12649,8815,True
+ledger,9,loss,7,,,True,True,21602,10196,True
+ledger_sync,54,loss,0,,,True,True,1941,1479,True
+ledger,9,flat,0,,,True,True,12646,8819,True
+ledger,9,flat,7,,,True,True,21599,10200,True
+ledger_sync,54,flat,0,,,True,True,1942,1482,True
+ledger,9,max_profit,0,,,True,True,12646,8827,True
+ledger,9,max_profit,7,,,True,True,21599,10208,True
+ledger_sync,54,max_profit,0,,,True,True,1942,1488,True
+ledger,9,max_loss,0,,,True,True,12649,8821,True
+ledger,9,max_loss,7,,,True,True,21602,10202,True
+ledger_sync,54,max_loss,0,,,True,True,1941,1483,True
+ledger,9,profit_overflow,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,11112,7885,True
+ledger,9,profit_overflow,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,11112,7885,True
+ledger_sync,54,profit_overflow,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,1892,1452,True
+ledger,9,loss_overflow,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,11118,7880,True
+ledger,9,loss_overflow,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,11118,7880,True
+ledger_sync,54,loss_overflow,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,1892,1448,True
+ledger,9,principal_overflow,0,,,True,True,12646,8825,True
+ledger,9,principal_overflow,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,18201,8277,True
+ledger_sync,54,principal_overflow,0,,,True,True,1942,1482,True
+ledger,9,deposit_overflow,0,,,True,True,12646,8825,True
+ledger,9,deposit_overflow,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,18232,8316,True
+ledger_sync,54,deposit_overflow,0,,,True,True,1942,1482,True
+ledger,9,bad_owner,0,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,1853,163,True
+ledger,9,bad_owner,7,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,1853,163,True
+ledger_sync,54,bad_owner,0,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,1097,83,True
+ledger,9,short_fresh,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))",True,True,12534,138,True
+ledger,9,short_fresh,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))",True,True,19530,138,True
+ledger_sync,54,short_fresh,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))",True,True,1849,59,True
+ledger,9,short_initialized,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))",True,True,10805,138,True
+ledger,9,short_initialized,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))",True,True,10805,138,True
+ledger_sync,54,short_initialized,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(5))))",True,True,1711,59,True
+ledger,9,version,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",True,True,10808,7721,True
+ledger,9,version,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",True,True,10808,7721,True
+ledger_sync,54,version,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",True,True,1714,1303,True
+ledger,9,kind,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",True,True,10811,7733,True
+ledger,9,kind,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",True,True,10811,7733,True
+ledger_sync,54,kind,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",True,True,1717,1314,True
+ledger,9,pad,0,,,True,True,12646,8819,True
+ledger,9,pad,7,,,True,True,21599,10200,True
+ledger_sync,54,pad,0,,,True,True,1942,1482,True
+ledger,9,market_zero,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,10844,7753,True
+ledger,9,market_zero,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,10844,7753,True
+ledger_sync,54,market_zero,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1750,1333,True
+ledger,9,authority_zero,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,10847,7766,True
+ledger,9,authority_zero,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,10847,7766,True
+ledger_sync,54,authority_zero,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1753,1345,True
+ledger,9,market_other,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,10874,7763,True
+ledger,9,market_other,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,10874,7763,True
+ledger_sync,54,market_other,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,1780,1341,True
+ledger,9,authority_other,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,10889,7775,True
+ledger,9,authority_other,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,10889,7775,True
+ledger_sync,54,authority_other,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,1795,1353,True
+permission,54,unsigned,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6))))",True,True,1074,38,True
+permission,54,readonly0,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1077,47,True
+permission,54,readonly1,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1079,57,True
+permission,9,readonly3,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))",True,True,1850,136,True
+observe,54,2201,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,1649,1248,True
+observe,9,2201,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(15))))",True,True,10748,7664,True
+observe,54,2233,0,,,True,True,1941,1477,True
+observe,9,2233,7,,,True,True,21602,10194,True
+observe,54,2249,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,1623,1169,True
+observe,9,2249,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,10722,7585,True
+observe,54,765,0,,,True,True,1938,1489,True
+observe,9,765,7,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",True,True,11364,8071,True
+sync_config,54,502_0,0,,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1942,420,False
+sync_config,54,550_10001,0,,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1942,461,False
+sync_config,54,574_10001,0,,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1942,470,False
+sync_config,54,598_1,0,,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1942,504,False
+sync_config,54,745_7,0,,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True,True,1942,191,False
+sync_config,54,498_0,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1270,343,True
+sync_config,54,498_3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1271,392,True
+sync_config,54,192_10001,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1205,210,True
+sync_config,54,1190_4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,1428,1036,True
+sync_config,54,1214_0,0,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",True,True,1553,1116,True
+sequence,9,step0,7,,,True,True,21548,10078,True
+sequence,54,step0,0,,,True,True,1942,1482,True
+sequence,9,step1,0,,,True,True,12646,8819,True
+sequence,54,step1,0,,,True,True,1942,1482,True
+sequence,9,step2,11,,,True,True,21599,10200,True
+sequence,54,step2,0,,,True,True,1942,1482,True
+sequence,9,step3,2,,,True,True,21599,10200,True
+sequence,54,step3,0,,,True,True,1942,1482,True

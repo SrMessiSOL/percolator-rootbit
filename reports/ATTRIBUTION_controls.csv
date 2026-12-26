@@ -1,0 +1,51 @@
+capacity,fee,stage,tag,amount,explicit_limit,rust_error,rust,single,single_equal,plain,plain_equal,twice,twice_equal
+2,0,two_funded,3,0,,,22723,13413,True,14842,True,13415,True
+2,0,two_funded,3,7,,,35851,15355,True,17006,True,17874,True
+2,0,insured,3,0,,,22723,13413,True,14842,True,13415,True
+2,0,insured,3,7,,,35851,15353,True,17004,True,17872,True
+2,0,open0,3,0,,,26771,14508,True,16289,True,14510,True
+2,0,open0,3,7,,,43947,16448,True,18451,True,20062,True
+2,0,open1,3,0,,,30823,15691,True,17857,True,15693,True
+2,0,open1,3,7,,,52051,17631,True,20019,True,22428,True
+2,0,closed0,3,0,,,26771,14557,True,16361,True,14559,True
+2,0,closed0,3,7,,,43947,16497,True,18523,True,20160,True
+2,0,closed1,3,0,,,22723,13413,True,14842,True,13415,True
+2,0,closed1,3,7,,,35851,15353,True,17004,True,17872,True
+2,0,resolved,3,0,,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",2585,977,True,1161,True,977,True
+2,0,resolved,3,7,,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",2585,977,True,1161,True,977,True
+2,0,insured,3,7,1400000,,36001,15503,True,17154,True,18022,True
+2,0,span29,3,7,,,94234,48971,True,58289,True,51490,True
+2,0,span29,3,7,1400000,,94384,49121,True,58439,True,51640,True
+2,0,span109,3,7,,"TransactionErrorInstructionError((0, Fieldless(ComputationalBudgetExceeded)))",200000,138531,False,168166,False,141050,False
+2,0,span109,3,7,1400000,,229727,138681,True,168316,True,141200,True
+2,0,span139,3,7,,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",200000,176471,False,200000,False,178990,False
+2,0,span139,3,7,1400000,,285913,176621,True,214910,True,179140,True
+2,0,span189,3,7,,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",200000,200000,True,200000,True,200000,True
+2,0,span189,3,7,1400000,,368413,230921,True,281510,True,233440,True
+2,0,span699,3,7,,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",200000,200000,True,200000,True,200000,True
+2,0,span699,3,7,1400000,,1250029,816941,True,1000634,True,819460,True
+2,0,two_funded,4,0,,,14311,10932,True,11840,True,10932,True
+2,0,two_funded,4,7,,,36477,15809,True,17510,True,18326,True
+2,0,insured,4,0,,,14311,10932,True,11840,True,10932,True
+2,0,insured,4,7,,,36477,15807,True,17508,True,18324,True
+2,0,open0,4,0,,,14311,10932,True,11840,True,10932,True
+2,0,open0,4,7,,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",27098,14546,True,16329,True,14546,True
+2,0,open1,4,0,,,14311,10932,True,11840,True,10932,True
+2,0,open1,4,7,,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",31150,15729,True,17897,True,15729,True
+2,0,closed0,4,0,,,14311,10932,True,11840,True,10932,True
+2,0,closed0,4,7,,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",27098,14595,True,16401,True,14595,True
+2,0,closed1,4,0,,,14311,10932,True,11840,True,10932,True
+2,0,closed1,4,7,,,36477,15807,True,17508,True,18324,True
+2,0,resolved,4,0,,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",2852,990,True,1174,True,990,True
+2,0,resolved,4,7,,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",2852,990,True,1174,True,990,True
+2,0,insured,4,7,1400000,,36627,15957,True,17658,True,18474,True
+2,0,span29,4,7,,,94860,49425,True,58793,True,51942,True
+2,0,span29,4,7,1400000,,95010,49575,True,58943,True,52092,True
+2,0,span109,4,7,,"TransactionErrorInstructionError((0, Fieldless(ComputationalBudgetExceeded)))",200000,138985,False,168670,False,141502,False
+2,0,span109,4,7,1400000,,230353,139135,True,168820,True,141652,True
+2,0,span139,4,7,,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",200000,176925,False,200000,False,179442,False
+2,0,span139,4,7,1400000,,286539,177075,True,215414,True,179592,True
+2,0,span189,4,7,,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",200000,200000,True,200000,True,200000,True
+2,0,span189,4,7,1400000,,369039,231375,True,282014,True,233892,True
+2,0,span699,4,7,,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",200000,200000,True,200000,True,200000,True
+2,0,span699,4,7,1400000,,1250655,817395,True,1001138,True,819912,True

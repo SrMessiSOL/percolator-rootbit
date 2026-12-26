@@ -1,0 +1,16 @@
+program policy_maintenance
+checked integers
+include "extended_records.inc"
+input tag:u8 share:u16
+include "policy_market.inc"
+require tag == 49 else 24
+require share <= 10000 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "extended_config.inc"
+include "policy_authority.inc"
+view mut policy = market.settings[0] as Wrapper
+    policy.maintenance_share = share
+endview
+accept

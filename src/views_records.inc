@@ -1,0 +1,2 @@
+record Domain number:u32 source_id:u64 bound:u128 locked:u128 counterparty:u128 insurance:u128 effective:u128 backed:u128 insured:u128 fee_slot:u64 impaired:u128 impaired_effective:u128 live_fee:u128 impaired_fee:u128
+record Leg active:u8 asset_index:u32 market_id:u64 side:u8 basis_low:u64 basis_high:u64 adl:u64 adl_high:u64 k_snap_bits:u128 f_snap_bits:u128 epoch:u64 weight:u128 b_snap:u128 remainder:u128 b_epoch:u64 b_stale:u8 stale:u8

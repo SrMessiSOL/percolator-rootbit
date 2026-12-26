@@ -1,0 +1,36 @@
+program top_up_insurance_ledger
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "spl_account.inc"
+input tag:u8 amount:u128
+include "ledger_market.inc"
+include "ledger_token_checked.inc"
+include "ledger_account.inc"
+include "ledger_pda.inc"
+include "market_checks.inc"
+include "market_capacity.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "ledger_profile.inc"
+require market.mode <= 2 else 33
+require market.mode == 0 else 17
+include "ledger_authority_checked.inc"
+include "unpack_user.inc"
+require user.mint == market.mint else 27
+require user.authority == owner.key else 18
+require user.token_state == 1 else 18
+include "unpack_custody.inc"
+require custody.mint == market.mint else 27
+validate_pda custody.authority
+require custody.token_state == 1 else 28
+include "token_checks.inc"
+include "ledger_stale.inc"
+include "ledger_sync.inc"
+include "ledger_deposit.inc"
+include "ledger_topup.inc"
+include "extended_ledger.inc"
+include "solvency.inc"
+include "ledger_transfer.inc"

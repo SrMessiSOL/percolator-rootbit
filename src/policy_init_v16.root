@@ -1,0 +1,14 @@
+program policy_init
+checked integers
+include "extended_records.inc"
+input tag:u8 fee:u128
+include "policy_market.inc"
+require tag == 59 else 24
+require fee <= 18446744073709551615 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "extended_config.inc"
+include "policy_authority.inc"
+market.init_fee = fee
+accept

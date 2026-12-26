@@ -1,0 +1,223 @@
+capacity,fee,stage,tag,amount,explicit_limit,equal,successful,rust,integrated,rust_error,integrated_error,rust_before,rust_inner,rust_after,integrated_before,integrated_inner,integrated_after,pair,pair_equal,private,private_equal,c13,c13_equal
+1,0,two_funded,3,0,,True,True,22720,13755,,,,,,,,,13724,True,13414,True,13495,True
+1,0,two_funded,3,7,,True,True,35845,15697,,,35336,76,433,15618,76,3,15666,True,15356,True,15363,True
+1,0,two_funded,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+1,0,two_funded,4,7,,True,True,36471,16176,,,35910,76,485,16097,76,3,16142,True,15812,True,15658,True
+1,0,insured,3,0,,True,True,22720,13755,,,,,,,,,13724,True,13414,True,13493,True
+1,0,insured,3,7,,True,True,35845,15695,,,35336,76,433,15616,76,3,15664,True,15354,True,15359,True
+1,0,insured,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+1,0,insured,4,7,,True,True,36471,16174,,,35910,76,485,16095,76,3,16140,True,15810,True,15654,True
+1,0,open0,3,0,,True,True,26768,14865,,,,,,,,,14834,True,14509,True,14197,True
+1,0,open0,3,7,,True,True,43941,16805,,,43432,76,433,16726,76,3,16774,True,16449,True,16063,True
+1,0,open0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+1,0,open0,4,7,,True,False,27095,14929,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,14895,True,14549,True,14258,True
+1,0,closed0,3,0,,True,True,22720,13755,,,,,,,,,13724,True,13414,True,13493,True
+1,0,closed0,3,7,,True,True,35845,15695,,,35336,76,433,15616,76,3,15664,True,15354,True,15359,True
+1,0,closed0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+1,0,closed0,4,7,,True,True,36471,16174,,,35910,76,485,16095,76,3,16140,True,15810,True,15654,True
+1,0,resolved,3,0,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+1,0,resolved,3,7,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+1,0,resolved,4,0,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+1,0,resolved,4,7,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+1,30,two_funded,3,0,,True,True,22720,13755,,,,,,,,,13724,True,13414,True,13495,True
+1,30,two_funded,3,7,,True,True,35845,15697,,,35336,76,433,15618,76,3,15666,True,15356,True,15363,True
+1,30,two_funded,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+1,30,two_funded,4,7,,True,True,36471,16176,,,35910,76,485,16097,76,3,16142,True,15812,True,15658,True
+1,30,insured,3,0,,True,True,22720,13755,,,,,,,,,13724,True,13414,True,13493,True
+1,30,insured,3,7,,True,True,35845,15695,,,35336,76,433,15616,76,3,15664,True,15354,True,15359,True
+1,30,insured,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+1,30,insured,4,7,,True,True,36471,16174,,,35910,76,485,16095,76,3,16140,True,15810,True,15654,True
+1,30,open0,3,0,,True,True,26768,14865,,,,,,,,,14834,True,14509,True,14197,True
+1,30,open0,3,7,,True,True,43941,16805,,,43432,76,433,16726,76,3,16774,True,16449,True,16063,True
+1,30,open0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+1,30,open0,4,7,,True,False,27095,14929,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,14895,True,14549,True,14258,True
+1,30,closed0,3,0,,True,True,22720,13755,,,,,,,,,13724,True,13414,True,13493,True
+1,30,closed0,3,7,,True,True,35845,15695,,,35336,76,433,15616,76,3,15664,True,15354,True,15359,True
+1,30,closed0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+1,30,closed0,4,7,,True,True,36471,16174,,,35910,76,485,16095,76,3,16140,True,15810,True,15654,True
+1,30,resolved,3,0,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+1,30,resolved,3,7,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+1,30,resolved,4,0,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+1,30,resolved,4,7,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+2,0,two_funded,3,0,,True,True,22723,13755,,,,,,,,,13724,True,13414,True,13495,True
+2,0,two_funded,3,7,,True,True,35851,15697,,,35342,76,433,15618,76,3,15666,True,15356,True,15363,True
+2,0,two_funded,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,0,two_funded,4,7,,True,True,36477,16176,,,35916,76,485,16097,76,3,16142,True,15812,True,15658,True
+2,0,insured,3,0,,True,True,22723,13755,,,,,,,,,13724,True,13414,True,13493,True
+2,0,insured,3,7,,True,True,35851,15695,,,35342,76,433,15616,76,3,15664,True,15354,True,15359,True
+2,0,insured,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,0,insured,4,7,,True,True,36477,16174,,,35916,76,485,16095,76,3,16140,True,15810,True,15654,True
+2,0,open0,3,0,,True,True,26771,14865,,,,,,,,,14834,True,14509,True,14197,True
+2,0,open0,3,7,,True,True,43947,16805,,,43438,76,433,16726,76,3,16774,True,16449,True,16063,True
+2,0,open0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,0,open0,4,7,,True,False,27098,14929,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,14895,True,14549,True,14258,True
+2,0,open1,3,0,,True,True,30823,16063,,,,,,,,,16032,True,15692,True,14989,True
+2,0,open1,3,7,,True,True,52051,18003,,,51542,76,433,17924,76,3,17972,True,17632,True,16855,True
+2,0,open1,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,0,open1,4,7,,True,False,31150,16128,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,16094,True,15732,True,15051,True
+2,0,closed0,3,0,,True,True,26771,14914,,,,,,,,,14883,True,14558,True,14246,True
+2,0,closed0,3,7,,True,True,43947,16854,,,43438,76,433,16775,76,3,16823,True,16498,True,16112,True
+2,0,closed0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,0,closed0,4,7,,True,False,27098,14978,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,14944,True,14598,True,14307,True
+2,0,closed1,3,0,,True,True,22723,13755,,,,,,,,,13724,True,13414,True,13493,True
+2,0,closed1,3,7,,True,True,35851,15695,,,35342,76,433,15616,76,3,15664,True,15354,True,15359,True
+2,0,closed1,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,0,closed1,4,7,,True,True,36477,16174,,,35916,76,485,16095,76,3,16140,True,15810,True,15654,True
+2,0,resolved,3,0,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+2,0,resolved,3,7,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+2,0,resolved,4,0,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+2,0,resolved,4,7,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+2,30,two_funded,3,0,,True,True,22723,13755,,,,,,,,,13724,True,13414,True,13495,True
+2,30,two_funded,3,7,,True,True,35851,15697,,,35342,76,433,15618,76,3,15666,True,15356,True,15363,True
+2,30,two_funded,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,30,two_funded,4,7,,True,True,36477,16176,,,35916,76,485,16097,76,3,16142,True,15812,True,15658,True
+2,30,insured,3,0,,True,True,22723,13755,,,,,,,,,13724,True,13414,True,13493,True
+2,30,insured,3,7,,True,True,35851,15695,,,35342,76,433,15616,76,3,15664,True,15354,True,15359,True
+2,30,insured,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,30,insured,4,7,,True,True,36477,16174,,,35916,76,485,16095,76,3,16140,True,15810,True,15654,True
+2,30,open0,3,0,,True,True,26771,14865,,,,,,,,,14834,True,14509,True,14197,True
+2,30,open0,3,7,,True,True,43947,16805,,,43438,76,433,16726,76,3,16774,True,16449,True,16063,True
+2,30,open0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,30,open0,4,7,,True,False,27098,14929,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,14895,True,14549,True,14258,True
+2,30,open1,3,0,,True,True,30823,16063,,,,,,,,,16032,True,15692,True,14989,True
+2,30,open1,3,7,,True,True,52051,18003,,,51542,76,433,17924,76,3,17972,True,17632,True,16855,True
+2,30,open1,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,30,open1,4,7,,True,False,31150,16128,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,16094,True,15732,True,15051,True
+2,30,closed0,3,0,,True,True,26771,14914,,,,,,,,,14883,True,14558,True,14246,True
+2,30,closed0,3,7,,True,True,43947,16854,,,43438,76,433,16775,76,3,16823,True,16498,True,16112,True
+2,30,closed0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,30,closed0,4,7,,True,False,27098,14978,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,14944,True,14598,True,14307,True
+2,30,closed1,3,0,,True,True,22723,13755,,,,,,,,,13724,True,13414,True,13493,True
+2,30,closed1,3,7,,True,True,35851,15695,,,35342,76,433,15616,76,3,15664,True,15354,True,15359,True
+2,30,closed1,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+2,30,closed1,4,7,,True,True,36477,16174,,,35916,76,485,16095,76,3,16140,True,15810,True,15654,True
+2,30,resolved,3,0,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+2,30,resolved,3,7,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+2,30,resolved,4,0,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+2,30,resolved,4,7,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+5,0,two_funded,3,0,,True,True,22732,13755,,,,,,,,,13724,True,13414,True,13495,True
+5,0,two_funded,3,7,,True,True,35869,15697,,,35360,76,433,15618,76,3,15666,True,15356,True,15363,True
+5,0,two_funded,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,two_funded,4,7,,True,True,36495,16176,,,35934,76,485,16097,76,3,16142,True,15812,True,15658,True
+5,0,insured,3,0,,True,True,22732,13755,,,,,,,,,13724,True,13414,True,13493,True
+5,0,insured,3,7,,True,True,35869,15695,,,35360,76,433,15616,76,3,15664,True,15354,True,15359,True
+5,0,insured,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,insured,4,7,,True,True,36495,16174,,,35934,76,485,16095,76,3,16140,True,15810,True,15654,True
+5,0,open0,3,0,,True,True,26780,14865,,,,,,,,,14834,True,14509,True,14197,True
+5,0,open0,3,7,,True,True,43965,16805,,,43456,76,433,16726,76,3,16774,True,16449,True,16063,True
+5,0,open0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,open0,4,7,,True,False,27107,14929,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,14895,True,14549,True,14258,True
+5,0,open1,3,0,,True,True,30832,16063,,,,,,,,,16032,True,15692,True,14989,True
+5,0,open1,3,7,,True,True,52069,18003,,,51560,76,433,17924,76,3,17972,True,17632,True,16855,True
+5,0,open1,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,open1,4,7,,True,False,31159,16128,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,16094,True,15732,True,15051,True
+5,0,open2,3,0,,True,True,34888,17313,,,,,,,,,17282,True,16927,True,15833,True
+5,0,open2,3,7,,True,True,60181,19253,,,59672,76,433,19174,76,3,19222,True,18867,True,17699,True
+5,0,open2,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,open2,4,7,,True,False,35215,17379,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,17345,True,16967,True,15896,True
+5,0,open3,3,0,,True,True,38948,18649,,,,,,,,,18618,True,18248,True,16763,True
+5,0,open3,3,7,,True,True,68301,20589,,,67792,76,433,20510,76,3,20558,True,20188,True,18629,True
+5,0,open3,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,open3,4,7,,True,False,39275,18716,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,18682,True,18288,True,16827,True
+5,0,open4,3,0,,True,True,43012,20037,,,,,,,,,20006,True,19621,True,17745,True
+5,0,open4,3,7,,True,True,76429,21977,,,75920,76,433,21898,76,3,21946,True,21561,True,19611,True
+5,0,open4,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,open4,4,7,,True,False,43339,20105,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,20071,True,19661,True,17810,True
+5,0,closed0,3,0,,True,True,38948,18771,,,,,,,,,18740,True,18370,True,16885,True
+5,0,closed0,3,7,,True,True,68301,20711,,,67792,76,433,20632,76,3,20680,True,20310,True,18751,True
+5,0,closed0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,closed0,4,7,,True,False,39275,18838,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,18804,True,18410,True,16949,True
+5,0,closed1,3,0,,True,True,34888,17495,,,,,,,,,17464,True,17109,True,16015,True
+5,0,closed1,3,7,,True,True,60181,19435,,,59672,76,433,19356,76,3,19404,True,19049,True,17881,True
+5,0,closed1,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,closed1,4,7,,True,False,35215,17561,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,17527,True,17149,True,16078,True
+5,0,closed2,3,0,,True,True,30832,16245,,,,,,,,,16214,True,15874,True,15171,True
+5,0,closed2,3,7,,True,True,52069,18185,,,51560,76,433,18106,76,3,18154,True,17814,True,17037,True
+5,0,closed2,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,closed2,4,7,,True,False,31159,16310,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,16276,True,15914,True,15233,True
+5,0,closed3,3,0,,True,True,26780,14987,,,,,,,,,14956,True,14631,True,14319,True
+5,0,closed3,3,7,,True,True,43965,16927,,,43456,76,433,16848,76,3,16896,True,16571,True,16185,True
+5,0,closed3,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,closed3,4,7,,True,False,27107,15051,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,15017,True,14671,True,14380,True
+5,0,closed4,3,0,,True,True,22732,13755,,,,,,,,,13724,True,13414,True,13493,True
+5,0,closed4,3,7,,True,True,35869,15695,,,35360,76,433,15616,76,3,15664,True,15354,True,15359,True
+5,0,closed4,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,0,closed4,4,7,,True,True,36495,16174,,,35934,76,485,16095,76,3,16140,True,15810,True,15654,True
+5,0,resolved,3,0,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+5,0,resolved,3,7,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+5,0,resolved,4,0,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+5,0,resolved,4,7,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+5,30,two_funded,3,0,,True,True,22732,13755,,,,,,,,,13724,True,13414,True,13495,True
+5,30,two_funded,3,7,,True,True,35869,15697,,,35360,76,433,15618,76,3,15666,True,15356,True,15363,True
+5,30,two_funded,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,two_funded,4,7,,True,True,36495,16176,,,35934,76,485,16097,76,3,16142,True,15812,True,15658,True
+5,30,insured,3,0,,True,True,22732,13755,,,,,,,,,13724,True,13414,True,13493,True
+5,30,insured,3,7,,True,True,35869,15695,,,35360,76,433,15616,76,3,15664,True,15354,True,15359,True
+5,30,insured,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,insured,4,7,,True,True,36495,16174,,,35934,76,485,16095,76,3,16140,True,15810,True,15654,True
+5,30,open0,3,0,,True,True,26780,14865,,,,,,,,,14834,True,14509,True,14197,True
+5,30,open0,3,7,,True,True,43965,16805,,,43456,76,433,16726,76,3,16774,True,16449,True,16063,True
+5,30,open0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,open0,4,7,,True,False,27107,14929,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,14895,True,14549,True,14258,True
+5,30,open1,3,0,,True,True,30832,16063,,,,,,,,,16032,True,15692,True,14989,True
+5,30,open1,3,7,,True,True,52069,18003,,,51560,76,433,17924,76,3,17972,True,17632,True,16855,True
+5,30,open1,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,open1,4,7,,True,False,31159,16128,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,16094,True,15732,True,15051,True
+5,30,open2,3,0,,True,True,34888,17313,,,,,,,,,17282,True,16927,True,15833,True
+5,30,open2,3,7,,True,True,60181,19253,,,59672,76,433,19174,76,3,19222,True,18867,True,17699,True
+5,30,open2,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,open2,4,7,,True,False,35215,17379,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,17345,True,16967,True,15896,True
+5,30,open3,3,0,,True,True,38948,18649,,,,,,,,,18618,True,18248,True,16763,True
+5,30,open3,3,7,,True,True,68301,20589,,,67792,76,433,20510,76,3,20558,True,20188,True,18629,True
+5,30,open3,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,open3,4,7,,True,False,39275,18716,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,18682,True,18288,True,16827,True
+5,30,open4,3,0,,True,True,43012,20037,,,,,,,,,20006,True,19621,True,17745,True
+5,30,open4,3,7,,True,True,76429,21977,,,75920,76,433,21898,76,3,21946,True,21561,True,19611,True
+5,30,open4,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,open4,4,7,,True,False,43339,20105,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,20071,True,19661,True,17810,True
+5,30,closed0,3,0,,True,True,38948,18771,,,,,,,,,18740,True,18370,True,16885,True
+5,30,closed0,3,7,,True,True,68301,20711,,,67792,76,433,20632,76,3,20680,True,20310,True,18751,True
+5,30,closed0,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,closed0,4,7,,True,False,39275,18838,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,18804,True,18410,True,16949,True
+5,30,closed1,3,0,,True,True,34888,17495,,,,,,,,,17464,True,17109,True,16015,True
+5,30,closed1,3,7,,True,True,60181,19435,,,59672,76,433,19356,76,3,19404,True,19049,True,17881,True
+5,30,closed1,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,closed1,4,7,,True,False,35215,17561,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,17527,True,17149,True,16078,True
+5,30,closed2,3,0,,True,True,30832,16245,,,,,,,,,16214,True,15874,True,15171,True
+5,30,closed2,3,7,,True,True,52069,18185,,,51560,76,433,18106,76,3,18154,True,17814,True,17037,True
+5,30,closed2,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,closed2,4,7,,True,False,31159,16310,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,16276,True,15914,True,15233,True
+5,30,closed3,3,0,,True,True,26780,14987,,,,,,,,,14956,True,14631,True,14319,True
+5,30,closed3,3,7,,True,True,43965,16927,,,43456,76,433,16848,76,3,16896,True,16571,True,16185,True
+5,30,closed3,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,closed3,4,7,,True,False,27107,15051,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",,,,,,,15017,True,14671,True,14380,True
+5,30,closed4,3,0,,True,True,22732,13755,,,,,,,,,13724,True,13414,True,13493,True
+5,30,closed4,3,7,,True,True,35869,15695,,,35360,76,433,15616,76,3,15664,True,15354,True,15359,True
+5,30,closed4,4,0,,True,True,14311,11011,,,,,,,,,10977,True,10935,True,10669,True
+5,30,closed4,4,7,,True,True,36495,16174,,,35934,76,485,16095,76,3,16140,True,15810,True,15654,True
+5,30,resolved,3,0,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+5,30,resolved,3,7,,True,False,2585,1015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,984,True,978,True,1110,True
+5,30,resolved,4,0,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+5,30,resolved,4,7,,True,False,2852,1034,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(21))))",,,,,,,1000,True,993,True,1126,True
+2,0,insured,3,7,1400000,True,True,36001,15845,,,35492,76,433,15766,76,3,15814,True,15504,True,15509,True
+2,0,insured,4,7,1400000,True,True,36627,16324,,,36066,76,485,16245,76,3,16290,True,15960,True,15804,True
+2,0,span29,3,7,,True,True,94234,49313,,,93725,76,433,49234,76,3,49282,True,48972,True,48977,True
+2,0,span29,3,7,1400000,True,True,94384,49463,,,93875,76,433,49384,76,3,49432,True,49122,True,49127,True
+2,0,span29,4,7,,True,True,94860,49792,,,94299,76,485,49713,76,3,49758,True,49428,True,49272,True
+2,0,span29,4,7,1400000,True,True,95010,49942,,,94449,76,485,49863,76,3,49908,True,49578,True,49422,True
+2,0,span109,3,7,,False,False,200000,138873,"TransactionErrorInstructionError((0, Fieldless(ComputationalBudgetExceeded)))",,,,,138794,76,3,138842,False,138532,False,138537,False
+2,0,span109,3,7,1400000,True,True,229727,139023,,,229218,76,433,138944,76,3,138992,True,138682,True,138687,True
+2,0,span109,4,7,,False,False,200000,139352,"TransactionErrorInstructionError((0, Fieldless(ComputationalBudgetExceeded)))",,,,,139273,76,3,139318,False,138988,False,138832,False
+2,0,span109,4,7,1400000,True,True,230353,139502,,,229792,76,485,139423,76,3,139468,True,139138,True,138982,True
+2,0,span139,3,7,,False,False,200000,176813,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",,,,,176734,76,3,176782,False,176472,False,176477,False
+2,0,span139,3,7,1400000,True,True,285913,176963,,,285404,76,433,176884,76,3,176932,True,176622,True,176627,True
+2,0,span139,4,7,,False,False,200000,177292,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",,,,,177213,76,3,177258,False,176928,False,176772,False
+2,0,span139,4,7,1400000,True,True,286539,177442,,,285978,76,485,177363,76,3,177408,True,177078,True,176922,True
+2,0,span189,3,7,,True,False,200000,200000,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))","TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",,,,,,,200000,True,200000,True,200000,True
+2,0,span189,3,7,1400000,True,True,368413,231263,,,367904,76,433,231184,76,3,231232,True,230922,True,230927,True
+2,0,span189,4,7,,True,False,200000,200000,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))","TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",,,,,,,200000,True,200000,True,200000,True
+2,0,span189,4,7,1400000,True,True,369039,231742,,,368478,76,485,231663,76,3,231708,True,231378,True,231222,True
+2,0,span699,3,7,,True,False,200000,200000,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))","TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",,,,,,,200000,True,200000,True,200000,True
+2,0,span699,3,7,1400000,True,True,1250029,817283,,,1249520,76,433,817204,76,3,817252,True,816942,True,816947,True
+2,0,span699,4,7,,True,False,200000,200000,"TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))","TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",,,,,,,200000,True,200000,True,200000,True
+2,0,span699,4,7,1400000,True,True,1250655,817762,,,1250094,76,485,817683,76,3,817728,True,817398,True,817242,True

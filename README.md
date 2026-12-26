@@ -1,5 +1,62 @@
 # Percolator on Rootbit
 
-Experimental migration of selected Percolator v16 instructions to [Rootbit](https://github.com/SrMessiSOL/rootbit/tree/develop) for Solana. This repository is an independent engineering exercise. Its binaries are incomplete, unaudited and intended only for local differential testing. Do not deploy or use with funds.
+A local experiment porting selected Percolator v16 instructions to [Rootbit](https://github.com/SrMessiSOL/rootbit/tree/develop). The language and compiler live in their own repository. This project contains the application source, synthetic fixtures, replay drivers and measured differences. It has no RPC or wallet requirement. It is incomplete and unaudited. Do not deploy it or use it with funds.
 
-The reference is the Rust wrapper at da64be639168b496833dd4c701607a94fcb06b6c and the engine at 143e68c4917e. Each execution compares transaction outcomes, account bytes, inner instructions and fees on separate local virtual machines. Compute cost is reported separately. A rejected transaction and a successful one always count as different outcomes under the same budget.
+## What runs
+
+One 447,704-byte ELF handles nine of the 50 selectors in the [pinned Rust decoder](https://github.com/aeyakovenko/percolator-prog/blob/da64be639168b496833dd4c701607a94fcb06b6c/src/v16_program.rs). The count measures interface coverage only. Upstream still creates markets, initializes portfolios and builds trade histories.
+
+| Tag | Instruction | Checked source |
+|---:|---|---|
+| 3 | Deposit | [Deposit](src/deposit_v16.root) |
+| 4 | Withdraw | [Withdraw](src/withdraw_v16.root) |
+| 9 | TopUpInsurance | [Five accounts](src/ledger_profiles_v16.root) and [six accounts](src/ledger_topup_v16.root) |
+| 37 | UpdateLiquidationFeePolicy | [Liquidation](src/policy_liquidation_v16.root) |
+| 38 | ConfigurePermissionlessResolve | [Resolution](src/policy_resolve_v16.root) |
+| 49 | UpdateMaintenanceFeePolicy | [Maintenance](src/policy_maintenance_v16.root) |
+| 54 | SyncInsuranceLedger | [Ledger](src/ledger_sync_v16.root) |
+| 58 | UpdateFeeRedirectPolicy | [Redirection](src/policy_redirect_v16.root) |
+| 59 | UpdateMarketInitFeePolicy | [Initialization fee](src/policy_init_v16.root) |
+
+The [integration driver](tests/check_v16_integrated.py) defines entry selection and ABI error mappings. Follow the [language principles](https://github.com/SrMessiSOL/rootbit/blob/6bfd0c2aa6021f15dc04c20cab7c206d64678ffb/AGENTS.md). Specify the expected observable behavior before editing source, keep the compiler frozen during a migration and move only independently justified general features into the language.
+
+## Build locally
+
+Use Python 3.13 with assertions enabled. From an empty parent directory, use these sibling checkouts or set ROOTBIT_HOME to the absolute path of the pinned compiler checkout.
+
+~~~sh
+git clone --branch develop https://github.com/SrMessiSOL/rootbit.git
+git -C rootbit checkout --detach 6bfd0c2aa6021f15dc04c20cab7c206d64678ffb
+git clone --branch develop https://github.com/SrMessiSOL/percolator-rootbit.git
+cd percolator-rootbit
+python -I -S tests/check_v16_integrated.py build --build-only
+~~~
+
+Expected SHA-256 of `build/integrated-fe241167255b/percolator_rootbit.so` is `fe241167255bc449bb13b4f7ab3455c3909dbdf0cd8ad56fe335cd6a6187819f`. The build needs no installed third-party Python packages.
+
+## Compare with the original
+
+Install [the pinned runtime](requirements.txt) in a fresh environment. Follow [the reference build](reports/INTEGRATION.md#prepare-the-reference-and-local-vm) to produce `build/v16-sbf/percolator_prog.so` using the [original wrapper and engine](NOTICE.md). Keep generated keys and executable artifacts out of Git.
+
+~~~sh
+python -m pip install -r requirements.txt
+python -I tests/check_v16_integrated.py build --lane mixed
+python -I tests/check_v16_integrated.py build
+~~~
+
+The full comparison **exits 1** on the contract and edges lanes. Of 5,450 comparisons, 5,433 agree. Eight additional rejections and one error-priority difference occur on inconsistent synthetic states. In eight budget cases upstream aborts and the port commits. These differences matter under identical transaction budgets. The 180 mixed transactions agree, including 138 rollbacks. Some inputs repeat across lanes.
+
+After the full run verify the 13 recorded CSVs independently. This command should exit 0 when the recorded differences, row counts, CU sums and hashes reproduce.
+
+~~~sh
+python -I -S tests/check_reports.py build/integrated-fe241167255b
+~~~
+
+## Evidence and limits
+
+* [Integration](reports/INTEGRATION.md) describes the single ELF, failure history, shared transactions, error ordering and rollback tests.
+* [Validation map](reports/CONTRACT.md) traces obligations to the Rust and Rootbit sources. The earlier candidate had 87 candidate-only acceptances on 678 controls. The current binary has zero on those controls. Budget differences are evaluated separately.
+* [CU attribution](reports/ATTRIBUTION.md) separates repeated portfolio checks, iteration strategy, dispatch, arithmetic, memory operations and CPI. The 643 matched successful transfers in the historical transfer lane consume 53.19% fewer aggregate CU here. Workload composition, different algorithms and incomplete program scope prevent a general language ranking.
+* [Repeated transitions](reports/HISTORIES.md) compare the integrated port, a second-pass diagnostic and original Rust. A separate host validator runs the upstream predicates on actual post-state bytes.
+
+These experiments cannot establish full equivalence or rule out a missing validation. Expand independent histories and decide the group identity, capital and resource contracts before considering integration.

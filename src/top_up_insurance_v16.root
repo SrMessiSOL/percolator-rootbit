@@ -1,0 +1,41 @@
+program top_up_insurance
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+input tag:u8 amount:u128
+include "ledger_market.inc"
+include "ledger_token.inc"
+include "ledger_pda.inc"
+include "market_checks.inc"
+include "market_capacity.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+# The initial migration only accepts manual price profiles.
+require market.profile_mode == 0 else 47
+require market.profile_count == 0 else 33
+require market.profile_flags == 0 else 33
+require market.profile_invert <= 1 else 33
+require market.confidence <= 10000 else 33
+require market.long_fee <= 10000 else 33
+require market.short_fee <= 10000 else 33
+require market.long_share <= 10000 else 33
+require market.short_share <= 10000 else 33
+if market.long_fee == 0
+    require market.long_share == 0 else 33
+end
+if market.short_fee == 0
+    require market.short_share == 0 else 33
+end
+require is_zero(market, 1208, 6) == 1 else 33
+require is_zero(market, 1414, 144) == 1 else 33
+require market.mode <= 2 else 33
+require market.mode == 0 else 17
+include "ledger_authority.inc"
+include "token_checks.inc"
+include "ledger_stale.inc"
+include "ledger_deposit.inc"
+include "extended_ledger.inc"
+include "solvency.inc"
+include "ledger_transfer.inc"

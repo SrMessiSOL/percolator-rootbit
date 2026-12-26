@@ -1,0 +1,75 @@
+program withdraw
+checked integers
+include "views_records.inc"
+include "extended_records.inc"
+include "market_header.inc"
+include "spl_account.inc"
+include "accounts.inc"
+account authority
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = ["vault",market.key]
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),custody.authority,spl.key,custody.mint]
+require tag == 4 else 16
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "extended_config.inc"
+require market.mode <= 2 else 33
+require market.mode == 0 else 17
+validate_pda authority
+include "unpack_user.inc"
+include "unpack_custody.inc"
+require user.mint == custody.mint else 27
+if user.mint != market.mint
+    require user.mint == market.secondary else 27
+    require is_zero(market, 80, 32) == 0 else 27
+end
+require user.authority == owner.key else 18
+require user.token_state == 1 else 18
+require custody.authority == authority.key else 28
+require custody.token_state == 1 else 28
+include "token_checks.inc"
+require custody.balance >= qty else 18
+require user.balance <= 18446744073709551615 - qty
+require load32(market, 498) <= (data_len(market) - 1190) / 1797 else 33
+include "prepare.inc"
+if amount != 0
+    include "identity.inc"
+    include "views.inc"
+    include "receipt.inc"
+end
+if amount != 0
+    require portfolio.active == 0 else 19
+    if portfolio.closing != 0
+        require portfolio.finalized == 1 else 17
+    end
+    let vault_before:u128 = market.vault
+    if portfolio.pnl < 0
+        let loss:u128 = u128(0 - portfolio.pnl)
+        require portfolio.capital >= loss else 21
+        require market.losses > 0 else 30
+        market.losses = market.losses - 1
+        portfolio.capital = portfolio.capital - loss
+        market.total = market.total - loss
+        portfolio.settled = portfolio.settled + loss
+        portfolio.pnl = 0
+    end
+    require portfolio.capital >= amount else 22
+    let after:u128 = portfolio.capital - amount
+    require portfolio.pnl <= 170141183460469231731687303715884105727 - i128(after) else 37
+    let equity:i128 = i128(after) + portfolio.pnl + portfolio.credits
+    require equity >= 0 else 23
+    portfolio.capital = after
+    portfolio.valid = 0
+    market.total = market.total - amount
+    market.vault = market.vault - amount
+    # Prior reserve is zero when a loss clears. Other PnL remains unchanged.
+    require vault_before - market.vault == amount else 34
+    require portfolio.spent <= portfolio.settled else 36
+    require market.vault <= 10000000000000000 else 34
+    include "market_capacity.inc"
+    include "extended_ledger.inc"
+    include "solvency.inc"
+    invoke(spl,[write(custody),write(user),sign(authority)],[u8(3),u64(qty)])
+end
+accept

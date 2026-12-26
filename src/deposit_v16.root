@@ -1,0 +1,47 @@
+program deposit
+checked integers
+include "views_records.inc"
+include "extended_records.inc"
+include "market_header.inc"
+include "spl_account.inc"
+include "accounts.inc"
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda custody.authority = ["vault",market.key]
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),custody.authority,spl.key,market.mint]
+require tag == 3 else 16
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "extended_config.inc"
+require market.mode <= 2 else 33
+require market.mode == 0 else 17
+include "unpack_user.inc"
+require user.mint == market.mint else 27
+require user.authority == owner.key else 18
+require user.token_state == 1 else 18
+include "unpack_custody.inc"
+require custody.mint == market.mint else 27
+validate_pda custody.authority
+require custody.token_state == 1 else 28
+include "token_checks.inc"
+require user.balance >= qty else 18
+require custody.balance <= 18446744073709551615 - qty
+require load32(market, 498) <= (data_len(market) - 1190) / 1797 else 33
+include "prepare.inc"
+include "identity.inc"
+include "views.inc"
+include "receipt.inc"
+if amount != 0
+    let vault_before:u128 = market.vault
+    portfolio.capital = portfolio.capital + amount
+    portfolio.valid = 0
+    market.total = market.total + amount
+    market.vault = market.vault + amount
+    require market.vault - vault_before == amount else 34
+    require market.vault <= 10000000000000000 else 34
+    include "market_capacity.inc"
+    include "extended_ledger.inc"
+    include "solvency.inc"
+    invoke(spl,[write(user),write(custody),sign(owner)],[u8(3),u64(qty)])
+end
+accept

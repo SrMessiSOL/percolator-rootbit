@@ -1,0 +1,25 @@
+program policy_resolve
+checked integers
+include "extended_records.inc"
+input tag:u8 slots:u64 delay:u64
+include "policy_market.inc"
+require tag == 38 else 24
+require slots > 0 else 24
+require slots <= 6480000 else 24
+require delay > 0 else 24
+require delay <= 10000000 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "extended_config.inc"
+include "policy_authority.inc"
+require market.mode == 0 else 17
+if market.stale_slots != 0
+    let now:u64 = clock_slot()
+    if now >= market.good_slot
+        require now - market.good_slot < market.stale_slots else 38
+    end
+end
+market.stale_slots = slots
+market.delay = delay
+accept

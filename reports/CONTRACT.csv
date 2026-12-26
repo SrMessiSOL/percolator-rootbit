@@ -1,0 +1,679 @@
+group,case,tag,amount,reference,c13,pair,integrated,c13_equal,pair_equal,integrated_equal,ref_cu,c13_cu,pair_cu,integrated_cu
+history,two_funded,3,0,ok,ok,ok,ok,True,True,True,22723,13495,13724,13755
+history,two_funded,3,7,ok,ok,ok,ok,True,True,True,35851,15363,15666,15697
+history,two_funded,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+history,two_funded,4,7,ok,ok,ok,ok,True,True,True,36477,15658,16142,16176
+history,insured,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+history,insured,3,7,ok,ok,ok,ok,True,True,True,35851,15359,15664,15695
+history,insured,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+history,insured,4,7,ok,ok,ok,ok,True,True,True,36477,15654,16140,16174
+history,open0,3,0,ok,ok,ok,ok,True,True,True,26771,14197,14834,14865
+history,open0,3,7,ok,ok,ok,ok,True,True,True,43947,16063,16774,16805
+history,open0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+history,open0,4,7,custom 19,custom 19,custom 19,custom 19,True,True,True,27098,14258,14895,14929
+history,open1,3,0,ok,ok,ok,ok,True,True,True,30823,14989,16032,16063
+history,open1,3,7,ok,ok,ok,ok,True,True,True,52051,16855,17972,18003
+history,open1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+history,open1,4,7,custom 19,custom 19,custom 19,custom 19,True,True,True,31150,15051,16094,16128
+history,closed0,3,0,ok,ok,ok,ok,True,True,True,26771,14246,14883,14914
+history,closed0,3,7,ok,ok,ok,ok,True,True,True,43947,16112,16823,16854
+history,closed0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+history,closed0,4,7,custom 19,custom 19,custom 19,custom 19,True,True,True,27098,14307,14944,14978
+history,closed1,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+history,closed1,3,7,ok,ok,ok,ok,True,True,True,35851,15359,15664,15695
+history,closed1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+history,closed1,4,7,ok,ok,ok,ok,True,True,True,36477,15654,16140,16174
+history,resolved,3,0,custom 21,custom 21,custom 21,custom 21,True,True,True,2585,1110,984,1015
+history,resolved,3,7,custom 21,custom 21,custom 21,custom 21,True,True,True,2585,1110,984,1015
+history,resolved,4,0,custom 21,custom 21,custom 21,custom 21,True,True,True,2852,1126,1000,1034
+history,resolved,4,7,custom 21,custom 21,custom 21,custom 21,True,True,True,2852,1126,1000,1034
+flags,market_readonly,3,0,custom 7,custom 7,custom 7,custom 7,True,True,True,1827,64,64,94
+flags,market_readonly,3,7,custom 7,custom 7,custom 7,custom 7,True,True,True,1827,64,64,94
+flags,market_readonly,4,0,custom 7,custom 7,custom 7,custom 7,True,True,True,2082,72,72,105
+flags,market_readonly,4,7,custom 7,custom 7,custom 7,custom 7,True,True,True,2082,72,72,105
+owner,market,3,0,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,True,1836,144,124,155
+owner,market,3,7,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,True,1836,144,124,155
+owner,market,4,0,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,True,2091,159,139,173
+owner,market,4,7,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,True,2091,159,139,173
+length,market_short,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,1939,359,339,370
+length,market_short,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,1939,359,339,370
+length,market_short,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2194,375,355,389
+length,market_short,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2194,375,355,389
+length,market_extended,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,1939,359,339,370
+length,market_extended,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,1939,359,339,370
+length,market_extended,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2194,375,355,389
+length,market_extended,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2194,375,355,389
+flags,portfolio_readonly,3,0,custom 7,custom 7,custom 7,custom 7,True,True,True,1829,74,74,104
+flags,portfolio_readonly,3,7,custom 7,custom 7,custom 7,custom 7,True,True,True,1829,74,74,104
+flags,portfolio_readonly,4,0,custom 7,custom 7,custom 7,custom 7,True,True,True,2084,82,82,115
+flags,portfolio_readonly,4,7,custom 7,custom 7,custom 7,custom 7,True,True,True,2084,82,82,115
+owner,portfolio,3,0,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,True,1851,156,136,167
+owner,portfolio,3,7,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,True,1851,156,136,167
+owner,portfolio,4,0,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,True,2108,171,151,185
+owner,portfolio,4,7,"TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))","TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",True,True,True,2108,171,151,185
+length,portfolio_short,3,0,ok,ok,ok,ok,True,True,True,22780,13501,13732,13763
+length,portfolio_short,3,7,ok,ok,ok,ok,True,True,True,35908,15367,15672,15703
+length,portfolio_short,4,0,ok,ok,ok,ok,True,True,True,14368,10677,10985,11019
+length,portfolio_short,4,7,ok,ok,ok,ok,True,True,True,36534,15662,16148,16182
+length,portfolio_extended,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+length,portfolio_extended,3,7,ok,ok,ok,ok,True,True,True,35851,15359,15664,15695
+length,portfolio_extended,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+length,portfolio_extended,4,7,ok,ok,ok,ok,True,True,True,36477,15654,16140,16174
+flags,user_readonly,3,0,custom 7,custom 7,custom 7,custom 7,True,True,True,1831,83,83,113
+flags,user_readonly,3,7,custom 7,custom 7,custom 7,custom 7,True,True,True,1831,83,83,113
+flags,user_readonly,4,0,custom 7,custom 7,custom 7,custom 7,True,True,True,2086,91,91,124
+flags,user_readonly,4,7,custom 7,custom 7,custom 7,custom 7,True,True,True,2086,91,91,124
+owner,user,3,0,custom 11,custom 7,custom 11,custom 11,False,True,True,5690,88,1007,1038
+owner,user,3,7,custom 11,custom 7,custom 11,custom 11,False,True,True,5690,88,1007,1038
+owner,user,4,0,custom 11,custom 7,custom 11,custom 11,False,True,True,5977,96,4057,4091
+owner,user,4,7,custom 11,custom 7,custom 11,custom 11,False,True,True,5977,96,4057,4091
+length,user_short,3,0,custom 11,custom 6,custom 11,custom 11,False,True,True,5709,85,85,115
+length,user_short,3,7,custom 11,custom 6,custom 11,custom 11,False,True,True,5709,85,85,115
+length,user_short,4,0,custom 11,custom 6,custom 11,custom 11,False,True,True,5996,93,93,126
+length,user_short,4,7,custom 11,custom 6,custom 11,custom 11,False,True,True,5996,93,93,126
+length,user_extended,3,0,custom 11,custom 6,custom 11,custom 11,False,True,True,5709,85,85,115
+length,user_extended,3,7,custom 11,custom 6,custom 11,custom 11,False,True,True,5709,85,85,115
+length,user_extended,4,0,custom 11,custom 6,custom 11,custom 11,False,True,True,5996,93,93,126
+length,user_extended,4,7,custom 11,custom 6,custom 11,custom 11,False,True,True,5996,93,93,126
+flags,custody_readonly,3,0,custom 7,custom 7,custom 7,custom 7,True,True,True,1833,105,91,121
+flags,custody_readonly,3,7,custom 7,custom 7,custom 7,custom 7,True,True,True,1833,105,91,121
+flags,custody_readonly,4,0,custom 7,custom 7,custom 7,custom 7,True,True,True,2088,113,99,132
+flags,custody_readonly,4,7,custom 7,custom 7,custom 7,custom 7,True,True,True,2088,113,99,132
+owner,custody,3,0,custom 11,custom 7,custom 11,custom 11,False,True,True,6039,109,1167,1198
+owner,custody,3,7,custom 11,custom 7,custom 11,custom 11,False,True,True,6039,109,1167,1198
+owner,custody,4,0,custom 11,custom 7,custom 11,custom 11,False,True,True,6281,117,4191,4225
+owner,custody,4,7,custom 11,custom 7,custom 11,custom 11,False,True,True,6281,117,4191,4225
+length,custody_short,3,0,custom 11,custom 6,custom 11,custom 11,False,True,True,6058,107,93,123
+length,custody_short,3,7,custom 11,custom 6,custom 11,custom 11,False,True,True,6058,107,93,123
+length,custody_short,4,0,custom 11,custom 6,custom 11,custom 11,False,True,True,6300,115,101,134
+length,custody_short,4,7,custom 11,custom 6,custom 11,custom 11,False,True,True,6300,115,101,134
+length,custody_extended,3,0,custom 11,custom 6,custom 11,custom 11,False,True,True,6058,107,93,123
+length,custody_extended,3,7,custom 11,custom 6,custom 11,custom 11,False,True,True,6058,107,93,123
+length,custody_extended,4,0,custom 11,custom 6,custom 11,custom 11,False,True,True,6300,115,101,134
+length,custody_extended,4,7,custom 11,custom 6,custom 11,custom 11,False,True,True,6300,115,101,134
+flags,missing_signature,3,0,custom 6,custom 6,custom 6,custom 6,True,True,True,1824,55,55,85
+flags,missing_signature,3,7,custom 6,custom 6,custom 6,custom 6,True,True,True,1824,55,55,85
+flags,missing_signature,4,0,custom 6,custom 6,custom 6,custom 6,True,True,True,2079,63,63,96
+flags,missing_signature,4,7,custom 6,custom 6,custom 6,custom 6,True,True,True,2079,63,63,96
+address,noncanonical,3,0,custom 12,custom 12,custom 12,custom 12,True,True,True,9408,7260,7496,7527
+address,noncanonical,3,7,custom 12,custom 12,custom 12,custom 12,True,True,True,9408,7260,7496,7527
+address,noncanonical,4,0,custom 12,custom 12,custom 12,custom 12,True,True,True,9725,7293,7528,7562
+address,noncanonical,4,7,custom 12,custom 12,custom 12,custom 12,True,True,True,9725,7293,7528,7562
+address,wrong_authority,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidArgument)))","TransactionErrorInstructionError((0, Fieldless(InvalidArgument)))","TransactionErrorInstructionError((0, Fieldless(InvalidArgument)))","TransactionErrorInstructionError((0, Fieldless(InvalidArgument)))",True,True,True,5910,4169,4043,4077
+address,wrong_authority,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidArgument)))","TransactionErrorInstructionError((0, Fieldless(InvalidArgument)))","TransactionErrorInstructionError((0, Fieldless(InvalidArgument)))","TransactionErrorInstructionError((0, Fieldless(InvalidArgument)))",True,True,True,5910,4169,4043,4077
+cpi,rejected,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+cpi,rejected,3,7,custom 77,custom 77,custom 77,custom 77,True,True,True,35344,15282,15587,15618
+cpi,rejected,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+cpi,rejected,4,7,custom 77,custom 77,custom 77,custom 77,True,True,True,35918,15577,16063,16097
+token,user_mint,3,0,custom 10,custom 10,custom 10,custom 10,True,True,True,5971,1132,1139,1170
+token,user_mint,3,7,custom 10,custom 10,custom 10,custom 10,True,True,True,5971,1132,1139,1170
+token,user_mint,4,0,custom 10,custom 10,custom 10,custom 10,True,True,True,6597,4183,4336,4370
+token,user_mint,4,7,custom 10,custom 10,custom 10,custom 10,True,True,True,6597,4183,4336,4370
+token,user_authority,3,0,custom 11,custom 11,custom 11,custom 11,True,True,True,5984,1144,1151,1182
+token,user_authority,3,7,custom 11,custom 11,custom 11,custom 11,True,True,True,5984,1144,1151,1182
+token,user_authority,4,0,custom 11,custom 11,custom 11,custom 11,True,True,True,6627,4208,4361,4395
+token,user_authority,4,7,custom 11,custom 11,custom 11,custom 11,True,True,True,6627,4208,4361,4395
+token,user_uninitialized,3,0,custom 11,custom 7,custom 11,custom 11,False,True,True,5891,99,1135,1166
+token,user_uninitialized,3,7,custom 11,custom 7,custom 11,custom 11,False,True,True,5891,99,1135,1166
+token,user_uninitialized,4,0,custom 11,custom 7,custom 11,custom 11,False,True,True,6178,107,4185,4219
+token,user_uninitialized,4,7,custom 11,custom 7,custom 11,custom 11,False,True,True,6178,107,4185,4219
+token,user_frozen,3,0,custom 11,custom 7,custom 11,custom 11,False,True,True,5995,99,1162,1193
+token,user_frozen,3,7,custom 11,custom 7,custom 11,custom 11,False,True,True,5995,99,1162,1193
+token,user_frozen,4,0,custom 11,custom 7,custom 11,custom 11,False,True,True,6638,107,4372,4406
+token,user_frozen,4,7,custom 11,custom 7,custom 11,custom 11,False,True,True,6638,107,4372,4406
+token,user_delegated,3,0,ok,ok,ok,ok,True,True,True,22735,13493,13724,13755
+token,user_delegated,3,7,ok,ok,ok,ok,True,True,True,35868,15364,15669,15700
+token,user_delegated,4,0,ok,ok,ok,ok,True,True,True,14317,10669,10977,11011
+token,user_delegated,4,7,ok,ok,ok,ok,True,True,True,36483,15654,16140,16174
+token,user_close_authority,3,0,ok,ok,ok,ok,True,True,True,22735,13493,13724,13755
+token,user_close_authority,3,7,ok,ok,ok,ok,True,True,True,35863,15359,15664,15695
+token,user_close_authority,4,0,ok,ok,ok,ok,True,True,True,14317,10669,10977,11011
+token,user_close_authority,4,7,ok,ok,ok,ok,True,True,True,36483,15654,16140,16174
+token,user_delegate_encoding,3,0,custom 11,ok,custom 11,custom 11,False,True,True,5743,13493,1055,1086
+token,user_delegate_encoding,3,7,custom 11,ok,custom 11,custom 11,False,True,True,5743,15359,1055,1086
+token,user_delegate_encoding,4,0,custom 11,ok,custom 11,custom 11,False,True,True,6030,10669,4105,4139
+token,user_delegate_encoding,4,7,custom 11,ok,custom 11,custom 11,False,True,True,6030,15654,4105,4139
+token,user_close_encoding,3,0,custom 11,ok,custom 11,custom 11,False,True,True,5770,13493,1133,1164
+token,user_close_encoding,3,7,custom 11,ok,custom 11,custom 11,False,True,True,5770,15359,1133,1164
+token,user_close_encoding,4,0,custom 11,ok,custom 11,custom 11,False,True,True,6057,10669,4183,4217
+token,user_close_encoding,4,7,custom 11,ok,custom 11,custom 11,False,True,True,6057,15654,4183,4217
+token,user_native_encoding,3,0,custom 11,ok,custom 11,custom 11,False,True,True,5756,13493,1094,1125
+token,user_native_encoding,3,7,custom 11,ok,custom 11,custom 11,False,True,True,5756,15359,1094,1125
+token,user_native_encoding,4,0,custom 11,ok,custom 11,custom 11,False,True,True,6043,10669,4144,4178
+token,user_native_encoding,4,7,custom 11,ok,custom 11,custom 11,False,True,True,6043,15654,4144,4178
+token,user_empty,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+token,user_empty,3,7,custom 11,custom 11,custom 11,custom 11,True,True,True,9692,7295,7531,7562
+token,user_empty,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+token,user_empty,4,7,ok,ok,ok,ok,True,True,True,36477,15654,16140,16174
+token,custody_mint,3,0,custom 10,custom 10,custom 10,custom 10,True,True,True,6324,1157,1313,1344
+token,custody_mint,3,7,custom 10,custom 10,custom 10,custom 10,True,True,True,6324,1157,1313,1344
+token,custody_mint,4,0,custom 10,custom 10,custom 10,custom 10,True,True,True,6597,4183,4336,4370
+token,custody_mint,4,7,custom 10,custom 10,custom 10,custom 10,True,True,True,6597,4183,4336,4370
+token,custody_authority,3,0,custom 12,custom 12,custom 12,custom 12,True,True,True,6337,4190,4346,4377
+token,custody_authority,3,7,custom 12,custom 12,custom 12,custom 12,True,True,True,6337,4190,4346,4377
+token,custody_authority,4,0,custom 12,custom 12,custom 12,custom 12,True,True,True,6644,4222,4377,4411
+token,custody_authority,4,7,custom 12,custom 12,custom 12,custom 12,True,True,True,6644,4222,4377,4411
+token,custody_uninitialized,3,0,custom 11,custom 7,custom 11,custom 11,False,True,True,6240,117,1308,1339
+token,custody_uninitialized,3,7,custom 11,custom 7,custom 11,custom 11,False,True,True,6240,117,1308,1339
+token,custody_uninitialized,4,0,custom 11,custom 7,custom 11,custom 11,False,True,True,6482,125,4332,4366
+token,custody_uninitialized,4,7,custom 11,custom 7,custom 11,custom 11,False,True,True,6482,125,4332,4366
+token,custody_frozen,3,0,custom 12,custom 7,custom 12,custom 12,False,True,True,6348,117,4358,4389
+token,custody_frozen,3,7,custom 12,custom 7,custom 12,custom 12,False,True,True,6348,117,4358,4389
+token,custody_frozen,4,0,custom 12,custom 7,custom 12,custom 12,False,True,True,6658,125,4389,4423
+token,custody_frozen,4,7,custom 12,custom 7,custom 12,custom 12,False,True,True,6658,125,4389,4423
+token,custody_delegated,3,0,custom 12,custom 12,custom 12,custom 12,True,True,True,6359,4203,4400,4431
+token,custody_delegated,3,7,custom 12,custom 12,custom 12,custom 12,True,True,True,6359,4203,4400,4431
+token,custody_delegated,4,0,custom 12,custom 12,custom 12,custom 12,True,True,True,6668,4235,4431,4465
+token,custody_delegated,4,7,custom 12,custom 12,custom 12,custom 12,True,True,True,6668,4235,4431,4465
+token,custody_close_authority,3,0,custom 12,custom 12,custom 12,custom 12,True,True,True,6359,4207,4443,4474
+token,custody_close_authority,3,7,custom 12,custom 12,custom 12,custom 12,True,True,True,6359,4207,4443,4474
+token,custody_close_authority,4,0,custom 12,custom 12,custom 12,custom 12,True,True,True,6668,4239,4474,4508
+token,custody_close_authority,4,7,custom 12,custom 12,custom 12,custom 12,True,True,True,6668,4239,4474,4508
+token,custody_delegate_encoding,3,0,custom 11,custom 12,custom 11,custom 11,False,True,True,6092,4203,1219,1250
+token,custody_delegate_encoding,3,7,custom 11,custom 12,custom 11,custom 11,False,True,True,6092,4203,1219,1250
+token,custody_delegate_encoding,4,0,custom 11,custom 12,custom 11,custom 11,False,True,True,6334,4235,4243,4277
+token,custody_delegate_encoding,4,7,custom 11,custom 12,custom 11,custom 11,False,True,True,6334,4235,4243,4277
+token,custody_close_encoding,3,0,custom 11,custom 12,custom 11,custom 11,False,True,True,6119,4207,1305,1336
+token,custody_close_encoding,3,7,custom 11,custom 12,custom 11,custom 11,False,True,True,6119,4207,1305,1336
+token,custody_close_encoding,4,0,custom 11,custom 12,custom 11,custom 11,False,True,True,6361,4239,4329,4363
+token,custody_close_encoding,4,7,custom 11,custom 12,custom 11,custom 11,False,True,True,6361,4239,4329,4363
+token,custody_native_encoding,3,0,custom 11,ok,custom 11,custom 11,False,True,True,6105,13493,1262,1293
+token,custody_native_encoding,3,7,custom 11,ok,custom 11,custom 11,False,True,True,6105,15359,1262,1293
+token,custody_native_encoding,4,0,custom 11,ok,custom 11,custom 11,False,True,True,6347,10669,4286,4320
+token,custody_native_encoding,4,7,custom 11,ok,custom 11,custom 11,False,True,True,6347,15654,4286,4320
+token,custody_empty,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+token,custody_empty,3,7,ok,ok,ok,ok,True,True,True,35851,15359,15664,15695
+token,custody_empty,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+token,custody_empty,4,7,custom 11,custom 11,custom 11,custom 11,True,True,True,10009,7329,7564,7598
+header,magic,3,0,custom 3,custom 3,custom 3,custom 3,True,True,True,1928,327,307,338
+header,magic,3,7,custom 3,custom 3,custom 3,custom 3,True,True,True,1928,327,307,338
+header,magic,4,0,custom 3,custom 3,custom 3,custom 3,True,True,True,2183,343,323,357
+header,magic,4,7,custom 3,custom 3,custom 3,custom 3,True,True,True,2183,343,323,357
+header,version,3,0,custom 1,custom 1,custom 1,custom 1,True,True,True,1931,333,313,344
+header,version,3,7,custom 1,custom 1,custom 1,custom 1,True,True,True,1931,333,313,344
+header,version,4,0,custom 1,custom 1,custom 1,custom 1,True,True,True,2186,349,329,363
+header,version,4,7,custom 1,custom 1,custom 1,custom 1,True,True,True,2186,349,329,363
+header,kind,3,0,custom 4,custom 4,custom 4,custom 4,True,True,True,1934,344,324,355
+header,kind,3,7,custom 4,custom 4,custom 4,custom 4,True,True,True,1934,344,324,355
+header,kind,4,0,custom 4,custom 4,custom 4,custom 4,True,True,True,2189,360,340,374
+header,kind,4,7,custom 4,custom 4,custom 4,custom 4,True,True,True,2189,360,340,374
+header,capacity,3,0,ok,custom 14,ok,ok,False,True,True,22723,416,13724,13755
+header,capacity,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,32606,416,13916,13947
+header,capacity,4,0,ok,custom 14,ok,ok,False,True,True,14311,432,10977,11011
+header,capacity,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33217,432,14383,14417
+header,mode,3,0,custom 21,custom 21,custom 21,custom 21,True,True,True,2585,1110,984,1015
+header,mode,3,7,custom 21,custom 21,custom 21,custom 21,True,True,True,2585,1110,984,1015
+header,mode,4,0,custom 21,custom 21,custom 21,custom 21,True,True,True,2852,1126,1000,1034
+header,mode,4,7,custom 21,custom 21,custom 21,custom 21,True,True,True,2852,1126,1000,1034
+portfolio,magic,3,0,custom 3,custom 3,custom 3,custom 3,True,True,True,10122,7313,7573,7604
+portfolio,magic,3,7,custom 3,custom 3,custom 3,custom 3,True,True,True,10122,7313,7573,7604
+portfolio,magic,4,0,custom 3,custom 3,custom 3,custom 3,True,True,True,10443,7346,7606,7640
+portfolio,magic,4,7,custom 3,custom 3,custom 3,custom 3,True,True,True,10443,7346,7606,7640
+portfolio,version,3,0,custom 1,custom 1,custom 1,custom 1,True,True,True,10125,7319,7579,7610
+portfolio,version,3,7,custom 1,custom 1,custom 1,custom 1,True,True,True,10125,7319,7579,7610
+portfolio,version,4,0,custom 1,custom 1,custom 1,custom 1,True,True,True,10446,7352,7612,7646
+portfolio,version,4,7,custom 1,custom 1,custom 1,custom 1,True,True,True,10446,7352,7612,7646
+portfolio,kind,3,0,custom 4,custom 4,custom 4,custom 4,True,True,True,10128,7330,7590,7621
+portfolio,kind,3,7,custom 4,custom 4,custom 4,custom 4,True,True,True,10128,7330,7590,7621
+portfolio,kind,4,0,custom 4,custom 4,custom 4,custom 4,True,True,True,10449,7363,7623,7657
+portfolio,kind,4,7,custom 4,custom 4,custom 4,custom 4,True,True,True,10449,7363,7623,7657
+portfolio,identity,3,0,custom 16,custom 16,custom 16,custom 16,True,True,True,13927,7333,7632,7663
+portfolio,identity,3,7,custom 16,custom 16,custom 16,custom 16,True,True,True,13927,7333,7632,7663
+portfolio,identity,4,0,custom 16,custom 16,custom 16,custom 16,True,True,True,14249,7366,7665,7699
+portfolio,identity,4,7,custom 16,custom 16,custom 16,custom 16,True,True,True,14249,7366,7665,7699
+portfolio,owner,3,0,custom 8,custom 8,custom 8,custom 8,True,True,True,13942,7345,7644,7675
+portfolio,owner,3,7,custom 8,custom 8,custom 8,custom 8,True,True,True,13942,7345,7644,7675
+portfolio,owner,4,0,custom 8,custom 8,custom 8,custom 8,True,True,True,14264,7378,7677,7711
+portfolio,owner,4,7,custom 8,custom 8,custom 8,custom 8,True,True,True,14264,7378,7677,7711
+portfolio,group,3,0,custom 16,custom 16,custom 16,custom 16,True,True,True,14392,10637,10945,10976
+portfolio,group,3,7,custom 16,custom 16,custom 16,custom 16,True,True,True,14392,10637,10945,10976
+portfolio,group,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+portfolio,group,4,7,custom 16,custom 16,custom 16,custom 16,True,True,True,14714,10677,10985,11019
+portfolio,provenance,3,0,custom 16,custom 16,custom 16,custom 16,True,True,True,13913,10697,7629,7660
+portfolio,provenance,3,7,custom 16,custom 16,custom 16,custom 16,True,True,True,13913,10697,7629,7660
+portfolio,provenance,4,0,custom 16,ok,custom 16,custom 16,False,True,True,14235,10669,7662,7696
+portfolio,provenance,4,7,custom 16,custom 16,custom 16,custom 16,True,True,True,14235,10737,7662,7696
+portfolio,authority,3,0,custom 16,custom 16,custom 16,custom 16,True,True,True,14406,10649,10957,10988
+portfolio,authority,3,7,custom 16,custom 16,custom 16,custom 16,True,True,True,14406,10649,10957,10988
+portfolio,authority,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+portfolio,authority,4,7,custom 16,custom 16,custom 16,custom 16,True,True,True,14728,10689,10997,11031
+portfolio,reserved,3,0,custom 18,custom 18,custom 18,custom 18,True,True,True,14461,10898,11167,11198
+portfolio,reserved,3,7,custom 18,custom 18,custom 18,custom 18,True,True,True,14461,10898,11167,11198
+portfolio,reserved,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+portfolio,reserved,4,7,custom 18,custom 18,custom 18,custom 18,True,True,True,14783,10938,11207,11241
+portfolio,credits,3,0,custom 18,custom 18,custom 18,custom 18,True,True,True,14444,10798,11067,11098
+portfolio,credits,3,7,custom 18,custom 18,custom 18,custom 18,True,True,True,14444,10798,11067,11098
+portfolio,credits,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+portfolio,credits,4,7,custom 18,custom 18,custom 18,custom 18,True,True,True,14766,10838,11107,11141
+portfolio,spent,3,0,custom 18,custom 18,custom 18,custom 18,True,True,True,14474,10820,11089,11120
+portfolio,spent,3,7,custom 18,custom 18,custom 18,custom 18,True,True,True,14474,10820,11089,11120
+portfolio,spent,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+portfolio,spent,4,7,custom 18,custom 18,custom 18,custom 18,True,True,True,14796,10860,11129,11163
+engine,max_assets,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2249,546,469,500
+engine,max_assets,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2249,546,469,500
+engine,max_assets,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2504,562,485,519
+engine,max_assets,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2504,562,485,519
+engine,slots,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,9872,617,7566,7597
+engine,slots,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,9872,617,7566,7597
+engine,slots,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,10191,633,7599,7633
+engine,slots,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,10191,633,7599,7633
+engine,floor,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2260,645,519,550
+engine,floor,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2260,645,519,550
+engine,floor,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2515,661,535,569
+engine,floor,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2515,661,535,569
+engine,margin,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2273,686,560,591
+engine,margin,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2273,686,560,591
+engine,margin,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2528,702,576,610
+engine,margin,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2528,702,576,610
+engine,rate,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2278,695,569,600
+engine,rate,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2278,695,569,600
+engine,rate,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2533,711,585,619
+engine,rate,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2533,711,585,619
+engine,tail,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2368,1107,981,1012
+engine,tail,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2368,1107,981,1012
+engine,tail,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2623,1123,997,1031
+engine,tail,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2623,1123,997,1031
+wrapper,mint,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,1991,435,358,389
+wrapper,mint,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,1991,435,358,389
+wrapper,mint,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2246,451,374,408
+wrapper,mint,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2246,451,374,408
+wrapper,share,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2003,447,370,401
+wrapper,share,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2003,447,370,401
+wrapper,share,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2258,463,386,420
+wrapper,share,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2258,463,386,420
+wrapper,stale_window,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+wrapper,stale_window,3,7,ok,ok,ok,ok,True,True,True,35851,15359,15664,15695
+wrapper,stale_window,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+wrapper,stale_window,4,7,ok,ok,ok,ok,True,True,True,36477,15654,16140,16174
+wrapper,oracle,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2052,522,445,476
+wrapper,oracle,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2052,522,445,476
+wrapper,oracle,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2307,538,461,495
+wrapper,oracle,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2307,538,461,495
+shape,activated,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+shape,activated,3,7,ok,ok,ok,ok,True,True,True,35852,15357,15662,15693
+shape,activated,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+shape,activated,4,7,ok,ok,ok,ok,True,True,True,36478,15652,16138,16172
+shape,app_time,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+shape,app_time,3,7,ok,ok,ok,ok,True,True,True,35851,15359,15664,15695
+shape,app_time,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+shape,app_time,4,7,ok,ok,ok,ok,True,True,True,36477,15654,16140,16174
+shape,capture,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+shape,capture,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33010,13622,13936,13967
+shape,capture,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+shape,capture,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33621,13908,14403,14437
+shape,recovery,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+shape,recovery,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33014,13606,13926,13957
+shape,recovery,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+shape,recovery,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33625,13891,14393,14427
+shape,backing,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+shape,backing,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33862,14266,14571,14602
+shape,backing,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+shape,backing,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,34473,14552,15038,15072
+shape,source,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+shape,source,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33891,13757,14062,14093
+shape,source,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+shape,source,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,34502,14043,14529,14563
+shape,snapshot,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+shape,snapshot,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33558,13635,13949,13980
+shape,snapshot,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+shape,snapshot,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,34169,13921,14416,14450
+clock,19,3,0,ok,ok,ok,ok,True,True,True,22734,13518,13749,13780
+clock,19,3,7,ok,ok,ok,ok,True,True,True,35862,15384,15689,15720
+clock,19,4,0,ok,ok,ok,ok,True,True,True,14322,10694,11002,11036
+clock,19,4,7,ok,ok,ok,ok,True,True,True,36488,15679,16165,16199
+clock,20,3,0,ok,ok,ok,ok,True,True,True,22734,13518,13749,13780
+clock,20,3,7,ok,ok,ok,ok,True,True,True,35862,15384,15689,15720
+clock,20,4,0,ok,ok,ok,ok,True,True,True,14322,10694,11002,11036
+clock,20,4,7,ok,ok,ok,ok,True,True,True,36488,15679,16165,16199
+clock,21,3,0,ok,ok,ok,ok,True,True,True,22734,13518,13749,13780
+clock,21,3,7,ok,ok,ok,ok,True,True,True,35862,15384,15689,15720
+clock,21,4,0,ok,ok,ok,ok,True,True,True,14322,10694,11002,11036
+clock,21,4,7,ok,ok,ok,ok,True,True,True,36488,15679,16165,16199
+close,empty_final0_adl0_side0,3,0,ok,ok,ok,ok,True,True,True,25253,13759,13954,13985
+close,empty_final0_adl0_side0,3,7,ok,ok,ok,ok,True,True,True,40911,15625,15894,15925
+close,empty_final0_adl0_side0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,empty_final0_adl0_side0,4,7,custom 21,custom 21,custom 21,custom 21,True,True,True,25698,13823,14018,14052
+close,empty_final0_adl0_side1,3,0,ok,ok,ok,ok,True,True,True,25253,13759,13954,13985
+close,empty_final0_adl0_side1,3,7,ok,ok,ok,ok,True,True,True,40911,15625,15894,15925
+close,empty_final0_adl0_side1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,empty_final0_adl0_side1,4,7,custom 21,custom 21,custom 21,custom 21,True,True,True,25698,13823,14018,14052
+close,empty_final1_adl0_side0,3,0,ok,ok,ok,ok,True,True,True,25252,13760,13955,13986
+close,empty_final1_adl0_side0,3,7,ok,ok,ok,ok,True,True,True,40909,15626,15895,15926
+close,empty_final1_adl0_side0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,empty_final1_adl0_side0,4,7,ok,ok,ok,ok,True,True,True,41490,15923,16373,16407
+close,empty_final1_adl0_side1,3,0,ok,ok,ok,ok,True,True,True,25252,13760,13955,13986
+close,empty_final1_adl0_side1,3,7,ok,ok,ok,ok,True,True,True,40909,15626,15895,15926
+close,empty_final1_adl0_side1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,empty_final1_adl0_side1,4,7,ok,ok,ok,ok,True,True,True,41490,15923,16373,16407
+close,empty_final1_adl1_side0,3,0,ok,ok,ok,ok,True,True,True,27678,13760,13955,13986
+close,empty_final1_adl1_side0,3,7,ok,ok,ok,ok,True,True,True,45761,15626,15895,15926
+close,empty_final1_adl1_side0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,empty_final1_adl1_side0,4,7,ok,ok,ok,ok,True,True,True,46342,15923,16373,16407
+close,empty_final1_adl1_side1,3,0,ok,ok,ok,ok,True,True,True,27678,13760,13955,13986
+close,empty_final1_adl1_side1,3,7,ok,ok,ok,ok,True,True,True,45761,15626,15895,15926
+close,empty_final1_adl1_side1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,empty_final1_adl1_side1,4,7,ok,ok,ok,ok,True,True,True,46342,15923,16373,16407
+close,leg_final0_adl0_side0,3,0,custom 18,ok,custom 18,custom 18,False,True,True,25306,14463,12546,12577
+close,leg_final0_adl0_side0,3,7,custom 18,ok,custom 18,custom 18,False,True,True,25306,16329,12546,12577
+close,leg_final0_adl0_side0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,leg_final0_adl0_side0,4,7,custom 18,custom 19,custom 18,custom 18,False,True,True,25628,14524,12589,12623
+close,leg_final0_adl0_side1,3,0,ok,ok,ok,ok,True,True,True,33175,14463,15133,15164
+close,leg_final0_adl0_side1,3,7,ok,ok,ok,ok,True,True,True,56755,16329,17073,17104
+close,leg_final0_adl0_side1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,leg_final0_adl0_side1,4,7,custom 19,custom 19,custom 19,custom 19,True,True,True,33502,14524,15194,15228
+close,leg_final1_adl0_side0,3,0,custom 18,ok,custom 18,custom 18,False,True,True,25305,14464,12546,12577
+close,leg_final1_adl0_side0,3,7,custom 18,ok,custom 18,custom 18,False,True,True,25305,16330,12546,12577
+close,leg_final1_adl0_side0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,leg_final1_adl0_side0,4,7,custom 18,custom 19,custom 18,custom 18,False,True,True,25627,14525,12589,12623
+close,leg_final1_adl0_side1,3,0,ok,ok,ok,ok,True,True,True,33174,14464,15134,15165
+close,leg_final1_adl0_side1,3,7,ok,ok,ok,ok,True,True,True,56753,16330,17074,17105
+close,leg_final1_adl0_side1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,leg_final1_adl0_side1,4,7,custom 19,custom 19,custom 19,custom 19,True,True,True,33501,14525,15195,15229
+close,leg_final1_adl1_side0,3,0,custom 18,ok,custom 18,custom 18,False,True,True,25305,14464,12546,12577
+close,leg_final1_adl1_side0,3,7,custom 18,ok,custom 18,custom 18,False,True,True,25305,16330,12546,12577
+close,leg_final1_adl1_side0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,leg_final1_adl1_side0,4,7,custom 18,custom 19,custom 18,custom 18,False,True,True,25627,14525,12589,12623
+close,leg_final1_adl1_side1,3,0,custom 18,ok,custom 18,custom 18,False,True,True,37456,14464,12553,12584
+close,leg_final1_adl1_side1,3,7,custom 18,ok,custom 18,custom 18,False,True,True,37456,16330,12553,12584
+close,leg_final1_adl1_side1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+close,leg_final1_adl1_side1,4,7,custom 18,custom 19,custom 18,custom 18,False,True,True,37778,14525,12596,12630
+leg,side,3,0,custom 14,custom 14,custom 14,custom 14,True,True,True,18961,11099,11330,11361
+leg,side,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,18961,11099,11330,11361
+leg,side,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+leg,side,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,19283,11141,11372,11406
+leg,market_id,3,0,custom 17,custom 17,custom 17,custom 17,True,True,True,23184,11801,12449,12480
+leg,market_id,3,7,custom 17,custom 17,custom 17,custom 17,True,True,True,23184,11801,12449,12480
+leg,market_id,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+leg,market_id,4,7,custom 17,custom 17,custom 17,custom 17,True,True,True,23506,11844,12492,12526
+leg,weight,3,0,custom 18,custom 18,custom 18,custom 18,True,True,True,20883,11279,11510,11541
+leg,weight,3,7,custom 18,custom 18,custom 18,custom 18,True,True,True,20883,11279,11510,11541
+leg,weight,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+leg,weight,4,7,custom 18,custom 18,custom 18,custom 18,True,True,True,21205,11321,11552,11586
+leg,index,3,0,custom 17,custom 17,custom 17,custom 17,True,True,True,22852,11753,11948,11979
+leg,index,3,7,custom 17,custom 17,custom 17,custom 17,True,True,True,22852,11753,11948,11979
+leg,index,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+leg,index,4,7,custom 17,custom 17,custom 17,custom 17,True,True,True,23174,11796,11991,12025
+leg,epoch,3,0,custom 18,custom 18,custom 18,custom 18,True,True,True,20913,11690,11921,11952
+leg,epoch,3,7,custom 18,custom 18,custom 18,custom 18,True,True,True,20913,11690,11921,11952
+leg,epoch,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+leg,epoch,4,7,custom 18,custom 18,custom 18,custom 18,True,True,True,21235,11732,11963,11997
+receipt,empty,3,0,ok,ok,ok,ok,True,True,True,22856,13658,13889,13920
+receipt,empty,3,7,ok,ok,ok,ok,True,True,True,36117,15524,15829,15860
+receipt,empty,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+receipt,empty,4,7,ok,ok,ok,ok,True,True,True,36743,15819,16305,16339
+receipt,paid,3,0,ok,ok,ok,ok,True,True,True,22856,13661,13892,13923
+receipt,paid,3,7,ok,ok,ok,ok,True,True,True,36117,15527,15832,15863
+receipt,paid,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+receipt,paid,4,7,ok,ok,ok,ok,True,True,True,36743,15822,16308,16342
+receipt,unfunded,3,0,custom 18,custom 18,custom 18,custom 18,True,True,True,18799,11147,11378,11409
+receipt,unfunded,3,7,custom 18,custom 18,custom 18,custom 18,True,True,True,18799,11147,11378,11409
+receipt,unfunded,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+receipt,unfunded,4,7,custom 18,custom 18,custom 18,custom 18,True,True,True,19121,11188,11419,11453
+receipt,partial,3,0,ok,ok,ok,ok,True,True,True,22855,13658,13889,13920
+receipt,partial,3,7,ok,ok,ok,ok,True,True,True,36115,15524,15829,15860
+receipt,partial,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+receipt,partial,4,7,ok,ok,ok,ok,True,True,True,36741,15819,16305,16339
+asset,leg_lifecycle,3,0,custom 14,custom 17,custom 14,custom 14,False,True,True,22869,11818,11976,12007
+asset,leg_lifecycle,3,7,custom 14,custom 17,custom 14,custom 14,False,True,True,22869,11818,11976,12007
+asset,leg_lifecycle,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_lifecycle,4,7,custom 14,custom 17,custom 14,custom 14,False,True,True,23191,11861,12019,12053
+asset,leg_mode_long,3,0,custom 14,ok,custom 14,custom 14,False,True,True,22871,14197,11990,12021
+asset,leg_mode_long,3,7,custom 14,ok,custom 14,custom 14,False,True,True,22871,16063,11990,12021
+asset,leg_mode_long,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_mode_long,4,7,custom 14,custom 19,custom 14,custom 14,False,True,True,23193,14258,12033,12067
+asset,leg_mode_short,3,0,custom 14,ok,custom 14,custom 14,False,True,True,22873,14197,12004,12035
+asset,leg_mode_short,3,7,custom 14,ok,custom 14,custom 14,False,True,True,22873,16063,12004,12035
+asset,leg_mode_short,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_mode_short,4,7,custom 14,custom 19,custom 14,custom 14,False,True,True,23195,14258,12047,12081
+asset,leg_signed0,3,0,custom 15,ok,custom 15,custom 15,False,True,True,22882,14197,12054,12085
+asset,leg_signed0,3,7,custom 15,ok,custom 15,custom 15,False,True,True,22882,16063,12054,12085
+asset,leg_signed0,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_signed0,4,7,custom 15,custom 19,custom 15,custom 15,False,True,True,23204,14258,12097,12131
+asset,leg_signed1,3,0,custom 15,ok,custom 15,custom 15,False,True,True,22890,14197,12106,12137
+asset,leg_signed1,3,7,custom 15,ok,custom 15,custom 15,False,True,True,22890,16063,12106,12137
+asset,leg_signed1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_signed1,4,7,custom 15,custom 19,custom 15,custom 15,False,True,True,23212,14258,12149,12183
+asset,leg_signed2,3,0,custom 15,ok,custom 15,custom 15,False,True,True,22899,14197,12158,12189
+asset,leg_signed2,3,7,custom 15,ok,custom 15,custom 15,False,True,True,22899,16063,12158,12189
+asset,leg_signed2,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_signed2,4,7,custom 15,custom 19,custom 15,custom 15,False,True,True,23221,14258,12201,12235
+asset,leg_signed3,3,0,custom 15,ok,custom 15,custom 15,False,True,True,22907,14197,12210,12241
+asset,leg_signed3,3,7,custom 15,ok,custom 15,custom 15,False,True,True,22907,16063,12210,12241
+asset,leg_signed3,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_signed3,4,7,custom 15,custom 19,custom 15,custom 15,False,True,True,23229,14258,12253,12287
+asset,leg_signed4,3,0,custom 15,ok,custom 15,custom 15,False,True,True,22915,14197,12262,12293
+asset,leg_signed4,3,7,custom 15,ok,custom 15,custom 15,False,True,True,22915,16063,12262,12293
+asset,leg_signed4,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_signed4,4,7,custom 15,custom 19,custom 15,custom 15,False,True,True,23237,14258,12305,12339
+asset,leg_signed5,3,0,custom 15,ok,custom 15,custom 15,False,True,True,22923,14197,12314,12345
+asset,leg_signed5,3,7,custom 15,ok,custom 15,custom 15,False,True,True,22923,16063,12314,12345
+asset,leg_signed5,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_signed5,4,7,custom 15,custom 19,custom 15,custom 15,False,True,True,23245,14258,12357,12391
+asset,leg_signed6,3,0,custom 15,ok,custom 15,custom 15,False,True,True,22932,14197,12366,12397
+asset,leg_signed6,3,7,custom 15,ok,custom 15,custom 15,False,True,True,22932,16063,12366,12397
+asset,leg_signed6,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_signed6,4,7,custom 15,custom 19,custom 15,custom 15,False,True,True,23254,14258,12409,12443
+asset,leg_signed7,3,0,custom 15,ok,custom 15,custom 15,False,True,True,22940,14197,12418,12449
+asset,leg_signed7,3,7,custom 15,ok,custom 15,custom 15,False,True,True,22940,16063,12418,12449
+asset,leg_signed7,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+asset,leg_signed7,4,7,custom 15,custom 19,custom 15,custom 15,False,True,True,23262,14258,12461,12495
+asset,claim_lifecycle,3,0,custom 14,ok,custom 14,custom 14,False,True,True,14541,14785,11236,11267
+asset,claim_lifecycle,3,7,custom 14,ok,custom 14,custom 14,False,True,True,14541,16651,11236,11267
+asset,claim_lifecycle,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_lifecycle,4,7,custom 14,ok,custom 14,custom 14,False,True,True,14863,16947,11277,11311
+asset,claim_mode_long,3,0,custom 14,ok,custom 14,custom 14,False,True,True,14543,14785,11250,11281
+asset,claim_mode_long,3,7,custom 14,ok,custom 14,custom 14,False,True,True,14543,16651,11250,11281
+asset,claim_mode_long,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_mode_long,4,7,custom 14,ok,custom 14,custom 14,False,True,True,14865,16947,11291,11325
+asset,claim_mode_short,3,0,custom 14,ok,custom 14,custom 14,False,True,True,14545,14785,11264,11295
+asset,claim_mode_short,3,7,custom 14,ok,custom 14,custom 14,False,True,True,14545,16651,11264,11295
+asset,claim_mode_short,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_mode_short,4,7,custom 14,ok,custom 14,custom 14,False,True,True,14867,16947,11305,11339
+asset,claim_signed0,3,0,custom 15,ok,custom 15,custom 15,False,True,True,14554,14785,11314,11345
+asset,claim_signed0,3,7,custom 15,ok,custom 15,custom 15,False,True,True,14554,16651,11314,11345
+asset,claim_signed0,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_signed0,4,7,custom 15,ok,custom 15,custom 15,False,True,True,14876,16947,11355,11389
+asset,claim_signed1,3,0,custom 15,ok,custom 15,custom 15,False,True,True,14562,14785,11366,11397
+asset,claim_signed1,3,7,custom 15,ok,custom 15,custom 15,False,True,True,14562,16651,11366,11397
+asset,claim_signed1,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_signed1,4,7,custom 15,ok,custom 15,custom 15,False,True,True,14884,16947,11407,11441
+asset,claim_signed2,3,0,custom 15,ok,custom 15,custom 15,False,True,True,14571,14785,11418,11449
+asset,claim_signed2,3,7,custom 15,ok,custom 15,custom 15,False,True,True,14571,16651,11418,11449
+asset,claim_signed2,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_signed2,4,7,custom 15,ok,custom 15,custom 15,False,True,True,14893,16947,11459,11493
+asset,claim_signed3,3,0,custom 15,ok,custom 15,custom 15,False,True,True,14579,14785,11470,11501
+asset,claim_signed3,3,7,custom 15,ok,custom 15,custom 15,False,True,True,14579,16651,11470,11501
+asset,claim_signed3,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_signed3,4,7,custom 15,ok,custom 15,custom 15,False,True,True,14901,16947,11511,11545
+asset,claim_signed4,3,0,custom 15,ok,custom 15,custom 15,False,True,True,14587,14785,11522,11553
+asset,claim_signed4,3,7,custom 15,ok,custom 15,custom 15,False,True,True,14587,16651,11522,11553
+asset,claim_signed4,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_signed4,4,7,custom 15,ok,custom 15,custom 15,False,True,True,14909,16947,11563,11597
+asset,claim_signed5,3,0,custom 15,ok,custom 15,custom 15,False,True,True,14595,14785,11574,11605
+asset,claim_signed5,3,7,custom 15,ok,custom 15,custom 15,False,True,True,14595,16651,11574,11605
+asset,claim_signed5,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_signed5,4,7,custom 15,ok,custom 15,custom 15,False,True,True,14917,16947,11615,11649
+asset,claim_signed6,3,0,custom 15,ok,custom 15,custom 15,False,True,True,14604,14785,11626,11657
+asset,claim_signed6,3,7,custom 15,ok,custom 15,custom 15,False,True,True,14604,16651,11626,11657
+asset,claim_signed6,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_signed6,4,7,custom 15,ok,custom 15,custom 15,False,True,True,14926,16947,11667,11701
+asset,claim_signed7,3,0,custom 15,ok,custom 15,custom 15,False,True,True,14612,14785,11678,11709
+asset,claim_signed7,3,7,custom 15,ok,custom 15,custom 15,False,True,True,14612,16651,11678,11709
+asset,claim_signed7,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+asset,claim_signed7,4,7,custom 15,ok,custom 15,custom 15,False,True,True,14934,16947,11719,11753
+domain,funded,3,0,ok,ok,ok,ok,True,True,True,26873,14785,15550,15581
+domain,funded,3,7,ok,ok,ok,ok,True,True,True,44220,16651,17490,17521
+domain,funded,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+domain,funded,4,7,ok,ok,ok,ok,True,True,True,44846,16947,17967,18001
+domain,unfunded,3,0,custom 18,custom 18,custom 18,custom 18,True,True,True,16346,11612,12377,12408
+domain,unfunded,3,7,custom 18,custom 18,custom 18,custom 18,True,True,True,16346,11612,12377,12408
+domain,unfunded,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+domain,unfunded,4,7,custom 18,custom 18,custom 18,custom 18,True,True,True,16668,11653,12418,12452
+domain,ins_unaligned,3,0,custom 14,ok,custom 14,custom 14,False,True,True,15439,14785,11963,11994
+domain,ins_unaligned,3,7,custom 14,ok,custom 14,custom 14,False,True,True,15439,16651,11963,11994
+domain,ins_unaligned,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+domain,ins_unaligned,4,7,custom 14,ok,custom 14,custom 14,False,True,True,15761,16947,12004,12038
+domain,live_unaligned,3,0,custom 14,ok,custom 14,custom 14,False,True,True,15453,14785,11997,12028
+domain,live_unaligned,3,7,custom 14,ok,custom 14,custom 14,False,True,True,15453,16651,11997,12028
+domain,live_unaligned,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+domain,live_unaligned,4,7,custom 14,ok,custom 14,custom 14,False,True,True,15775,16947,12038,12072
+domain,prior_unaligned,3,0,custom 14,ok,custom 14,custom 14,False,True,True,15459,14785,12031,12062
+domain,prior_unaligned,3,7,custom 14,ok,custom 14,custom 14,False,True,True,15459,16651,12031,12062
+domain,prior_unaligned,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+domain,prior_unaligned,4,7,custom 14,ok,custom 14,custom 14,False,True,True,15781,16947,12072,12106
+domain,occupied_unconfigured,3,0,custom 17,custom 17,custom 17,custom 17,True,True,True,14512,11010,11205,11236
+domain,occupied_unconfigured,3,7,custom 17,custom 17,custom 17,custom 17,True,True,True,14512,11010,11205,11236
+domain,occupied_unconfigured,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+domain,occupied_unconfigured,4,7,custom 17,custom 17,custom 17,custom 17,True,True,True,14834,11051,11246,11280
+domain,duplicate,3,0,custom 17,custom 17,custom 17,custom 17,True,True,True,18771,12372,13547,13578
+domain,duplicate,3,7,custom 17,custom 17,custom 17,custom 17,True,True,True,18771,12372,13547,13578
+domain,duplicate,4,0,ok,ok,ok,ok,True,True,True,14173,10557,10865,10899
+domain,duplicate,4,7,custom 17,custom 17,custom 17,custom 17,True,True,True,19093,12414,13589,13623
+domain,empty_tag,3,0,ok,ok,ok,ok,True,True,True,22723,13508,13739,13770
+domain,empty_tag,3,7,ok,ok,ok,ok,True,True,True,35851,15374,15679,15710
+domain,empty_tag,4,0,ok,ok,ok,ok,True,True,True,14311,10684,10992,11026
+domain,empty_tag,4,7,ok,ok,ok,ok,True,True,True,36477,15669,16155,16189
+domain,rate,3,0,custom 14,custom 14,custom 14,custom 14,True,True,True,17057,11581,12346,12377
+domain,rate,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,17057,11581,12346,12377
+domain,rate,4,0,ok,ok,ok,ok,True,True,True,14242,10613,10921,10955
+domain,rate,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,17379,11622,12387,12421
+domain,compressed_tail,3,0,ok,ok,ok,ok,True,True,True,26947,16797,17562,17593
+domain,compressed_tail,3,7,ok,ok,ok,ok,True,True,True,44294,18663,19502,19533
+domain,compressed_tail,4,0,ok,ok,ok,ok,True,True,True,14316,12625,12933,12967
+domain,compressed_tail,4,7,ok,ok,ok,ok,True,True,True,44920,18959,19979,20013
+bounds,bad_storage,3,0,ok,custom 14,ok,ok,False,True,True,22723,416,13724,13755
+bounds,bad_storage,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,32606,416,13916,13947
+bounds,bad_storage,4,0,ok,custom 14,ok,ok,False,True,True,14311,432,10977,11011
+bounds,bad_storage,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33217,432,14383,14417
+bounds,zero_capacity,3,0,ok,custom 14,ok,ok,False,True,True,22723,416,13724,13755
+bounds,zero_capacity,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,32606,416,13916,13947
+bounds,zero_capacity,4,0,ok,custom 14,ok,ok,False,True,True,14311,432,10977,11011
+bounds,zero_capacity,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33217,432,14383,14417
+bounds,no_assets,3,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2249,546,469,500
+bounds,no_assets,3,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2249,546,469,500
+bounds,no_assets,4,0,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2504,562,485,519
+bounds,no_assets,4,7,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))","TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",True,True,True,2504,562,485,519
+bounds,stale_flag,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,stale_flag,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33008,13620,13934,13965
+bounds,stale_flag,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,stale_flag,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33619,13906,14401,14435
+bounds,pressure_flag,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,pressure_flag,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33006,13618,13932,13963
+bounds,pressure_flag,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,pressure_flag,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33617,13904,14399,14433
+bounds,hlock_flag,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,hlock_flag,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33004,13616,13930,13961
+bounds,hlock_flag,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,hlock_flag,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33615,13902,14397,14431
+bounds,last_activation,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,last_activation,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33585,13670,13984,14015
+bounds,last_activation,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,last_activation,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,34196,13956,14451,14485
+bounds,next_id,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,next_id,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33139,13660,13974,14005
+bounds,next_id,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,next_id,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33750,13946,14441,14475
+bounds,matured,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,matured,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33115,13700,14014,14045
+bounds,matured,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,matured,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33726,13986,14481,14515
+bounds,ceiling,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,ceiling,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33410,14208,14513,14544
+bounds,ceiling,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,ceiling,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,34021,14495,14981,15015
+bounds,insured,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,insured,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33102,14075,14380,14411
+bounds,insured,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,insured,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33713,14361,14847,14881
+bounds,reserved,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,reserved,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33866,14097,14402,14433
+bounds,reserved,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,reserved,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,34477,14383,14869,14903
+bounds,budget,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+bounds,budget,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33880,14119,14424,14455
+bounds,budget,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,budget,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,34491,14405,14891,14925
+bounds,totals,3,0,ok,custom 14,ok,ok,False,True,True,22723,10922,13724,13755
+bounds,totals,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33091,10922,14492,14523
+bounds,totals,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,totals,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33702,10962,14959,14993
+bounds,group,3,0,custom 16,custom 16,custom 16,custom 16,True,True,True,14392,10625,10933,10964
+bounds,group,3,7,custom 16,custom 16,custom 16,custom 16,True,True,True,14392,10625,10933,10964
+bounds,group,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+bounds,group,4,7,custom 16,custom 16,custom 16,custom 16,True,True,True,14714,10665,10973,11007
+equity,equity_zero,3,0,ok,ok,ok,ok,True,True,True,22724,13536,13767,13798
+equity,equity_zero,3,7,ok,ok,ok,ok,True,True,True,35853,15402,15707,15738
+equity,equity_zero,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+equity,equity_zero,4,7,ok,ok,ok,ok,True,True,True,36479,15727,16213,16247
+equity,equity_negative,3,0,ok,ok,ok,ok,True,True,True,22724,13536,13767,13798
+equity,equity_negative,3,7,ok,ok,ok,ok,True,True,True,35853,15402,15707,15738
+equity,equity_negative,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+equity,equity_negative,4,7,custom 14,custom 14,custom 14,custom 14,True,True,True,23345,13902,14279,14313
+equity,loss_stale,3,0,ok,ok,ok,ok,True,True,True,22724,13495,13726,13757
+equity,loss_stale,3,7,ok,ok,ok,ok,True,True,True,35853,15361,15666,15697
+equity,loss_stale,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+equity,loss_stale,4,7,custom 25,custom 25,custom 25,custom 25,True,True,True,23384,13755,13990,14024
+equity,credit_min,3,0,custom 15,custom 15,custom 15,custom 15,True,True,True,14435,10750,11019,11050
+equity,credit_min,3,7,custom 15,custom 15,custom 15,custom 15,True,True,True,14435,10750,11019,11050
+equity,credit_min,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+equity,credit_min,4,7,custom 15,custom 15,custom 15,custom 15,True,True,True,14757,10790,11059,11093
+equity,pnl_min,3,0,custom 15,custom 15,custom 15,custom 15,True,True,True,14428,10784,11053,11084
+equity,pnl_min,3,7,custom 15,custom 15,custom 15,custom 15,True,True,True,14428,10784,11053,11084
+equity,pnl_min,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+equity,pnl_min,4,7,custom 15,custom 15,custom 15,custom 15,True,True,True,14750,10824,11093,11127
+equity,pnl_positive,3,0,ok,ok,ok,ok,True,True,True,22730,13500,13731,13762
+equity,pnl_positive,3,7,ok,ok,ok,ok,True,True,True,35865,15366,15671,15702
+equity,pnl_positive,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+equity,pnl_positive,4,7,ok,ok,ok,ok,True,True,True,36491,15663,16149,16183
+equity,reserve_equal,3,0,ok,ok,ok,ok,True,True,True,22730,13502,13733,13764
+equity,reserve_equal,3,7,ok,ok,ok,ok,True,True,True,35865,15368,15673,15704
+equity,reserve_equal,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+equity,reserve_equal,4,7,ok,ok,ok,ok,True,True,True,36491,15665,16151,16185
+equity,settled_equal,3,0,ok,ok,ok,ok,True,True,True,22723,13493,13724,13755
+equity,settled_equal,3,7,ok,ok,ok,ok,True,True,True,35851,15359,15664,15695
+equity,settled_equal,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+equity,settled_equal,4,7,ok,ok,ok,ok,True,True,True,36477,15654,16140,16174
+loss,1,3,0,ok,ok,ok,ok,True,True,True,22724,13495,13726,13757
+loss,1,3,7,ok,ok,ok,ok,True,True,True,35853,15361,15666,15697
+loss,1,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+loss,1,4,7,ok,ok,ok,ok,True,True,True,37766,15912,16396,16430
+loss,499999993,3,0,ok,ok,ok,ok,True,True,True,22724,13495,13726,13757
+loss,499999993,3,7,ok,ok,ok,ok,True,True,True,35853,15361,15666,15697
+loss,499999993,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+loss,499999993,4,7,ok,ok,ok,ok,True,True,True,37766,15898,16382,16416
+loss,499999994,3,0,ok,ok,ok,ok,True,True,True,22724,13495,13726,13757
+loss,499999994,3,7,ok,ok,ok,ok,True,True,True,35853,15361,15666,15697
+loss,499999994,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+loss,499999994,4,7,custom 21,custom 21,custom 21,custom 21,True,True,True,24537,13868,14103,14137
+loss,500000000,3,0,ok,ok,ok,ok,True,True,True,22724,13495,13726,13757
+loss,500000000,3,7,ok,ok,ok,ok,True,True,True,35853,15361,15666,15697
+loss,500000000,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+loss,500000000,4,7,custom 21,custom 21,custom 21,custom 21,True,True,True,24540,13866,14101,14135
+loss,500000001,3,0,ok,ok,ok,ok,True,True,True,22724,13495,13726,13757
+loss,500000001,3,7,ok,ok,ok,ok,True,True,True,35853,15361,15666,15697
+loss,500000001,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+loss,500000001,4,7,custom 21,custom 21,custom 21,custom 21,True,True,True,24524,13749,13984,14018
+aggregate,both_group,3,0,ok,custom 16,custom 16,custom 16,False,False,False,22723,10625,10933,10964
+aggregate,both_group,3,7,ok,custom 16,custom 16,custom 16,False,False,False,35851,10625,10933,10964
+aggregate,both_group,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+aggregate,both_group,4,7,ok,custom 16,custom 16,custom 16,False,False,False,36477,10665,10973,11007
+aggregate,high_capital,3,0,ok,custom 13,custom 13,custom 13,False,False,False,22723,10960,11191,11222
+aggregate,high_capital,3,7,ok,custom 13,custom 13,custom 13,False,False,False,35851,10960,11191,11222
+aggregate,high_capital,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+aggregate,high_capital,4,7,ok,custom 13,custom 13,custom 13,False,False,False,36477,11000,11231,11265
+aggregate,total_low,3,0,ok,custom 13,custom 13,custom 13,False,False,False,22723,10960,11191,11222
+aggregate,total_low,3,7,ok,custom 13,custom 13,custom 13,False,False,False,35851,10960,11191,11222
+aggregate,total_low,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+aggregate,total_low,4,7,custom 25,custom 13,custom 13,custom 13,False,False,False,23358,11000,11231,11265
+aggregate,equity_overflow,3,0,ok,ok,ok,ok,True,True,True,22732,13500,13731,13762
+aggregate,equity_overflow,3,7,ok,ok,ok,ok,True,True,True,35869,15366,15671,15702
+aggregate,equity_overflow,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+aggregate,equity_overflow,4,7,custom 15,custom 11,custom 15,custom 15,False,True,True,23330,13739,14024,14058
+aggregate,bad_cap,3,0,ok,custom 14,ok,ok,False,True,True,22723,10938,13724,13755
+aggregate,bad_cap,3,7,custom 14,custom 14,custom 14,custom 14,True,True,True,33080,10938,13863,13894
+aggregate,bad_cap,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+aggregate,bad_cap,4,7,ok,custom 14,ok,ok,False,True,True,36477,10978,16136,16170
+aggregate,settled_max,3,0,ok,ok,ok,ok,True,True,True,22725,13489,13720,13751
+aggregate,settled_max,3,7,ok,ok,ok,ok,True,True,True,35855,15355,15660,15691
+aggregate,settled_max,4,0,ok,ok,ok,ok,True,True,True,14311,10669,10977,11011
+aggregate,settled_max,4,7,ok,ok,ok,ok,True,True,True,36481,15650,16132,16166

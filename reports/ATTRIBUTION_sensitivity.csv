@@ -1,0 +1,9 @@
+tag,amount,elf,cu,mem_op_base_cost,create_program_address_units,sysvar_base_cost,syscall_base_cost,invoke_units
+3,0,rust,22723,68,4,1,0,0
+3,0,integrated,13755,0,4,1,0,0
+3,7,rust,35851,93,4,1,0,1
+3,7,integrated,15695,0,4,1,0,1
+4,0,rust,14311,51,4,1,0,0
+4,0,integrated,11011,0,4,1,0,0
+4,7,rust,36477,94,4,1,0,1
+4,7,integrated,16174,0,4,1,0,1

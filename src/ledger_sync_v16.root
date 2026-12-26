@@ -1,0 +1,19 @@
+program sync_insurance_ledger
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+input tag:u8
+include "ledger_market.inc"
+include "ledger_account.inc"
+require tag == 54 else 16
+include "market_checks.inc"
+include "wrapper_checks.inc"
+view config_view = market.config[0] as Engine
+    require config_view.slots != 0 else 33
+    require u64(config_view.slots) <= (data_len(market) - 1190) / 1797 else 33
+endview
+include "ledger_profile.inc"
+require is_zero(market, 1214, 32) == 0 else 25
+require market.insurer == owner.key else 25
+include "ledger_sync.inc"
+accept
