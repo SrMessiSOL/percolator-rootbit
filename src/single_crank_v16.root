@@ -1,0 +1,30 @@
+program single_crank
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "crank_records.inc"
+include "trade_records.inc"
+input tag:u8 requested:u64 count:u8 asset:u16 feeds:u8
+account keeper
+account market mut owned prefix ...MarketHeader
+account portfolio mut owned prefix ...PairAccount
+require tag == 5 else 24
+require count == 1 else 51
+include "market_checks.inc"
+include "market_capacity.inc"
+include "active_common.inc"
+include "crank_guard.inc"
+include "active_limits.inc"
+require now >= market.current else 35
+require market.stale == 0 else 17
+include "observation_target.inc"
+include "active_empty.inc"
+require load8(market, 1191 + selected * 1797) == u64(feeds) else 24
+require feeds == 0 else 52
+let index:u64 = selected
+view mut item = tail(market)[index] as CrankAsset
+    include "observation_empty.inc"
+    include "flat_observation.inc"
+    include "observation_advance.inc"
+endview
+include "observation_finish.inc"

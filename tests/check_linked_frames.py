@@ -10,6 +10,11 @@ import check_crank
 import check_settlement
 import check_lifecycle
 import check_liquidation
+import check_active
+import check_distress
+import check_trade_errors
+import check_observations
+import check_keeper
 from check_v16_integrated import link_recipe
 from rb.dispatch import bundle
 from tools.check_bundle import check_bundle
@@ -46,3 +51,8 @@ if __name__ == "__main__":
     check("liquidation", check_liquidation.recipe, (26, 26))
     check("positions", positions, (48, 39))
     check("lifecycle", check_lifecycle.recipe, (58, 49))
+    check("active", check_active.recipe, (53, 53))
+    check("distress", check_distress.recipe, (48, 48))
+    check("trade errors", check_trade_errors.recipe, (48, 39))
+    check("external and paired", check_observations.recipe, (71, 71))
+    check("keeper", check_keeper.recipe, (109, 109))

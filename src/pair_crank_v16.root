@@ -1,0 +1,36 @@
+program pair_crank
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "crank_records.inc"
+include "trade_records.inc"
+input tag:u8 requested:u64 count:u8 asset:u16 feeds:u8 other:u16 other_feeds:u8
+account keeper
+account market mut owned prefix ...MarketHeader
+account portfolio mut owned prefix ...PairAccount
+require tag == 5 else 24
+require count == 2 else 51
+require feeds == 0 else 24
+require other_feeds == 0 else 24
+require asset != other else 24
+include "market_checks.inc"
+include "market_capacity.inc"
+include "active_common.inc"
+include "crank_guard.inc"
+include "active_limits.inc"
+require now >= market.current else 35
+require market.stale == 0 else 17
+include "observation_target.inc"
+include "active_empty.inc"
+var index:u64 = selected
+for observation in 0..2
+    require index < u64(load32(market, 498)) else 24
+    require load8(market, 1191 + index * 1797) == 0 else 24
+    view mut item = tail(market)[index] as CrankAsset
+        include "observation_empty.inc"
+        include "flat_observation.inc"
+        include "observation_advance.inc"
+    endview
+    index = u64(other)
+done
+include "observation_finish.inc"

@@ -1,0 +1,76 @@
+program configure_hybrid
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "hybrid_records.inc"
+input tag:u8 asset:u16 requested:u64 unix_hint:i64 legs:u8 flags:u8 max_age:u64 soft:u64 halflife:u64 minimum:u64 inverted:u8 scale:u32 confidence:u16 low:u128 high:u128 unused0:u128 unused1:u128 unused2:u128 unused3:u128
+account admin signer
+account market mut owned prefix ...MarketHeader
+account feed
+require tag == 34 else 24
+require legs == 1 else 24
+require flags == 0 else 24
+require inverted == 0 else 24
+require scale == 0 else 24
+require confidence == 0 else 24
+require minimum == 0 else 24
+require max_age > 0 else 24
+require soft > 0 else 24
+require unused0 == 0 else 24
+require unused1 == 0 else 24
+require unused2 == 0 else 24
+require unused3 == 0 else 24
+if low == 0
+    require high != 0 else 24
+end
+include "market_checks.inc"
+include "market_capacity.inc"
+include "active_common.inc"
+include "crank_guard.inc"
+include "active_limits.inc"
+require now >= market.current else 35
+require market.stale == 0 else 17
+let index:u64 = selected
+let base:u64 = 1190 + index * 1797
+require key_matches(market, base + 368, admin) == 1 else 25
+require is_zero(market, base + 368, 32) == 0 else 25
+require is_zero(market, base + 224, 144) == 1 else 34
+require owned_by_key(feed, "HEvSKofvBgfaexv23kMabbYqxasxU3mQ4ibBMEmJWHny") == 1 else 49
+# Bind the full stored key before decoding transmissions. No CPI can observe
+# these tentative writes and a mismatch rolls the entire transaction back.
+view mut binding = tail(market)[index] as HybridAsset
+    require binding.mode == 0 else 17
+    binding.feed_low = low
+    binding.feed_high = high
+endview
+require key_matches(market, base + 224, feed) == 1 else 50
+include "chainlink_read.inc"
+let good:u64 = now
+view mut item = tail(market)[index] as HybridAsset
+    include "observation_empty.inc"
+    item.mode = 1
+    item.legs = 1
+    item.flags = 0
+    item.invert = 0
+    item.scale = 0
+    item.confidence = 0
+    item.max_age = max_age
+    item.soft = soft
+    item.mark = price
+    item.last_mark = now
+    item.halflife = halflife
+    item.min_fee = 0
+    item.target = price
+    item.published = timestamp
+    item.good_slot = now
+    item.price = price
+    item.stamp = timestamp
+    item.raw = price
+    item.effective = price
+    item.funding_price = price
+    item.asset_slot = now
+endview
+include "hybrid_mirror.inc"
+market.current = now
+market.last_slot = now
+accept

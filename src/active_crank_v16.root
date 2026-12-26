@@ -1,0 +1,85 @@
+# V16 one-observation crank with a live single-leg or empty target.
+program active_crank
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "crank_records.inc"
+include "trade_records.inc"
+include "active_records.inc"
+input tag:u8 requested:u64 count:u8 asset:u16 oracle_accounts:u8
+account keeper
+account market mut owned prefix ...MarketHeader
+account portfolio mut owned prefix ...PairAccount
+require tag == 5 else 24
+require count == 1 else 51
+require oracle_accounts == 0 else 24
+include "market_checks.inc"
+include "market_capacity.inc"
+include "active_common.inc"
+if portfolio.bitmap == 0
+    include "crank_guard.inc"
+else
+    require is_zero(market, 1056, 2) == 1 else 17
+    require market.stale == 0 else 17
+    require market.losses == 0 else 17
+    require load64(market, 989) == 0 else 17
+    require market.budget == market.insurance else 34
+    require market.vault <= 10000000000000000 else 34
+    require market.positive == market.ceiling else 34
+    require market.positive * 1000000000000 == market.ceiling_num else 34
+    require market.source_claims == market.ceiling_num else 34
+    require market.credit_reserved == 0 else 34
+    require market.matured == 0 else 34
+    require market.earnings == 0 else 34
+    require market.backing % 1000000000000 == 0 else 34
+    require market.vault == market.insurance + market.total + market.backing / 1000000000000 else 34
+end
+include "active_limits.inc"
+require portfolio.magic == market.magic else 29
+require portfolio.header == 131088 else 32
+require portfolio.version == 1114113 else 26
+require portfolio.group == market.key else 26
+require portfolio.identity == portfolio.key else 26
+require portfolio.incarnation != 0 else 26
+if portfolio.bitmap == 0
+    include "active_empty.inc"
+else
+    require portfolio.bitmap == 1 else 17
+    require portfolio.certified_bitmap == 1 else 17
+    require portfolio.valid == 1 else 17
+    require portfolio.deficit == 0 else 17
+    require portfolio.capital <= market.total else 34
+    require is_zero(portfolio, 9053, 256) == 1 else 34
+    require is_zero(portfolio, 9309, 102) == 1 else 34
+    require load64(portfolio, 9036) == 0 else 34
+    for other in 0..15
+        let offset:u64 = 500 + other * 144
+        require is_zero(portfolio, offset, 30) == 1 else 34
+        require load64(portfolio, offset + 30) == 1000000000000000 else 34
+        require is_zero(portfolio, offset + 38, 106) == 1 else 34
+    done
+    for extra in 0..31
+        require is_zero(portfolio, 2856 + extra * 196, 196) == 1 else 34
+    done
+    view prior = tail(market)[selected] as CrankAsset
+        require prior.mode == 3 else 17
+        require now >= prior.asset_slot else 35
+        require now - prior.asset_slot <= segment_limit else 17
+        require prior.count_long == 1 else 17
+        require prior.weight_long == prior.oi_long else 34
+        require prior.weight_short == prior.oi_long else 34
+        require is_zero(prior.history) == 1 else 34
+        require prior.k_long + prior.k_short == 0 else 34
+        require prior.f_long + prior.f_short == 0 else 34
+    endview
+end
+include "active_accrual.inc"
+if portfolio.bitmap == 0
+    portfolio.equity = i128(portfolio.capital)
+else
+    include "active_realize.inc"
+    include "active_credit.inc"
+    include "active_certificate.inc"
+end
+portfolio.valid = 1
+accept

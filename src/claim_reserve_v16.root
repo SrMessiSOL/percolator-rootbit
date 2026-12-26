@@ -1,0 +1,105 @@
+# Five-account TopUpBackingBucket without a provider ledger.
+program claim_reserve
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "spl_account.inc"
+record Credit bound:u128 exact:u128 fresh:u128 spent:u128 receivable:u128 liabilities:opaque80 rate:u128 epoch:u64
+record Reserve id:u64 fresh:u128 liened:u128 consumed:u128 impaired:u128 earnings:u128 expiry:u64 status:u8
+input tag:u8 domain:u16 amount:u128 expiry:u64
+account owner signer
+account market mut owned prefix ...MarketHeader profile:opaque88 provider:pubkey oracle:opaque392 id:u64 retired:u64 life:u8 asset:opaque482 budget_long:u128 budget_short:u128 spent:opaque48 credits:opaque368 reserves:opaque194 reservations:opaque144
+include "ledger_token_checked.inc"
+pda custody.authority = ["vault",market.key]
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),custody.authority,spl.key,market.mint]
+require tag == 24 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.capacity == 1 else 34
+require market.mode == 0 else 17
+require domain < 2 else 17
+require market.life == 2 else 17
+require market.group == market.key else 26
+require market.id != 0 else 34
+require is_zero(market, 1278, 32) == 0 else 25
+require market.provider == owner.key else 25
+include "unpack_user.inc"
+require user.mint == market.mint else 27
+require user.authority == owner.key else 18
+require user.token_state == 1 else 18
+include "unpack_custody.inc"
+require custody.mint == market.mint else 27
+validate_pda custody.authority
+require custody.token_state == 1 else 28
+include "token_checks.inc"
+require user.balance >= qty else 18
+require market.locked == 0 else 17
+require market.stress == 0 else 17
+require market.stale_slots == 0 else 17
+require market.losses == 0 else 34
+require market.positive == 0 else 34
+require market.ceiling_num == 0 else 34
+require market.ceiling == 0 else 34
+require market.matured == 0 else 34
+require market.earnings == 0 else 34
+require market.source_claims == 0 else 34
+require market.credit_reserved == 0 else 34
+require is_zero(market, 2843, 144) == 1 else 34
+require is_zero(market, 2233, 48) == 1 else 34
+require market.budget_long + market.budget_short == market.budget else 34
+require market.budget == market.insurance else 34
+let scale:u128 = 1000000000000
+require market.backing % scale == 0 else 34
+require market.total + market.insurance + market.backing / scale == market.vault else 34
+require market.vault == u128(custody.balance) else 34
+let added:u128 = amount * scale
+var reserve_total:u128 = 0
+for d in 0..2
+    view mut credit = market.credits[d] as Credit
+        view mut bucket = market.reserves[d] as Reserve
+            require bucket.id == market.id else 34
+            require is_zero(bucket.liened..earnings) == 1 else 34
+            require is_zero(credit.bound..exact) == 1 else 34
+            require is_zero(credit.spent..liabilities) == 1 else 34
+            require credit.rate == scale else 34
+            require credit.fresh == bucket.fresh else 34
+            require bucket.fresh % scale == 0 else 34
+            if bucket.fresh == 0
+                require bucket.status == 0 else 34
+                require bucket.expiry == 0 else 34
+            else
+                require bucket.status == 1 else 34
+                require bucket.expiry > market.current else 34
+            end
+            if d == u64(domain)
+                if amount != 0
+                    require expiry > market.current else 34
+                    if bucket.status == 1
+                        require bucket.expiry == expiry else 17
+                    end
+                    bucket.status = 1
+                    bucket.expiry = expiry
+                    bucket.fresh = bucket.fresh + added
+                    credit.fresh = credit.fresh + added
+                    credit.epoch = credit.epoch + 1
+                end
+            end
+            require credit.fresh == bucket.fresh else 34
+            reserve_total = reserve_total + bucket.fresh
+        endview
+    endview
+done
+require reserve_total == market.backing + added else 34
+if amount != 0
+    market.backing = reserve_total
+    market.vault = market.vault + amount
+    store64(market.epochs, 0, load64(market, 981) + 1)
+    require market.total + market.insurance + reserve_total / scale == market.vault else 34
+    require market.vault <= 10000000000000000 else 34
+    invoke(spl,[write(user),write(custody),sign(owner)],[u8(3),u64(qty)])
+end
+accept

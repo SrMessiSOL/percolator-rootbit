@@ -9,7 +9,9 @@ require price > 0 else 43
 require price <= 1000000000000 else 43
 include "market_checks.inc"
 include "market_capacity.inc"
+include "active_common.inc"
 include "crank_guard.inc"
+include "active_limits.inc"
 include "auth_mark_profile.inc"
     require profile.mode == 3 else 25
     require now >= profile.last_mark else 35

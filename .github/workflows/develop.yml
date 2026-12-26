@@ -1,7 +1,7 @@
 name: V16 reference regressions
 on:
   push:
-    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence, experiment/v16-market-lifecycle]
+    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence, experiment/v16-market-lifecycle, experiment/v16-active-crank]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 9703483ddb8f412ebaff6111b13d6ec5769f5b94
+          ref: ce28518718a2216a30cd66786b76a5ebc5136750
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -93,6 +93,10 @@ jobs:
         run: python -I port/tests/check_ticket_budget.py
       - name: Replay position changes, opening trades, budget boundaries and mixed prefixes
         run: python -I port/tests/check_positions.py
+      - name: Check repeated account pairs and signed CU limits against Rust receipts
+        run: |
+          python -I port/tests/check_trade_errors.py
+          python -I port/tests/check_cu_bounds.py
   lifecycle:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -106,7 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 9703483ddb8f412ebaff6111b13d6ec5769f5b94
+          ref: ce28518718a2216a30cd66786b76a5ebc5136750
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -123,5 +127,14 @@ jobs:
           python -I port/tests/check_liquidation.py
           python -I port/tests/check_settlement.py
           python -I port/tests/check_lifecycle.py
+      - name: Compare external and paired observations with authenticated time
+        run: python -I port/tests/check_observations.py
+      - name: Replay active positions, liquidations and recovery on standalone and combined images
+        run: |
+          python -I port/tests/check_active.py
+          python -I port/tests/check_distress.py
+          python -I port/tests/check_keeper.py
+      - name: Verify backing and positive claim settlement
+        run: python -I port/tests/check_claims.py
       - name: Check the exact linked images and all relocated write sites
         run: python -I port/tests/check_linked_frames.py

@@ -29,6 +29,12 @@ EXPECTED = {
     "crank_v16": (12, 0),
     "close_resolved_v16": (10, 0),
     "liquidate_v16": (26, 0),
+    "active_crank_v16": (38, 0),
+    "distress_v16": (48, 0),
+    "hybrid_crank_v16": (15, 0),
+    "configure_hybrid_v16": (25, 0),
+    "pair_crank_v16": (8, 0),
+    "single_crank_v16": (8, 0),
 }
 
 

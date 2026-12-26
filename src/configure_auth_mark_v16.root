@@ -9,7 +9,9 @@ require price > 0 else 24
 require price <= 1000000000000 else 24
 include "market_checks.inc"
 include "market_capacity.inc"
+include "active_common.inc"
 include "crank_guard.inc"
+include "active_limits.inc"
 include "auth_mark_profile.inc"
     require market.stale == 0 else 17
     require profile.oi_long == 0 else 17

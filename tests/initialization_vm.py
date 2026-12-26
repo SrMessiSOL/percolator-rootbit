@@ -32,9 +32,13 @@ def instruction(data, write, read=(), signed=(owner,)):
                        + [Meta(k, False, False) for k in read])
 
 
-def execute(elf, state, instructions, signers=(signer,), slot=0, limit=LIMIT):
+def execute(elf, state, instructions, signers=(signer,), slot=0, limit=LIMIT, *, unix_ts=None):
     vm = LiteSVM()
     vm.warp_to_slot(slot)
+    if unix_ts is not None:
+        from solders.clock import Clock
+        c = vm.get_clock()
+        vm.set_clock(Clock(c.slot, c.epoch_start_timestamp, c.epoch, c.leader_schedule_epoch, unix_ts))
     vm.add_program(program, elf)
     for k, v in state.items():
         vm.set_account(k, v)

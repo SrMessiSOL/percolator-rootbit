@@ -50,10 +50,10 @@ class Transcript:
         self.digest = sha256()
         self.counts = Counter()
 
-    def run(self, label, state, ops, signers=(), slot=3, *, success=True, cpi=0):
-        got = self.v.execute(self.image, state, ops, signers, slot)
+    def run(self, label, state, ops, signers=(), slot=3, *, success=True, cpi=0, unix_ts=None):
+        got = self.v.execute(self.image, state, ops, signers, slot, unix_ts=unix_ts)
         if self.compare:
-            rust = self.v.execute(self.v.original, state, ops, signers, slot)
+            rust = self.v.execute(self.v.original, state, ops, signers, slot, unix_ts=unix_ts)
             if got[:-1] != rust[:-1]:
                 for k in state:
                     x, y = got[0][k].data, rust[0][k].data
@@ -69,6 +69,8 @@ class Transcript:
 
         record = [label, slot, hashes(state), wire.hex(), fee, err, hashes(after),
                   [(i.program_id_index, bytes(i.accounts).hex(), bytes(i.data).hex()) for i in inner]]
+        if unix_ts is not None:
+            record.append(unix_ts)
         self.digest.update(json.dumps(record, separators=(",", ":")).encode() + b"\n")
         return after
 

@@ -1,13 +1,25 @@
 # Percolator on Rootbit
 
 The [coverage inventory](reports/COVERAGE.md) counts 9 of 50 V16 instruction
-tags in the guarded profile, 12 in the position build and 17 across the
+tags in the guarded profile, 12 in the position build and 19 across the
 experimental builds. This is partial instruction coverage.
 The [CU policy](reports/CU_EQUIVALENCE.md) keeps eight historical differences
 visible. [Local write checks](reports/WRITE_FRAMES.md) cover the standalone
 handlers that change runtime-sized regions.
 
 ## Market lifecycle experiments
+
+The [keeper program](reports/OBSERVATIONS.md) dispatches zero, one and two
+observations on tag 5. A mark push, [active position refresh](reports/ACTIVE.md)
+and [partial or full liquidation](reports/DISTRESS.md) can run in one transaction.
+Separate profiles handle single-feed Chainlink configuration and updates,
+[reserve deposits and positive claims](reports/CLAIMS.md). They have different
+state and account requirements. These are experimental local programs.
+
+The [role-pair replay](reports/TRADE_ERRORS.md) distinguishes eight kinds
+of repeated Trade accounts. Two other pairs still return different errors.
+The [CU probes](reports/CU_BOUNDS.md) retain all eight historical mismatches
+while measuring the effect of changing the signed compute limit.
 
 [Authenticated marks and Crank](reports/CRANK.md) advance prices, market
 time and funding. [Collateral and PnL checks](reports/ACCOUNTING.md)

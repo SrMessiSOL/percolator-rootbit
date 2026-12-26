@@ -27,26 +27,32 @@ ELF digest as an ordinary compilation. Both compiler modes must pass.
 | crank_v16 | 12 | 0 |
 | close_resolved_v16 | 10 | 0 |
 | liquidate_v16 | 26 | 0 |
-| Total | 121 | 3 |
+| active_crank_v16 | 38 | 0 |
+| distress_v16 | 48 | 0 |
+| configure_hybrid_v16 | 25 | 0 |
+| hybrid_crank_v16 | 15 | 0 |
+| single_crank_v16 | 8 | 0 |
+| pair_crank_v16 | 8 | 0 |
+| Total | 263 | 3 |
 
-These are 124 static sites across ten sources, including alternative
+These are 266 static sites across sixteen sources, including alternative
 profiles. A loop reuses its local proof at each iteration. Two compiler
 modes check the same sites twice. A physical store covers eight bytes,
 including for a narrow field update. A 128-bit update has two stores.
 
-Set `ROOTBIT_HOME` to [Rootbit at 9703483](https://github.com/SrMessiSOL/rootbit/blob/9703483ddb8f412ebaff6111b13d6ec5769f5b94/scale/RECORD_FRAMES.md),
+Set `ROOTBIT_HOME` to [Rootbit at ce28518](https://github.com/SrMessiSOL/rootbit/blob/ce28518718a2216a30cd66786b76a5ebc5136750/scale/RECORD_FRAMES.md),
 install the pinned solver from its `tools/security/z3.lock`, then run
 `python -I tests/check_write_frames.py`. No Rust program or RPC is required.
 
-Of the 121 words, 116 implement 80 checked field assignments. Five raw
+Of the 263 words, 258 implement 180 checked field assignments. Five raw
 word stores in initialization and three clears carry only a byte-range
 guarantee. Both the captured slot and field value are assumed correct.
 The record checker verifies the packed member position and masks. A wide
 write must preserve the high bytes until its second half executes.
 
-Run `python -I tests/check_linked_frames.py` for the [post-link checks](https://github.com/SrMessiSOL/rootbit/blob/9703483ddb8f412ebaff6111b13d6ec5769f5b94/scale/LINKED_FRAMES.md).
-They replay the exact build options on the position, mark, liquidation,
-settlement and combined lifecycle images and inspect each executable. A
+Run `python -I tests/check_linked_frames.py` for the [post-link checks](https://github.com/SrMessiSOL/rootbit/blob/ce28518718a2216a30cd66786b76a5ebc5136750/scale/LINKED_FRAMES.md).
+They replay the exact build options on ten linked profiles, including the
+109 keeper stores and the 71 external and paired observation stores. A
 shared site appearing in different profiles does not add a source-level
 operation. A split write that cannot be mapped is rejected.
 

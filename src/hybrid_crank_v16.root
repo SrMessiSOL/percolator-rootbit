@@ -1,0 +1,65 @@
+program hybrid_crank
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "hybrid_records.inc"
+include "trade_records.inc"
+input tag:u8 requested:u64 count:u8 asset:u16 feeds:u8
+account keeper
+account market mut owned prefix ...MarketHeader
+account portfolio mut owned prefix ...PairAccount
+account feed
+require tag == 5 else 24
+require count == 1 else 51
+require feeds == 1 else 24
+include "market_checks.inc"
+include "market_capacity.inc"
+include "active_common.inc"
+include "crank_guard.inc"
+include "active_limits.inc"
+require now >= market.current else 35
+require market.stale == 0 else 17
+include "observation_target.inc"
+include "active_empty.inc"
+let index:u64 = selected
+let base:u64 = 1190 + index * 1797
+require load8(market, base + 1) == 1 else 24
+require owned_by_key(feed, "HEvSKofvBgfaexv23kMabbYqxasxU3mQ4ibBMEmJWHny") == 1 else 49
+require key_matches(market, base + 224, feed) == 1 else 50
+let max_age:u64 = load64(market, base + 152)
+include "chainlink_read.inc"
+view mut item = tail(market)[index] as HybridAsset
+    include "observation_empty.inc"
+    require item.mode == 1 else 17
+    require item.flags == 0 else 17
+    require item.invert == 0 else 17
+    require item.scale == 0 else 17
+    require item.confidence == 0 else 17
+    require item.min_fee == 0 else 17
+    require is_zero(item.others) == 1 else 34
+    require is_zero(item.prices) == 1 else 34
+    require is_zero(item.times) == 1 else 34
+    require item.stamp == item.published else 34
+    require item.price == item.target else 34
+    let low:u128 = item.feed_low
+    let high:u128 = item.feed_high
+    let soft:u64 = item.soft
+    let halflife:u64 = item.halflife
+    require timestamp >= item.stamp else 38
+    if timestamp == item.stamp
+        require price == item.price else 43
+    else
+        item.good_slot = now
+        item.price = price
+        item.stamp = timestamp
+        item.published = timestamp
+        item.target = price
+    end
+    let good:u64 = item.good_slot
+    require now - good <= soft else 17
+    item.mark = price
+    item.last_mark = now
+    include "observation_advance.inc"
+endview
+include "hybrid_mirror.inc"
+include "observation_finish.inc"
