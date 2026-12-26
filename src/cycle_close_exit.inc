@@ -70,10 +70,15 @@ view mut exited = market.book[0] as ExitBook
                 require peer.quantity == i128(peer.weight) else 34
                 exited.count_long = 0
             end
-            let earned:u128 = peer.weight * u128(delta) / 1000000000000000000000
+            # One integral mark move. Loss rounds up on the original
+            # quantity, gain rounds down. Keep any difference in reserves.
+            require u128(delta) % 1000000000000000 == 0 else 34
+            let product:u128 = peer.weight * u128(delta)
+            let earned:u128 = product / 1000000000000000000000
             require earned > 0 else 34
             consume = earned * scale
-            require consume == market.backing else 34
+            let covered:u128 = (product + 999999999999999999999) / 1000000000000000000000
+            require covered * scale == market.backing else 34
             amount = amount + earned
             peer.active = 0
             peer.market_id = 0
@@ -100,7 +105,7 @@ view mut closure = market.counts[0] as Tally
     require is_zero(closure.stale_certificates..stale_accounts) == 1 else 34
     closure.blockers = blockers - portfolio.bitmap
 endview
-# Restrict to a fully funded, atom-exact source without provider surplus.
+# A consumed source can retain at most the single rounding atom.
 view source = market.credits[domain] as Credit
     require source.fresh == market.backing else 34
     require source.exact == 0 else 34
@@ -108,7 +113,7 @@ view source = market.credits[domain] as Credit
         require source.spent == 0 else 34
         require source.fresh > 0 else 34
     else
-        require source.fresh == 0 else 34
+        require source.fresh <= scale else 34
         require source.spent > 0 else 34
     end
     if loss > 0

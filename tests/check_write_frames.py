@@ -42,6 +42,11 @@ EXPECTED = {
     "cycle_recovery_shutdown_v16": (6, 0),
     "cycle_recovery_forfeit_v16": (24, 0),
     "cycle_recovery_crank_v16": (48, 0),
+    "multi_live_v16": (74, 0),
+    "peer_exit_reduce_v16": (36, 0),
+    "peer_exit_reset_v16": (2, 0),
+    "recover_exit_force_v16": (10, 0),
+    "fee_backing_v16": (4, 0),
 }
 
 

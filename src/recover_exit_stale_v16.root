@@ -1,0 +1,28 @@
+# ResolveStalePermissionless uses the current clock, never an untrusted hint.
+program recover_exit_stale
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+input tag:u8 hint:u64
+account market mut owned prefix ...MarketHeader
+require tag == 39 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.mode == 0 else 17
+let now:u64 = clock_slot()
+require now >= market.current else 80
+require market.stale_slots != 0 else 38
+require now >= market.good_slot else 38
+require now - market.good_slot >= market.stale_slots else 38
+require market.group == market.key else 26
+require is_zero(market, 1056, 2) == 1 else 34
+include "solvency.inc"
+market.mode = 1
+market.current = now
+market.stale = 0
+store64(market.snapshot, 0, now)
+accept

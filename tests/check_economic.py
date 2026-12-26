@@ -14,13 +14,18 @@ import check_cycle_close as closing
 import check_cycle_recovery as recovery
 import check_cycle_trade as trading
 import check_distress as distress
+import check_fee_policies as fees
 import check_keeper as keeper
+import check_multi_live as multi
 import check_observations as observations
+import check_peer_exit as peer_exit
+import check_recover_exit as recover_exit
 import check_settlement as settlement
 import check_trade_errors as positions
 from check_settlement import environment, opening, source, Transcript
 
-IMAGE = "1eb38cc3954bef9208574ff385d2ed3c5e5e1e0d4f23a47cdd4d898b7c6a7a2a"
+IMAGE = "0abe3686216ea5f31b995ada2037c683d25e8e56a4e81cd889c937ed04e09436"
+UNSHARED = "988918e30efb0b548349534d2e7da10376170a2c196e5b6becbb1bc79dfb86fa"
 BRIDGE = "c853002155c4076e29f4a7daf31ad30da11554c7739bb9ba89f57ce158226fcf"
 CLAIMS = "f045762be856d69ad98097c87db7ec6f00a8b9543f43e85f12d49976bfa072fc"
 LOSSES = "18209fc8660701f3caddee18e9e395bdeb384725f7aa44adff1c62bae4643fa9"
@@ -30,13 +35,12 @@ def handler(name):
     return source(HERE.parent / "src" / (name + "_v16.root"))
 
 
-def recipe():
+def recipe(*, outline=True):
     routes, options = positions.recipe()
     # Matching the exact declared arity prevents an optional provider
     # ledger being accepted as an unexamined suffix on a deposit.
-    # Outlining shared regions splits a guarded write in this combination.
-    # Keep every check and store visible in one continuous instruction range.
-    options.update(long_dispatch=True, wire_variants=True, allow_extra_accounts=False, outline=False,
+    # Share only code outside the retained dynamic write intervals.
+    options.update(long_dispatch=True, wire_variants=True, allow_extra_accounts=False, outline=outline,
                    handler_errors={})
     errors = options["errors"]
     assert routes[-1][0] == 6
@@ -65,6 +69,8 @@ def recipe():
     for tag, body in entries:
         if tag == 5 and body == handler("distress"):
             continue
+        if tag == 5 and body == handler("pair_crank"):
+            body = handler("multi_live")
         if tag == 5 and body == handler("active_crank"):
             body = handler("cycle_active")
             add(tag, body, {**extra["errors"], "custom.52": "NotEnoughAccountKeys"})
@@ -76,8 +82,13 @@ def recipe():
     for tag, body in entries:
         if tag == 34 or (tag == 5 and body == handler("hybrid_crank")):
             add(tag, body, extra["errors"])
+    for make in (peer_exit.recipe, recover_exit.recipe, fees.recipe):
+        entries, extra = make()
+        for tag, body in entries:
+            add(tag, body, extra["errors"])
     assert sorted(tag for tag, _ in routes) == [
-        0, 1, 3, 4, 5, 5, 5, 5, 6, 9, 9, 19, 24, 30, 34, 37, 38, 40, 43, 49, 54, 58, 59, 62, 63,
+        0, 1, 3, 4, 5, 5, 5, 5, 6, 9, 9, 19, 24, 30, 34, 37, 38, 39, 40,
+        43, 44, 45, 49, 51, 54, 55, 58, 59, 62, 63, 64,
     ]
     return routes, options
 
@@ -173,15 +184,18 @@ def losses(v, suite):
 def main():
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--emit", type=Path)
+    parser.add_argument("--no-outline", action="store_true")
     args, sys.argv[1:] = parser.parse_known_args()
     v, reference_only = environment()
-    if args.emit and reference_only:
-        parser.error("cannot emit the reference")
+    if (args.emit or args.no_outline) and reference_only:
+        parser.error("select a candidate build to emit or disable outlining")
     marks.v = trading.positions.v = v
-    suite = Transcript(v, recipe, reference_only)
+    suite = Transcript(v, lambda: recipe(outline=not args.no_outline), reference_only)
     digest = sha256(suite.image).hexdigest()
     print("Economic cycle", len(suite.image), digest, flush=True)
-    for label, cases, expected in (
+    if not reference_only:
+        assert digest == (UNSHARED if args.no_outline else IMAGE)
+    public = (
         ("mixed trading", (trading.profiles, trading.observer), trading.RUST),
         ("multi-leg reduction", (bridge,), BRIDGE),
         ("backed payouts", (positive,), CLAIMS),
@@ -189,23 +203,41 @@ def main():
         ("asset and market recovery", (recovery.asset_recovery, recovery.market_recovery), recovery.RUST),
         ("manual settlement", (manual,), settlement.RUST_TRANSCRIPT),
         ("external and paired observations", (feeds,), observations.REFERENCE),
-        # Snapshots are never supplied as intermediate state to the
-        # seven public-instruction series above.
+        ("two live positions", (multi.histories,), multi.RUST),
+        ("peer exits", (peer_exit.exits,), peer_exit.RUST),
+        ("forced exits and recovery barriers", (recover_exit.exits,), recover_exit.RUST),
+        ("fee policies", (fees.policies,), fees.RUST),
+    )
+    historical = (
         ("historical active", (active.histories, active.distressed), active.RUST_TRANSCRIPT),
         ("historical boundaries", (active.boundaries,), active.BOUNDARIES),
-    ):
-        suite.counts.clear()
-        suite.digest = sha256()
-        for run in cases:
-            run(v, suite)
-        print(label, end=" ")
-        suite.finish(expected, reference_only)
-        if reference_only:
-            assert suite.digest.hexdigest() == expected
+    )
+
+    def replay(series, commits, rollbacks):
+        totals = [0, 0]
+        for label, cases, expected in series:
+            suite.counts.clear()
+            suite.digest = sha256()
+            for run in cases:
+                run(v, suite)
+            print(label, end=" ")
+            suite.finish(expected, reference_only)
+            if reference_only:
+                assert suite.digest.hexdigest() == expected
+            totals[0] += suite.counts["commit"]
+            totals[1] += suite.counts["rollback"]
+        assert totals == [commits, rollbacks]
+
+    replay(public, 960, 515)
+    if suite.compare:
+        for outcome in ("commit", "rollback"):
+            print("CU for public histories", outcome,
+                  {k: suite.meter[outcome, k] for k in ("count", "candidate", "rust", "cheaper")})
+    # Historical snapshots never supply state to the public series.
+    replay(historical, 263, 18)
     if not reference_only:
         trading.guards(v, suite.image)
         active.controls(v, suite.image, checks_backing_on_push=True)
-        assert digest == IMAGE
         if args.emit:
             with args.emit.open("xb") as out:
                 out.write(suite.image)

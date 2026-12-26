@@ -28,10 +28,10 @@ all historical profiles and continue to check their original digests.
 
 ## Results
 
-The [recipe and replay](../tests/check_economic.py) build one 2,382,360-byte
+The [recipe and replay](../tests/check_economic.py) build one 2,233,832-byte
 sBPF ELF with SHA-256
-`1eb38cc3954bef9208574ff385d2ed3c5e5e1e0d4f23a47cdd4d898b7c6a7a2a`.
-Its 25 layouts cover [21 of 50 numeric tags](COVERAGE.md). The four
+`0abe3686216ea5f31b995ada2037c683d25e8e56a4e81cd889c937ed04e09436`.
+Its 31 layouts cover [27 of 50 numeric tags](COVERAGE.md). The four
 Crank layouts and both insurance account lists share selectors.
 
 | Replay on this image | Committed | Reverted |
@@ -43,9 +43,13 @@ Crank layouts and both insurance account lists share selectors.
 | [Asset and market recovery](CYCLE_RECOVERY.md) | 95 | 85 |
 | Manual settlement | 45 | 25 |
 | External feed and observation pairs | 46 | 146 |
-| Total | 610 | 316 |
+| [Two live legs and selected liquidation](MULTI_LIVE.md) | 90 | 30 |
+| [Reduction and reset before peer exit](PEER_EXIT.md) | 129 | 61 |
+| [Forced closure and resolution barriers](RECOVERY_EXIT.md) | 92 | 72 |
+| [Backing and trading fees](FEE_POLICIES.md) | 39 | 36 |
+| Matching receipts | 960 | 515 |
 
-These 926 observations include repeated setup, alternative continuations
+These 1,475 matching observations include repeated setup, alternative continuations
 from a common state and expected rejections. Manual setup and external
 feed setup run on the same image outside their historical digest counts.
 External feed bytes are independent inputs. Each table entry uses the
@@ -53,6 +57,13 @@ candidate's own state at the next step. An additional 281 historical
 observations start with previously captured active-account fixtures.
 Malformed local state controls run separately. A failed transaction must
 leave every account unchanged except for the payer fee.
+
+**Two additional signed transactions differ.** At 1,400,000 CU Rust
+returns `ProgramFailedToComplete` on instruction 2. One corresponding
+Rootbit transaction commits both payouts. The other rolls back at
+instruction 3 with a different error. The [separate diagnostic](RECOVERY_EXIT.md)
+pins both outcomes. Replaying separate transactions cannot establish
+equivalence of the original atomic operation.
 
 ## Why this layout
 
@@ -64,10 +75,35 @@ Exact account counts prevent a provider ledger from becoming an unchecked
 suffix. A missing external feed and an inconsistent count have distinct
 errors. A valid message must match the configured number of feeds.
 
-Outlining produced a smaller working candidate but split a guarded
-write. We disabled it for this image and verified [237 physical write
-sites](WRITE_FRAMES.md) on the same linked bytes as the replay. Of these,
-228 words implement 162 typed assignments. The price and funding loop
+The first attempt at outlining split a guarded write. Rootbit now
+[retains entire write intervals](https://github.com/SrMessiSOL/rootbit/blob/9bafb05173b83a7618247e382cec01f61b54783b/scale/VERIFIED_OUTLINING.md)
+in each caller. The same checks verify [355 physical write sites](WRITE_FRAMES.md)
+on each linked variant. Of these, 346 words implement 238 typed assignments.
+
+| Identical routes in each comparison | Without outlining | With outlining | Reduction |
+|---|---:|---:|---:|
+| [Previous 21 tags](https://github.com/SrMessiSOL/percolator-rootbit/commit/3592e5bdeaa5e26564d1d2360b771ca66ebe03a8) | 2,382,360 | 1,654,216 | 30.56% |
+| Current 27 tags | 3,178,048 | 2,233,832 | 29.71% |
+
+All sizes are ELF bytes. The previous seven public series retained their
+digests in the isolated 21-tag comparison, as did the two historical
+series. Their 610 public commits cost 16,765,316 CU before sharing and
+16,772,385 afterward. The pinned original Rust ELF is 1,043,672 bytes.
+It implements more instruction tags and remains smaller. The new binary
+can still benefit from sharing more checked arithmetic.
+
+| Current matched workload | Without outlining (CU) | With outlining (CU) | Pinned Rust (CU) |
+|---|---:|---:|---:|
+| 960 commits | 25,457,987 | 25,463,808 | 121,275,396 |
+| 515 rollbacks | 4,849,468 | 4,865,905 | 30,135,337 |
+
+On the commits, outlining cost 5,821 extra CU in aggregate. This
+comparison excludes historical snapshots, separate controls and both
+divergent signed messages. It measures one fixed workload. The unshared
+control SHA-256 is
+`988918e30efb0b548349534d2e7da10376170a2c196e5b6becbb1bc79dfb86fa`.
+
+The price and funding loop
 uses two iterations and rounds each signed component separately. This
 keeps the plain handler below 32,000 slots without changing the limit.
 
@@ -86,15 +122,21 @@ backing is rejected at mark publication before refreshing the position.
   the first or last instrument and realize both sides. A separate
   three-position history shuts down one asset, detaches both owners'
   selected legs, resolves the market and pays both owners.
-- Authenticated positive claims, liquidation and market-wide debt
-  recovery use one instrument. General cross-margin liquidation and
-  simultaneous repricing of several live legs remain open.
+- Two live legs can reprice together and undergo selected partial or
+  full liquidation at 100% margin rates without funding or liquidation
+  fees. Mixed gains and losses, repeated liquidations and more than two
+  active legs remain outside this profile. The authenticated positive
+  claim and market-wide debt recovery tests still use one instrument.
 - After full liquidation both owners can settle in either order.
   After five partial liquidations the peer's close returns `Custom(25)`
   in Rust and Rootbit. Trying both payments atomically reverses the first.
+  A signed full reduction by the debtor **before** resolution permits
+  both payments and reset finalization in each of these five histories.
 - A single unpaid atom can trigger recovery. Only a clock slot strictly
   after the deadline commits the transition. Resolution and withdrawal
-  remain locked in these cases. Exit from market recovery is unverified.
+  remain locked in mode 2. The pinned V16 engine exposes no transition
+  out of that mode. A forced leg close followed by stale resolution
+  exercises a different path while the market is still live.
 - These tests establish finite comparisons under the selected compute
   budget. [Compute exhaustion](CU_EQUIVALENCE.md), all input combinations,
   deployment feasibility and production readiness remain separate questions.
@@ -102,12 +144,13 @@ backing is rejected at mark publication before refreshing the position.
 ## Reproduce
 
 Use Python 3.13 with assertions enabled. Set `ROOTBIT_HOME` to the absolute
-path of a Rootbit checkout at `e55fcddfe35392577e120710024911772ff028b6`.
+path of a Rootbit checkout at `9bafb05173b83a7618247e382cec01f61b54783b`.
 Run from the port checkout. The export path must be new.
 
 ~~~sh
 python -m pip install --no-deps --only-binary=:all: --require-hashes -r "$ROOTBIT_HOME/tools/security/litesvm.lock" -r "$ROOTBIT_HOME/tools/security/z3.lock"
 python -I tests/check_economic.py --emit percolator-cycle.so
+python -I tests/check_economic.py --no-outline
 python -I tests/check_write_frames.py
 python -I tests/check_linked_frames.py
 ~~~
@@ -116,4 +159,6 @@ CI uses frozen Rust digests and uploads the ELF as the
 `percolator-cycle` artifact. With the [pinned original](INTEGRATION.md#prepare-the-reference-and-local-vm)
 under `build/v16-sbf`, run `python -I tests/check_economic.py build`
 for live differential replay or append `--reference-only` to check the
-reference transcripts independently. The default guarded build is unchanged.
+reference transcripts independently. Use `build --no-outline` for the
+same live workload on the larger control. Both live runs report compute
+separately from behavioral equality. The default guarded build is unchanged.

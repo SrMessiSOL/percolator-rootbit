@@ -1,0 +1,18 @@
+program fee_base
+checked integers
+include "extended_records.inc"
+include "fee_slot.inc"
+input tag:u8 fee:u64
+include "policy_market.inc"
+require tag == 55 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+let index:u64 = 0
+require market.mode <= 2 else 33
+include "fee_domain_checks.inc"
+market.trade_fee = fee
+accept

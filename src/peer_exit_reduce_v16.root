@@ -1,0 +1,114 @@
+# RebalanceReduce on the debtor of one partially liquidated pair.
+program peer_exit_reduce
+checked integers
+include "extended_records.inc"
+include "trade_records.inc"
+include "cycle_recovery_records.inc"
+fn quote(q:u64, px:u64) -> u64 = (q * px + 999999) / 1000000
+input tag:u8 asset:u16 request:u128
+account owner signer
+account market mut owned prefix ...DistressMarket
+account portfolio mut owned prefix ...DistressAccount
+require tag == 44 else 24
+require request > 0 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.group == market.key else 26
+require portfolio.magic == market.magic else 29
+require portfolio.header == 131088 else 32
+require portfolio.group == market.key else 26
+require portfolio.identity == portfolio.key else 26
+require portfolio.version == 1114113 else 26
+require portfolio.incarnation != 0 else 26
+require portfolio.authority == owner.key else 25
+require portfolio.wallet == owner.key else 26
+require market.mode == 0 else 17
+require market.capacity == 1 else 34
+require asset == 0 else 34
+require portfolio.bitmap != 0 else 36
+require market.stale_slots == 0 else 17
+require market.current == market.good_slot else 46
+require is_zero(market, 1053, 5) == 1 else 17
+require market.budget == market.insurance else 34
+require market.losses == 0 else 34
+require is_zero(market, 797, 96) == 1 else 34
+require market.credit_reserved == 0 else 34
+require market.backing == portfolio.crystallized * 1000000000000 else 34
+require market.vault == market.insurance + market.total + portfolio.crystallized else 34
+require is_zero(market, 2843, 144) == 1 else 34
+require portfolio.valid == 1 else 46
+require portfolio.bitmap == 1 else 34
+require portfolio.certified_bitmap == 1 else 46
+require portfolio.capital <= market.total else 34
+require portfolio.capital > 0 else 34
+require portfolio.equity == i128(portfolio.capital) else 46
+require portfolio.pnl == 0 else 34
+require portfolio.deficit == 0 else 34
+require portfolio.crystallized > 0 else 34
+require portfolio.reserved == 0 else 34
+require is_zero(portfolio, 212, 128) == 1 else 34
+require is_zero(portfolio, 9053, 256) == 1 else 17
+require is_zero(portfolio, 9309, 102) == 1 else 17
+for other in 0..15
+    view inactive = portfolio.legs[other + 1] as DistressLeg
+        require inactive.active == 0 else 34
+    endview
+done
+for line in 0..32
+    require is_zero(portfolio, 2660 + line * 196, 196) == 1 else 34
+done
+let epoch:u64 = load64(market, 981)
+require load64(portfolio, 9012) == load64(market, 1021) else 46
+require load64(portfolio, 9020) == load64(market, 1029) else 46
+require load64(portfolio, 9028) == epoch else 46
+require load64(portfolio, 9036) == load64(market, 989) else 46
+view config = market.config[0] as Engine
+    require config.funding == 0 else 34
+    let mm_floor:u128 = config.mm_floor
+    let im_floor:u128 = config.im_floor
+    let mm_rate:u64 = config.mm_bps
+    let im_rate:u64 = config.im_bps
+endview
+view wrapper = market.settings[0] as Wrapper
+    require wrapper.oracle_mode == 3 else 34
+    require wrapper.mark == wrapper.target else 34
+    let mark:u64 = wrapper.mark
+endview
+require mark > 0 else 34
+require mark <= 100000000 else 34
+let domain:u64 = load8(portfolio, 369)
+require domain <= 1 else 36
+require load128(market, 2313 + 184 * domain) == market.backing else 34
+require load128(market, 2657 + 97 * domain) == market.backing else 34
+view mut tally = market.counts[0] as Tally
+    require tally.blockers == 2 else 34
+    require tally.materialized >= 2 else 34
+    require is_zero(tally.stale_certificates..stale_accounts) == 1 else 46
+    view mut leg = portfolio.legs[0] as DistressLeg
+        require leg.active == 1 else 36
+        require leg.asset_index == 0 else 36
+        require leg.market_id == 1 else 36
+        require leg.weight > 0 else 36
+        require leg.weight <= 1000000000 else 34
+        require leg.adl == 1000000000000000 else 36
+        require leg.k < 0 else 36
+        require is_zero(leg.pad) == 1 else 36
+        require is_zero(leg.residual) == 1 else 36
+        require is_zero(leg.tail) == 1 else 36
+        let before:u64 = quote(u64(leg.weight), mark)
+        require portfolio.worst == u128(before) else 46
+        view mut book = tail(market)[0] as DistressBook
+            include "peer_exit_pair.inc"
+            include "peer_exit_apply.inc"
+        endview
+    endview
+endview
+if portfolio.bitmap == 0
+    store64(market.epochs, 0, epoch + 1)
+    store64(portfolio.epochs, 16, epoch + 1)
+end
+accept

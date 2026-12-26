@@ -40,28 +40,34 @@ ELF digest as an ordinary compilation. Both compiler modes must pass.
 | cycle_recovery_shutdown_v16 | 6 | 0 |
 | cycle_recovery_forfeit_v16 | 24 | 0 |
 | cycle_recovery_crank_v16 | 48 | 0 |
-| Total | 412 | 3 |
+| multi_live_v16 | 74 | 0 |
+| peer_exit_reduce_v16 | 36 | 0 |
+| peer_exit_reset_v16 | 2 | 0 |
+| recover_exit_force_v16 | 10 | 0 |
+| fee_backing_v16 | 4 | 0 |
+| Total | 538 | 3 |
 
-These are 415 static sites across 23 sources, including alternative
+These are 541 static sites across 28 sources, including alternative
 profiles. A loop reuses its local proof at each iteration. Two compiler
 modes check the same sites twice. A physical store covers eight bytes,
 including for a narrow field update. A 128-bit update has two stores.
 
-Set `ROOTBIT_HOME` to [Rootbit at e55fcdd](https://github.com/SrMessiSOL/rootbit/blob/e55fcddfe35392577e120710024911772ff028b6/scale/RECORD_FRAMES.md),
+Set `ROOTBIT_HOME` to [Rootbit at 9bafb05](https://github.com/SrMessiSOL/rootbit/blob/9bafb05173b83a7618247e382cec01f61b54783b/scale/RECORD_FRAMES.md),
 install the pinned solver from its `tools/security/z3.lock`, then run
 `python -I tests/check_write_frames.py`. No Rust program or RPC is required.
 
-Of the 412 words, 407 implement 273 checked field assignments. Five raw
+Of the 538 words, 533 implement 355 checked field assignments. Five raw
 word stores in initialization and three clears carry only a byte-range
 guarantee. Both the captured slot and field value are assumed correct.
 The record checker verifies the packed member position and masks. A wide
 write must preserve the high bytes until its second half executes.
 
-Run `python -I tests/check_linked_frames.py` for the [post-link checks](https://github.com/SrMessiSOL/rootbit/blob/e55fcddfe35392577e120710024911772ff028b6/scale/LINKED_FRAMES.md).
-They replay the exact build options on 14 linked profiles, including the
+Run `python -I tests/check_linked_frames.py` for the [post-link checks](https://github.com/SrMessiSOL/rootbit/blob/9bafb05173b83a7618247e382cec01f61b54783b/scale/LINKED_FRAMES.md).
+They replay the exact build options on 18 linked profiles, including the
 109 keeper stores and the 71 external and paired observation stores.
-The economic image contains 237 sites, including 228 typed words. Its
-digest must match the one used for transaction replay and export. A
+Both economic variants contain 355 sites, including 346 typed words
+in 238 assignments. Each digest must match the corresponding replay.
+CI also checks that sharing results in a smaller executable. A
 shared site appearing in different profiles does not add a source-level
 operation. A split write that cannot be mapped is rejected.
 

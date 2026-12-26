@@ -93,7 +93,7 @@ def exit_controls(v, image, ready, full):
     if full:
         # Reject an inconsistent frozen K, epoch and basis before payment.
         fields = ((v.market, 1847 + 16*side, 16), (v.market, 2183 + 8*side, 8),
-                  (v.peer_portfolio, 442, 16))
+                  (v.peer_portfolio, 442, 16), (v.market, 893, 16))
     else:
         # Reject an inconsistent factor, effective interest and settled loss.
         fields = ((v.market, 1751 + 16*side, 16), (v.market, 1975 + 16*side, 16),

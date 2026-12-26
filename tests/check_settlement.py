@@ -49,6 +49,7 @@ class Transcript:
         self.compare = v.original is not None and not reference_only
         self.digest = sha256()
         self.counts = Counter()
+        self.meter = Counter()
 
     def run(self, label, state, ops, signers=(), slot=3, *, success=True, cpi=0, unix_ts=None):
         got = self.v.execute(self.image, state, ops, signers, slot, unix_ts=unix_ts)
@@ -63,6 +64,13 @@ class Transcript:
         after, err, wire, fee, inner, _ = got
         assert len(wire) <= 1232 and len(inner) == cpi and (err is None) == success, (label, err)
         self.counts["commit" if success else "rollback"] += 1
+        # Keep compute separate from the strict signed-receipt digest.
+        if self.compare:
+            outcome = "commit" if success else "rollback"
+            self.meter[outcome, "candidate"] += got[-1]
+            self.meter[outcome, "rust"] += rust[-1]
+            self.meter[outcome, "count"] += 1
+            self.meter[outcome, "cheaper"] += int(got[-1] < rust[-1])
 
         def hashes(accounts):
             return [(str(k), sha256(bytes(a)).hexdigest()) for k, a in accounts.items()]

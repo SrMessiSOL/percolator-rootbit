@@ -1,0 +1,70 @@
+program fee_backing
+checked integers
+include "extended_records.inc"
+include "fee_slot.inc"
+input tag:u8 domain:u16 fee:u16 share:u16
+include "policy_market.inc"
+require tag == 51 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+let index:u64 = u64(domain) / 2
+let side:u64 = u64(domain) % 2
+require index < load32(market, 498) else 24
+require market.mode <= 2 else 33
+require market.mode == 0 else 17
+include "fee_domain_checks.inc"
+require share <= 10000 else 24
+if fee == 0
+    require share == 0 else 24
+end
+view mut book = tail(market)[index] as FeeSlot
+    require book.life != 4 else 17
+    if fee != 0
+        require book.life == 2 else 17
+    end
+    var previous:u16 = book.long_fee
+    if side == 0
+        book.long_fee = fee
+        book.long_share = share
+    else
+        previous = book.short_fee
+        book.short_fee = fee
+        book.short_share = share
+    end
+endview
+view mut policy = market.settings[0] as Wrapper
+    # Asset zero counts transitions from the wrapper, then mirrors both
+    # copies. Other assets have only the domain-local copy.
+    if index == 0
+        if side == 0
+            previous = policy.long_fee
+        else
+            previous = policy.short_fee
+        end
+    end
+    if previous == 0
+        if fee != 0
+            require policy.policy_count < 65535 else 37
+            policy.policy_count = policy.policy_count + 1
+        end
+    else
+        if fee == 0
+            require policy.policy_count != 0 else 30
+            policy.policy_count = policy.policy_count - 1
+        end
+    end
+    if index == 0
+        if side == 0
+            policy.long_fee = fee
+            policy.long_share = share
+        else
+            policy.short_fee = fee
+            policy.short_share = share
+        end
+    end
+endview
+accept

@@ -1,7 +1,7 @@
 # Percolator on Rootbit
 
 The [coverage inventory](reports/COVERAGE.md) counts 9 of 50 V16 instruction
-tags in the guarded profile, 12 in the position build and **21 in one
+tags in the guarded profile, 12 in the position build and **27 in one
 [experimental economic program](reports/ECONOMIC_CYCLE.md)**. This
 counts dispatch coverage only.
 The [CU policy](reports/CU_EQUIVALENCE.md) keeps eight historical differences
@@ -12,10 +12,13 @@ handlers that change runtime-sized regions.
 
 Run `python -I tests/check_economic.py --emit percolator-cycle.so` with
 the [pinned compiler and local VM](reports/ECONOMIC_CYCLE.md#reproduce).
-One image handles up to 14 simultaneous positions, asset shutdown,
-settlement, liquidation and entry into recovery. The latter two paths
-use one instrument. The suite checks 926 transactions against Rust
-receipts. The guarded default stays unchanged.
+One image handles up to 14 simultaneous positions, revaluation and
+liquidation of two live positions, asset shutdown, settlement and
+entry into recovery. The 27-tag image shrinks from 3,178,048 to
+2,233,832 bytes with all 355 dynamic write sites checked.
+The suite matches 1,475 transactions against Rust receipts and tracks
+[two additional differences](reports/RECOVERY_EXIT.md) at the maximum
+signed budget. The guarded default stays unchanged.
 
 The [keeper program](reports/OBSERVATIONS.md) dispatches zero, one and two
 observations on tag 5. A mark push, [active position refresh](reports/ACTIVE.md)

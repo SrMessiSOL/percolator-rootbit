@@ -1,0 +1,195 @@
+# ForceCloseAbandonedAsset on a frozen, paired manual book.
+program recover_exit_force
+checked integers
+include "cycle_trade_basis.inc"
+include "extended_records.inc"
+include "market_header.inc"
+include "trade_records.inc"
+include "crank_records.inc"
+input tag:u8 asset:u16 hint:u64 requested:u128
+account closer signer
+account market mut owned prefix ...MarketHeader
+account a mut owned prefix ...PairAccount
+account b mut owned prefix ...PairAccount
+require tag == 64 else 24
+require requested > 0 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.mode == 0 else 17
+let selected:u64 = u64(asset)
+view config = market.config[0] as Engine
+    let active_count:u64 = u64(config.slots)
+    require selected < active_count else 17
+    require active_count == u64(config.max_assets) else 34
+    require active_count <= 14 else 34
+    let im_rate:u128 = u128(config.im_bps)
+    let mm_rate:u128 = u128(config.mm_bps)
+    let im_min:u128 = config.im_floor
+    let mm_min:u128 = config.mm_floor
+endview
+let now:u64 = clock_slot()
+require market.delay != 0 else 17
+require market.stale_slots != 0 else 17
+if now >= market.good_slot
+    require now - market.good_slot < market.stale_slots else 38
+end
+view frozen = tail(market)[selected] as CrankAsset
+    require frozen.life == 5 else 17
+    require frozen.good_slot != 0 else 17
+    require now >= frozen.good_slot else 17
+    require now - frozen.good_slot >= market.delay else 17
+    require frozen.effective > 0 else 81
+    require frozen.effective <= 1000000000000 else 81
+    require frozen.mode == 0 else 17
+    require frozen.mark == frozen.effective else 34
+    require frozen.target == frozen.effective else 34
+    require frozen.last_mark == frozen.good_slot else 34
+    if selected == 0
+        require frozen.good_slot == market.good_slot else 34
+    end
+endview
+# The closer has permission to reduce this pair without either owner's signature.
+require a.magic == market.magic else 29
+require b.magic == market.magic else 29
+require a.header == 131088 else 32
+require b.header == 131088 else 32
+require a.version == 1114113 else 26
+require b.version == 1114113 else 26
+require a.group == market.key else 26
+require b.group == market.key else 26
+require a.identity == a.key else 26
+require b.identity == b.key else 26
+require a.wallet == a.authority else 26
+require b.wallet == b.authority else 26
+require a.incarnation != 0 else 34
+require b.incarnation != 0 else 34
+require a.incarnation != b.incarnation else 34
+require market.group == market.key else 26
+require market.locked == 0 else 17
+require market.stress == 0 else 17
+require market.stale == 0 else 17
+require is_zero(market, 1056, 2) == 1 else 17
+require is_zero(market, 797, 128) == 1 else 34
+require market.losses == 0 else 34
+require market.total == a.capital + b.capital else 34
+require market.total + market.insurance == market.vault else 34
+require market.vault <= 10000000000000000 else 34
+require market.budget == market.insurance else 34
+require market.last_slot == market.current else 34
+require market.current <= now else 34
+require load64(market, 981) == 1 else 34
+require load64(market, 989) == 1 else 34
+require is_zero(market, 1021, 16) == 1 else 34
+var occupied:u64 = 0
+var assigned:u128 = 0
+for slot_index in 0..active_count limit 14
+    view item = tail(market)[slot_index] as TradeSlot
+        require is_zero(item.rules) == 1 else 34
+        if slot_index == selected
+            require item.life == 5 else 17
+        else
+            require item.life == 2 else 17
+        end
+        require item.id == slot_index + 1 else 34
+        require item.retired == 0 else 34
+        require item.effective > 0 else 34
+        require item.effective <= 1000000000000 else 34
+        require item.effective == item.raw else 34
+        require item.effective == item.funding_price else 34
+        require item.asset_slot == market.current else 34
+        require item.a_long == 1000000000000000 else 34
+        require item.a_short == 1000000000000000 else 34
+        require is_zero(item.accumulators) == 1 else 34
+        require is_zero(item.spent) == 1 else 34
+        assigned = assigned + item.budget_long + item.budget_short
+        if item.count_long == 0
+            require is_zero(item.oi_long..residual) == 1 else 34
+        else
+            require item.count_long == 1 else 34
+            require item.count_short == 1 else 34
+            require is_zero(item.obligations) == 1 else 34
+            require is_zero(item.residual) == 1 else 34
+            occupied = occupied + 1
+        end
+    endview
+done
+require assigned == market.budget else 34
+include "position_pair.inc"
+require previous_leg < 16 else 36
+include "cycle_trade_certified.inc"
+include "recover_exit_certificate.inc"
+# A reduction never reverses a leg. Both owners get new certificates
+# even if a partial reduction leaves their bitmap unchanged.
+var exposure:u128 = 0
+var initial:u128 = prior_initial - previous_im
+var maintenance:u128 = prior_maintenance - previous_mm
+var worst:u128 = prior_notional - previous_value
+var next_bitmap:u64 = prior_bitmap
+var next_count:u64 = 1
+view mut fill = tail(market)[selected] as TradeSlot
+    if requested < fill.oi_long
+        exposure = fill.oi_long - requested
+        let remaining:u128 = ceil_charge(exposure, u128(fill.effective), 1000000)
+        initial = initial + margin_for(remaining, im_rate, im_min)
+        maintenance = maintenance + margin_for(remaining, mm_rate, mm_min)
+        worst = worst + remaining
+    else
+        next_bitmap = prior_bitmap - previous_bit
+        next_count = 0
+    end
+    fill.oi_long = exposure
+    fill.oi_short = exposure
+    fill.count_long = next_count
+    fill.count_short = next_count
+    fill.weight_long = exposure
+    fill.weight_short = exposure
+endview
+view mut tally = market.counts[0] as Tally
+    require tally.materialized == 2 else 34
+    require tally.blockers == occupied * 2 else 34
+    require is_zero(tally.stale_certificates..stale_accounts) == 1 else 34
+    tally.blockers = (occupied - 1 + next_count) * 2
+endview
+var next_q:i128 = i128(exposure)
+if previous_q < 0
+    next_q = 0 - next_q
+end
+view mut left = a.legs[previous_leg] as Position
+    view mut right = b.legs[previous_leg] as Position
+        if next_count == 0
+            left.active = 0
+            right.active = 0
+            left.asset_index = 0
+            right.asset_index = 0
+            left.market_id = 0
+            right.market_id = 0
+            left.side = 0
+            right.side = 0
+        end
+        left.quantity = next_q
+        right.quantity = 0 - next_q
+        left.weight = exposure
+        right.weight = exposure
+    endview
+endview
+a.bitmap = next_bitmap
+b.bitmap = next_bitmap
+a.initial = initial
+b.initial = initial
+a.maintenance = maintenance
+b.maintenance = maintenance
+a.worst = worst
+b.worst = worst
+a.certified_bitmap = next_bitmap
+b.certified_bitmap = next_bitmap
+store64(a.epochs, 16, 1)
+store64(a.epochs, 24, 1)
+store64(b.epochs, 16, 1)
+store64(b.epochs, 24, 1)
+require a.capital >= initial else 34
+require b.capital >= initial else 34
+accept

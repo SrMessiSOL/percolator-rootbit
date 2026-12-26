@@ -1,0 +1,64 @@
+# Permissionless FinalizeResetSide. No position or token account is passed.
+program peer_exit_reset
+checked integers
+include "extended_records.inc"
+include "cycle_recovery_records.inc"
+input tag:u8 asset:u16 side:u8
+account market mut owned prefix ...DistressMarket
+require tag == 45 else 24
+require side <= 1 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.group == market.key else 26
+let index:u64 = u64(asset)
+require index < load32(market, 498) else 36
+view mut book = tail(market)[index] as DistressBook
+    var state:u8 = book.mode_long
+    var attached:u64 = book.count_long
+    var barrier:u64 = book.pending_long
+    if side == 1
+        state = book.mode_short
+        attached = book.count_short
+        barrier = book.pending_short
+    end
+    if state != 0
+        require state == 2 else 17
+        require attached == 0 else 46
+        require is_zero(book.obligations) == 1 else 46
+        require barrier == 0 else 46
+        # One matched pair with no outstanding loss or socialized debt.
+        require book.oracle == 3 else 34
+        require book.life == 2 else 34
+        require book.id == index + 1 else 34
+        require book.a_long == 1000000000000000 else 34
+        require book.a_short == book.a_long else 34
+        require is_zero(book.oi_long..losses) == 1 else 34
+        require is_zero(book.spent_long..pending_short) == 1 else 34
+        require market.losses == 0 else 34
+        require market.locked == 0 else 34
+        require market.budget == market.insurance else 34
+        require market.vault >= market.total + market.insurance else 34
+        require market.backing == (market.vault - market.total - market.insurance) * 1000000000000 else 34
+        if side == 0
+            require book.epoch_long == 1 else 34
+            require book.k_long == 0 else 34
+            require book.final_long > 0 else 34
+            require book.final_long + book.k_short == 0 else 34
+            book.mode_long = 0
+        else
+            require book.epoch_short == 1 else 34
+            require book.k_short == 0 else 34
+            require book.final_short > 0 else 34
+            require book.final_short + book.k_long == 0 else 34
+            book.mode_short = 0
+        end
+    end
+endview
+if state == 2
+    store64(market.epochs, 0, load64(market, 981) + 1)
+end
+accept

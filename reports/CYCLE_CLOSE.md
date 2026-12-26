@@ -40,9 +40,10 @@ The authenticated profile requires a single instrument. An existing positive
 claim pays only after both positions have detached. A full liquidation instead
 leaves one side in ResetPending and the peer's pre-reset position attached.
 The peer can close in either order with the debtor. Its positive gain is
-`floor(weight * final_K / 10^21)`. This profile requires the whole source
-balance to equal that gain scaled by `10^12`. The payment consumes the source,
-updates the credit and market epochs and leaves the insurance balance intact.
+`floor(weight * final_K / 10^21)`. The source must equal the corresponding
+ceiling scaled by `10^12`. Payment consumes the gain and leaves any rounding
+atom in the same source. It updates the credit and market epochs while
+preserving insurance.
 Replaying either close gives no second transfer.
 
 For a partial liquidation let `n` be the original basis and `q` the reduced
@@ -54,14 +55,16 @@ which subtracts the stored basis from effective open interest outside a
 prior reset epoch. On the peer this underflows. Both programs report
 `Custom(25)` before or after paying the debtor. A transaction attempting both
 closes rolls back the first transfer. All five histories leave one peer
-without a successful withdrawal.
+without a successful withdrawal on that resolved branch. A separate
+[voluntary reduction](PEER_EXIT.md) tests what can happen before resolution.
 
 ## Admission and bounds
 
 A separate partial handler duplicated validation and exceeded the unoptimized
 instruction limit. Sharing the same typed book transition across ordinary
-and reduced legs brings the standalone program to 233,128 bytes without
-optimization and 201,088 with optimization. No compiler rule changed for
+and reduced legs brings the standalone program with the rounding checks
+to 237,264 bytes without optimization and 204,568 with optimization.
+No compiler rule changed for
 settlement. The original full configuration validator remains in each older
 program. The combined handler accepts a narrower sufficient subset of it.
 
@@ -105,5 +108,5 @@ settlement and complete economic images. The comparison covers wire bytes,
 fees, errors, complete ordered account vectors and inner instructions.
 Compute use is excluded. The 70 manual settlement cases also retained their
 previous digest. Separate local controls change the final accumulator,
-epoch, basis, factor, interest or loss. Each must reject before any transfer.
+epoch, basis, backing, factor, interest or loss. Each must reject before any transfer.
 These altered images contribute no observations to the Rust digests.

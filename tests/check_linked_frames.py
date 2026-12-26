@@ -34,8 +34,9 @@ def check(name, recipe, expected):
     image = bundle(routes, **options)
     if name == "positions" and sha256(image).hexdigest() != check_positions.IMAGE:
         raise ValueError("position image changed")
-    if name == "economic" and sha256(image).hexdigest() != check_economic.IMAGE:
-        raise ValueError("economic image changed")
+    economic = {"economic": check_economic.IMAGE, "without outlining": check_economic.UNSHARED}
+    if name in economic and sha256(image).hexdigest() != economic[name]:
+        raise ValueError(f"{name} image changed")
     report = check_bundle(routes, image, records=True, **options)
     totals = [0, 0, 0]
     for handler in report["handlers"]:
@@ -49,6 +50,9 @@ def check(name, recipe, expected):
     print(name, report["elf_sha256"], "sites, member words, assignments", totals, flush=True)
     if tuple(totals[:2]) != expected:
         raise ValueError(f"review linked inventory for {name}")
+    if name in economic and totals[2] != 238:
+        raise ValueError("review typed economic assignments")
+    return len(image)
 
 
 if __name__ == "__main__":
@@ -65,4 +69,11 @@ if __name__ == "__main__":
     check("cycle trade", check_cycle_trade.recipe, (57, 49))
     check("cycle close", check_cycle_close.recipe, (10, 10))
     check("cycle recovery", check_cycle_recovery.recipe, (78, 78))
-    check("economic", check_economic.recipe, (237, 228))
+    check("peer exit", check_economic.peer_exit.recipe, (38, 38))
+    check("forced exit", check_economic.recover_exit.recipe, (10, 10))
+    check("fee policies", check_economic.fees.recipe, (4, 4))
+    plain = check("without outlining", lambda: check_economic.recipe(outline=False), (355, 346))
+    compact = check("economic", check_economic.recipe, (355, 346))
+    if compact >= plain:
+        raise ValueError("economic bundle failed to shrink")
+    print("ELF bytes with and without outlining", compact, plain)
