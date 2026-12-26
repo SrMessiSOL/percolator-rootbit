@@ -39,8 +39,14 @@ def check(name, recipe, expected):
         raise ValueError(f"{name} image changed")
     report = check_bundle(routes, image, records=True, **options)
     totals = [0, 0, 0]
+    closures = []
     for handler in report["handlers"]:
         sites = handler["sites"]
+        for site in sites:
+            if site["kind"] == "close":
+                from check_write_frames import check_closure
+                check_closure(site)
+                closures.append(handler["selectors"])
         pcs = [pc for field in handler["assignments"] or [] for pc in field["pcs"]]
         if len(set(pcs)) != len(pcs) or not set(pcs) <= {s["pc"] for s in sites if s["kind"] == "word"}:
             raise ValueError("record mapping is not one-to-one")
@@ -50,7 +56,9 @@ def check(name, recipe, expected):
     print(name, report["elf_sha256"], "sites, member words, assignments", totals, flush=True)
     if tuple(totals[:2]) != expected:
         raise ValueError(f"review linked inventory for {name}")
-    if name in economic and totals[2] != 238:
+    if closures != ([[8]] if name in economic else []):
+        raise ValueError("review linked closures")
+    if name in economic and totals[2] != 284:
         raise ValueError("review typed economic assignments")
     return len(image)
 
@@ -72,8 +80,8 @@ if __name__ == "__main__":
     check("peer exit", check_economic.peer_exit.recipe, (38, 38))
     check("forced exit", check_economic.recover_exit.recipe, (10, 10))
     check("fee policies", check_economic.fees.recipe, (4, 4))
-    plain = check("without outlining", lambda: check_economic.recipe(outline=False), (355, 346))
-    compact = check("economic", check_economic.recipe, (355, 346))
+    plain = check("without outlining", lambda: check_economic.recipe(outline=False), (430, 420))
+    compact = check("economic", check_economic.recipe, (430, 420))
     if compact >= plain:
         raise ValueError("economic bundle failed to shrink")
     print("ELF bytes with and without outlining", compact, plain)

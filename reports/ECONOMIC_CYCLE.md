@@ -28,10 +28,10 @@ all historical profiles and continue to check their original digests.
 
 ## Results
 
-The [recipe and replay](../tests/check_economic.py) build one 2,233,832-byte
+The [recipe and replay](../tests/check_economic.py) build one 2,262,296-byte
 sBPF ELF with SHA-256
-`0abe3686216ea5f31b995ada2037c683d25e8e56a4e81cd889c937ed04e09436`.
-Its 31 layouts cover [27 of 50 numeric tags](COVERAGE.md). The four
+`0b09e867cdced500e5dec24e29cbfd726772bbc29e8b0f58d7a1d757c350e867`.
+Its 33 layouts cover [28 of 50 numeric tags](COVERAGE.md). The five
 Crank layouts and both insurance account lists share selectors.
 
 | Replay on this image | Committed | Reverted |
@@ -44,12 +44,15 @@ Crank layouts and both insurance account lists share selectors.
 | Manual settlement | 45 | 25 |
 | External feed and observation pairs | 46 | 146 |
 | [Two live legs and selected liquidation](MULTI_LIVE.md) | 90 | 30 |
+| [Mixed PnL and funding](MIXED_FLOWS.md) | 74 | 36 |
+| [Three marked positions](MANY_LIVE.md) | 90 | 24 |
 | [Reduction and reset before peer exit](PEER_EXIT.md) | 129 | 61 |
 | [Forced closure and resolution barriers](RECOVERY_EXIT.md) | 92 | 72 |
 | [Backing and trading fees](FEE_POLICIES.md) | 39 | 36 |
-| Matching receipts | 960 | 515 |
+| [Owner-signed portfolio closure](PORTFOLIO_CLOSE.md) | 36 | 24 |
+| Matching receipts | 1,160 | 599 |
 
-These 1,475 matching observations include repeated setup, alternative continuations
+These 1,759 matching observations include repeated setup, alternative continuations
 from a common state and expected rejections. Manual setup and external
 feed setup run on the same image outside their historical digest counts.
 External feed bytes are independent inputs. Each table entry uses the
@@ -58,7 +61,10 @@ observations start with previously captured active-account fixtures.
 Malformed local state controls run separately. A failed transaction must
 leave every account unchanged except for the payer fee.
 
-**Two additional signed transactions differ.** At 1,400,000 CU Rust
+**The budget sweep tracks 18 divergent outcomes separately.** The
+[266 observations](CYCLE_BUDGET.md) vary the number of open positions.
+Seven differences occur at 1,400,000 CU and eleven at 1,100,000 CU.
+These include both original 14-position controls. At 1,400,000 CU Rust
 returns `ProgramFailedToComplete` on instruction 2. One corresponding
 Rootbit transaction commits both payouts. The other rolls back at
 instruction 3 with a different error. The [separate diagnostic](RECOVERY_EXIT.md)
@@ -77,31 +83,39 @@ errors. A valid message must match the configured number of feeds.
 
 The first attempt at outlining split a guarded write. Rootbit now
 [retains entire write intervals](https://github.com/SrMessiSOL/rootbit/blob/9bafb05173b83a7618247e382cec01f61b54783b/scale/VERIFIED_OUTLINING.md)
-in each caller. The same checks verify [355 physical write sites](WRITE_FRAMES.md)
-on each linked variant. Of these, 346 words implement 238 typed assignments.
+in each caller. The same checks verify [430 dynamic sites](WRITE_FRAMES.md)
+on each linked variant. Of these, 420 words implement 284 typed assignments.
+The [new pass](https://github.com/SrMessiSOL/rootbit/blob/27729072c96d06056333979b4ab5086fbafdba0d/scale/REPEATED_REGIONS.md)
+also shares arithmetic repeated within one handler. The standalone
+and linked verifiers recognize a [checked terminal transfer and clear](https://github.com/SrMessiSOL/rootbit/blob/27729072c96d06056333979b4ab5086fbafdba0d/scale/DYNAMIC_CLOSE.md).
 
 | Identical routes in each comparison | Without outlining | With outlining | Reduction |
 |---|---:|---:|---:|
 | [Previous 21 tags](https://github.com/SrMessiSOL/percolator-rootbit/commit/3592e5bdeaa5e26564d1d2360b771ca66ebe03a8) | 2,382,360 | 1,654,216 | 30.56% |
-| Current 27 tags | 3,178,048 | 2,233,832 | 29.71% |
+| [Previous 27 tags](https://github.com/SrMessiSOL/percolator-rootbit/commit/cd417dfb4f10adcf539b368418c5f72ad6311c63) with original outlining | 3,178,048 | 2,233,832 | 29.71% |
+| Current 28 tags with both passes | 3,445,312 | 2,262,296 | 34.34% |
 
 All sizes are ELF bytes. The previous seven public series retained their
 digests in the isolated 21-tag comparison, as did the two historical
 series. Their 610 public commits cost 16,765,316 CU before sharing and
 16,772,385 afterward. The pinned original Rust ELF is 1,043,672 bytes.
-It implements more instruction tags and remains smaller. The new binary
-can still benefit from sharing more checked arithmetic.
+It implements more instruction tags and remains smaller. Applying the
+new search alone to the earlier outlined 27-tag control saved 111,096
+bytes at a 1.21% cost on 960 commits. On the new 28-tag source the
+first pass alone yields 2,388,472 bytes. The second saves 126,176
+more bytes (5.28%). New coverage increased the final size by 28,464
+bytes over the earlier 27-tag artifact despite that improvement.
 
 | Current matched workload | Without outlining (CU) | With outlining (CU) | Pinned Rust (CU) |
 |---|---:|---:|---:|
-| 960 commits | 25,457,987 | 25,463,808 | 121,275,396 |
-| 515 rollbacks | 4,849,468 | 4,865,905 | 30,135,337 |
+| 1,160 commits | 34,098,886 | 34,583,187 | 152,023,442 |
+| 599 rollbacks | 6,349,782 | 6,481,017 | 38,927,472 |
 
-On the commits, outlining cost 5,821 extra CU in aggregate. This
-comparison excludes historical snapshots, separate controls and both
-divergent signed messages. It measures one fixed workload. The unshared
+On the commits, the two passes cost 484,301 extra CU in aggregate
+(1.42%). This comparison excludes historical snapshots, separate controls
+and the budget sweep. It measures one fixed workload. The unshared
 control SHA-256 is
-`988918e30efb0b548349534d2e7da10376170a2c196e5b6becbb1bc79dfb86fa`.
+`9405976ab598ee6fb4d37658dd3836c942121c4cd958535a3fbdefec12007d3b`.
 
 The price and funding loop
 uses two iterations and rounds each signed component separately. This
@@ -124,8 +138,11 @@ backing is rejected at mark publication before refreshing the position.
   selected legs, resolves the market and pays both owners.
 - Two live legs can reprice together and undergo selected partial or
   full liquidation at 100% margin rates without funding or liquidation
-  fees. Mixed gains and losses, repeated liquidations and more than two
-  active legs remain outside this profile. The authenticated positive
+  fees. Mixed gains and losses with signed funding are covered on the
+  first two-leg refresh. A three-observation variant checks distinct
+  initial and maintenance rates and selected liquidation after losses.
+  Further liquidation rounds, four simultaneous marks and mixed
+  three-leg refreshes remain open. The authenticated positive
   claim and market-wide debt recovery tests still use one instrument.
 - After full liquidation both owners can settle in either order.
   After five partial liquidations the peer's close returns `Custom(25)`
@@ -144,7 +161,7 @@ backing is rejected at mark publication before refreshing the position.
 ## Reproduce
 
 Use Python 3.13 with assertions enabled. Set `ROOTBIT_HOME` to the absolute
-path of a Rootbit checkout at `9bafb05173b83a7618247e382cec01f61b54783b`.
+path of a Rootbit checkout at `27729072c96d06056333979b4ab5086fbafdba0d`.
 Run from the port checkout. The export path must be new.
 
 ~~~sh

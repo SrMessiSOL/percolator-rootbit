@@ -1,0 +1,48 @@
+program close_portfolio
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "trade_records.inc"
+record ClosedLeg prefix_bytes:opaque30 adl:u64 rest:opaque106
+input tag:u8
+account closer signer
+account market mut owned prefix ...MarketHeader
+account portfolio mut owned prefix ...PairAccount
+require tag == 8 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require portfolio.magic == market.magic else 29
+require portfolio.header == 131088 else 32
+require portfolio.version == 1114113 else 26
+require portfolio.identity == portfolio.key else 26
+require portfolio.wallet == closer.key else 25
+require portfolio.authority == portfolio.wallet else 26
+require market.group == market.key else 26
+require portfolio.group == market.key else 26
+require portfolio.incarnation != 0 else 34
+require market.mode <= 1 else 17
+require portfolio.capital == 0 else 17
+require portfolio.bitmap == 0 else 17
+require is_zero(portfolio, 164, 176) == 1 else 17
+for i in 0..16
+    view leg = portfolio.legs[i] as ClosedLeg
+        require is_zero(leg.prefix_bytes) == 1 else 17
+        require leg.adl == 1000000000000000 else 34
+        require is_zero(leg.rest) == 1 else 17
+    endview
+done
+for domain in 0..32
+    require is_zero(portfolio, 2660 + domain * 196, 196) == 1 else 17
+done
+require is_zero(portfolio, 8932, 256) == 1 else 17
+require is_zero(portfolio, 9188, 223) == 1 else 17
+view mut tally = market.counts[0] as Tally
+    require tally.materialized > 0 else 34
+    tally.materialized = tally.materialized - 1
+endview
+close_owned(portfolio, market, closer, portfolio.wallet)
+accept

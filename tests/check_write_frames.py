@@ -19,6 +19,7 @@ from tools.check_records import check_records
 
 # Review changes to the number of physical sites even if both builds agree.
 EXPECTED = {
+    "close_portfolio_v16": (0, 0),  # One terminal close checked independently below.
     "init_market_dynamic_v16": (26, 1),
     "ledger_sync_v16": (0, 1),
     "ledger_topup_v16": (0, 1),
@@ -42,7 +43,8 @@ EXPECTED = {
     "cycle_recovery_shutdown_v16": (6, 0),
     "cycle_recovery_forfeit_v16": (24, 0),
     "cycle_recovery_crank_v16": (48, 0),
-    "multi_live_v16": (74, 0),
+    "multi_live_v16": (82, 0),
+    "many_live_v16": (66, 0),
     "peer_exit_reduce_v16": (36, 0),
     "peer_exit_reset_v16": (2, 0),
     "recover_exit_force_v16": (10, 0),
@@ -55,7 +57,7 @@ def main():
     for path in sorted((HERE.parent / "src").glob("*.root")):
         text = source(path)
         blob = ir.encode(text)
-        if not ir.header(blob)[1] & (ir.ZERO_TAIL | ir.TAIL_STORE):
+        if not ir.header(blob)[1] & (ir.ZERO_TAIL | ir.TAIL_STORE | ir.CLOSE_OWNED):
             continue
         for optimized in (False, True):
             report = check_writes(text, optimize=optimized)
@@ -63,7 +65,16 @@ def main():
             if sha256(image).hexdigest() != report["elf_sha256"]:
                 raise ValueError(f"tracing changed {path.name}")
             kinds = Counter(site["kind"] for site in report["sites"])
+            if kinds["close"]:
+                if path.stem != "close_portfolio_v16" or kinds != {"close": 1}:
+                    raise ValueError(f"review closure for {path.name}")
+                check_closure(report["sites"][0])
+                found[path.stem] = (0, 0)
+                print(path.name, "optimized" if optimized else "plain", kinds, report["elf_sha256"])
+                continue
             counts = (kinds["word"], kinds["clear"])
+            if path.stem == "close_portfolio_v16":
+                raise ValueError("missing portfolio close")
             if counts != EXPECTED.get(path.stem):
                 raise ValueError(f"review write sites for {path.name} {kinds}")
             if counts[0]:
@@ -79,6 +90,15 @@ def main():
             print(path.name, "optimized" if optimized else "plain", counts, report["elf_sha256"])
     if found != EXPECTED:
         raise ValueError(f"incomplete write inventory {found}")
+
+
+def check_closure(site):
+    expected = ("close", "portfolio", "market", "closer", "wallet", 9419)
+    if tuple(site[k] for k in ("kind", "account", "recipient", "signer", "authority", "header")) != expected:
+        raise ValueError("unexpected portfolio close contract")
+    credit, debit, length = site["stores"]
+    if not credit < debit < site["pc"] < length:
+        raise ValueError("unexpected transfer, clear or resize order")
 
 
 if __name__ == "__main__":

@@ -89,6 +89,8 @@ pins each message and each side's distinct receipt outside the common
 transcript. Both Rust failures report `ProgramFailedToComplete` on
 instruction 2 at exactly 1,400,000 CU. The [CU policy](CU_EQUIVALENCE.md)
 classifies this as ambiguous. It does not prove exhaustion.
+The [expanded sweep](CYCLE_BUDGET.md) reproduces both messages and
+locates the first differences at two signed limits.
 
 | Signed transaction | Pinned Rust | Rootbit |
 |---|---|---|

@@ -57,9 +57,12 @@ class Transcript:
             rust = self.v.execute(self.v.original, state, ops, signers, slot, unix_ts=unix_ts)
             if got[:-1] != rust[:-1]:
                 for k in state:
-                    x, y = got[0][k].data, rust[0][k].data
+                    x, y = got[0][k], rust[0][k]
                     if x != y:
-                        print(k, [(i, a, b) for i, (a, b) in enumerate(zip(x, y)) if a != b][:12])
+                        if x is None or y is None:
+                            print(k, "account present", x is not None, y is not None)
+                        else:
+                            print(k, [(i, a, b) for i, (a, b) in enumerate(zip(x.data, y.data)) if a != b][:12])
                 raise AssertionError((label, "candidate", got[1], "reference", rust[1]))
         after, err, wire, fee, inner, _ = got
         assert len(wire) <= 1232 and len(inner) == cpi and (err is None) == success, (label, err)
@@ -73,7 +76,8 @@ class Transcript:
             self.meter[outcome, "cheaper"] += int(got[-1] < rust[-1])
 
         def hashes(accounts):
-            return [(str(k), sha256(bytes(a)).hexdigest()) for k, a in accounts.items()]
+            return [(str(k), None if a is None else sha256(bytes(a)).hexdigest())
+                    for k, a in accounts.items()]
 
         record = [label, slot, hashes(state), wire.hex(), fee, err, hashes(after),
                   [(i.program_id_index, bytes(i.accounts).hex(), bytes(i.data).hex()) for i in inner]]

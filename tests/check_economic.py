@@ -10,22 +10,26 @@ sys.path.insert(0, str(HERE))
 import check_active as active
 import check_claims as claims
 import check_crank as marks
+import check_cycle_budget as limits
 import check_cycle_close as closing
 import check_cycle_recovery as recovery
 import check_cycle_trade as trading
 import check_distress as distress
 import check_fee_policies as fees
 import check_keeper as keeper
+import check_many_live as many
+import check_mixed_flows as mixed
 import check_multi_live as multi
 import check_observations as observations
 import check_peer_exit as peer_exit
+import check_portfolio_close as portfolio_close
 import check_recover_exit as recover_exit
 import check_settlement as settlement
 import check_trade_errors as positions
 from check_settlement import environment, opening, source, Transcript
 
-IMAGE = "0abe3686216ea5f31b995ada2037c683d25e8e56a4e81cd889c937ed04e09436"
-UNSHARED = "988918e30efb0b548349534d2e7da10376170a2c196e5b6becbb1bc79dfb86fa"
+IMAGE = "0b09e867cdced500e5dec24e29cbfd726772bbc29e8b0f58d7a1d757c350e867"
+UNSHARED = "9405976ab598ee6fb4d37658dd3836c942121c4cd958535a3fbdefec12007d3b"
 BRIDGE = "c853002155c4076e29f4a7daf31ad30da11554c7739bb9ba89f57ce158226fcf"
 CLAIMS = "f045762be856d69ad98097c87db7ec6f00a8b9543f43e85f12d49976bfa072fc"
 LOSSES = "18209fc8660701f3caddee18e9e395bdeb384725f7aa44adff1c62bae4643fa9"
@@ -41,6 +45,7 @@ def recipe(*, outline=True):
     # ledger being accepted as an unexamined suffix on a deposit.
     # Share only code outside the retained dynamic write intervals.
     options.update(long_dispatch=True, wire_variants=True, allow_extra_accounts=False, outline=outline,
+                   repeats=outline,
                    handler_errors={})
     errors = options["errors"]
     assert routes[-1][0] == 6
@@ -71,6 +76,7 @@ def recipe(*, outline=True):
             continue
         if tag == 5 and body == handler("pair_crank"):
             body = handler("multi_live")
+            add(tag, handler("many_live"), extra["errors"])
         if tag == 5 and body == handler("active_crank"):
             body = handler("cycle_active")
             add(tag, body, {**extra["errors"], "custom.52": "NotEnoughAccountKeys"})
@@ -86,8 +92,9 @@ def recipe(*, outline=True):
         entries, extra = make()
         for tag, body in entries:
             add(tag, body, extra["errors"])
+    add(8, handler("close_portfolio"), {"signer.closer": 6})
     assert sorted(tag for tag, _ in routes) == [
-        0, 1, 3, 4, 5, 5, 5, 5, 6, 9, 9, 19, 24, 30, 34, 37, 38, 39, 40,
+        0, 1, 3, 4, 5, 5, 5, 5, 5, 6, 8, 9, 9, 19, 24, 30, 34, 37, 38, 39, 40,
         43, 44, 45, 49, 51, 54, 55, 58, 59, 62, 63, 64,
     ]
     return routes, options
@@ -204,9 +211,12 @@ def main():
         ("manual settlement", (manual,), settlement.RUST_TRANSCRIPT),
         ("external and paired observations", (feeds,), observations.REFERENCE),
         ("two live positions", (multi.histories,), multi.RUST),
+        ("mixed PnL and funding", (mixed.histories,), mixed.RUST),
+        ("three observations", (many.histories,), many.RUST),
         ("peer exits", (peer_exit.exits,), peer_exit.RUST),
         ("forced exits and recovery barriers", (recover_exit.exits,), recover_exit.RUST),
         ("fee policies", (fees.policies,), fees.RUST),
+        ("owner portfolio closure", (portfolio_close.histories,), portfolio_close.RUST),
     )
     historical = (
         ("historical active", (active.histories, active.distressed), active.RUST_TRANSCRIPT),
@@ -228,13 +238,14 @@ def main():
             totals[1] += suite.counts["rollback"]
         assert totals == [commits, rollbacks]
 
-    replay(public, 960, 515)
+    replay(public, 1160, 599)
     if suite.compare:
         for outcome in ("commit", "rollback"):
             print("CU for public histories", outcome,
                   {k: suite.meter[outcome, k] for k in ("count", "candidate", "rust", "cheaper")})
     # Historical snapshots never supply state to the public series.
     replay(historical, 263, 18)
+    limits.budget(v, suite)
     if not reference_only:
         trading.guards(v, suite.image)
         active.controls(v, suite.image, checks_backing_on_push=True)

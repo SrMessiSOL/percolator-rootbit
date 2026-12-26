@@ -4,7 +4,7 @@ The guarded build handles **9 of 50 tags (18%)**. The experimental
 `--positions --rust-transfers` build handles **12 of 50 (24%)**, including
 those nine. The [lifecycle build](../tests/check_lifecycle.py) adds the
 two settlement routes for 14 tags. The [economic program](ECONOMIC_CYCLE.md)
-links **27 of 50 tags (54%)** in one image. This measures dispatch
+links **28 of 50 tags (56%)** in one image. This measures dispatch
 coverage only. A tag can have a handler
 and still differ from Rust on valid inputs, errors or compute limits.
 
@@ -24,6 +24,7 @@ position all use tag 6.
 | Guarded transfers and insurance | 3 Deposit, 4 Withdraw, 9 TopUpInsurance, 54 SyncInsuranceLedger |
 | Guarded policy updates | 37 UpdateLiquidationFeePolicy, 38 ConfigurePermissionlessResolve, 49 UpdateMaintenanceFeePolicy, 58 UpdateFeeRedirectPolicy, 59 UpdateMarketInitFeePolicy |
 | Experimental additions | 0 InitMarket, 1 InitPortfolio, 6 TradeNoCpi |
+| [Portfolio retirement](PORTFOLIO_CLOSE.md) | 8 ClosePortfolio (stored owner, canonical empty state) |
 | Crank and price sources | 5 PermissionlessCrank, 34 ConfigureHybridOracle, 62 ConfigureAuthMark, 63 PushAuthMark |
 | Resolution, reserves and payout | 19 ResolveMarket, 24 TopUpBackingBucket, 30 CloseResolved |
 | Shutdown and recovery | 40 UpdateAssetLifecycle (action 3 only), 43 ForfeitRecoveryLeg |
@@ -35,28 +36,25 @@ The [combined keeper](OBSERVATIONS.md) uses tag 5 for an [active leg](ACTIVE.md)
 two flat observations and [liquidation or recovery](DISTRESS.md).
 [Positive payout](CLAIMS.md) extends tag 30. Count each tag once across profiles.
 The [single ELF](../tests/check_economic.py) keeps the single external feed
-and five-account reserve deposit restrictions. Four tag 5 layouts and
-two tag 9 layouts bring the number of handlers to 31. Revaluing and
-liquidating [two live legs](MULTI_LIVE.md) uses an existing tag 5 layout.
+and five-account reserve deposit restrictions. Five tag 5 layouts and
+two tag 9 layouts bring the number of handlers to 33. Revaluing and
+liquidating [two live legs](MULTI_LIVE.md) and the first [mixed refresh](MIXED_FLOWS.md)
+use an existing layout. [Three observations](MANY_LIVE.md) use 19 bytes.
 
-## 23 tags without a handler
+## 22 tags without a handler
 
 | Area | Count | Rust tags |
 |---|---:|---|
 | Matcher, CPI and batch trades | 4 | 10, 66, 67, 68 |
-| Portfolio and market closure and PnL | 4 | 8, 13, 28, 46 |
+| Portfolio and market closure and PnL | 3 | 13, 28, 46 |
 | Oracles and asset lifecycle | 3 | 35, 36, 69 |
 | Backing, insurance and recovery | 7 | 41, 42, 50, 52, 53, 56, 57 |
 | Authorities, fees and base currencies | 5 | 32, 48, 60, 61, 65 |
 
-Tag 8 illustrates a remaining language boundary. The pinned wrapper
-returns rent to the market under the portfolio owner's signature or
-the resolved market authority. The portfolio has a runtime-sized
-9,419-byte or larger layout. Rootbit's current `close` operation requires
-the state signature or a locally derived PDA and a fixed layout up to
-4,096 bytes. Transferring lamports alone would leave the wrong account
-lifecycle. A general design needs explicit authority, data removal,
-ownership and rent semantics with an independent application test.
+The owner-signed path uses Rootbit's terminal `close_owned` for the
+9,419-byte portfolio. Cleanup by a different market authority after
+resolution remains outside the supported domain. Coverage counts this
+partial tag once, just like the partial lifecycle route.
 
 ## What the tests establish
 

@@ -1,45 +1,51 @@
 require idle_budget + assigned == market.budget else 34
+require portfolio.initial == portfolio.worst else 34
+require portfolio.maintenance == portfolio.worst else 34
 if stage == 2
     require portfolio.worst == u128(gross) else 34
-    require portfolio.initial == portfolio.worst else 34
-    require portfolio.maintenance == portfolio.worst else 34
     require portfolio.capital < portfolio.maintenance else 34
     require portfolio.deficit == portfolio.maintenance - portfolio.capital else 34
     require load128(portfolio, 196) == u128(liability) else 34
 else
     require portfolio.worst == u128(opening_value) else 34
-    require portfolio.initial == portfolio.worst else 34
-    require portfolio.maintenance == portfolio.worst else 34
     require portfolio.capital >= portfolio.initial else 34
+end
+if stage != 2
+    # Funded observations here are mixed only. There can be at most
+    # one payment and one receipt in the target's funding ledger.
+    if rate_limit != 0
+        if risk_delta == 2
+            require gains > 0 else 17
+        end
+    end
+    view mut profit = portfolio.history[0] as ActiveLedger
+        profit.pnl = i128(gains)
+    endview
+    market.positive = u128(gains)
+    market.ceiling = u128(gains)
+    market.ceiling_num = claims
+    market.source_claims = claims
+    let next_risk:u64 = risk + risk_delta
+    store64(market.epochs, 0, next_risk)
+    store64(portfolio.epochs, 16, next_risk)
 end
 if stage == 0
     require u128(liability) <= portfolio.capital else 17
     portfolio.capital = portfolio.capital - u128(liability)
     market.total = market.total - u128(liability)
-    market.backing = u128(liability) * scale
+    market.backing = backing
     view mut losses = portfolio.history[0] as ActiveLedger
         losses.crystallized = u128(liability)
     endview
-    store64(market.epochs, 0, risk + 2)
-    store64(portfolio.epochs, 16, risk + 2)
     if u128(gross) > portfolio.capital
         portfolio.deficit = u128(gross) - portfolio.capital
     end
 else
-    require market.backing == u128(liability) * scale else 34
+    require market.backing == backing else 34
     if stage == 1
         supported = u128(gains)
         require supported <= u128(liability) else 34
         require portfolio.capital + supported >= u128(gross) else 17
-        view mut profit = portfolio.history[0] as ActiveLedger
-            profit.pnl = i128(supported)
-        endview
-        market.positive = supported
-        market.ceiling = supported
-        market.ceiling_num = supported * scale
-        market.source_claims = supported * scale
-        store64(market.epochs, 0, risk + 2)
-        store64(portfolio.epochs, 16, risk + 2)
     else
         # No fee and 100% maintenance. Invert ceil(q * mark / 10^6)
         # for the first leg after reserving the second leg's requirement.

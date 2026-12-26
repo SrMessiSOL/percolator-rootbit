@@ -28,8 +28,9 @@ require market.good_slot <= now else 34
 require load16(market, 440) == 0 else 34
 require load16(market, 446) == 0 else 34
 require segment_limit == 1 else 17
-require rate_limit == 0 else 17
-require move_limit == 10000 else 17
+if rate_limit == 0
+    require move_limit == 10000 else 17
+end
 view config = market.config[0] as Engine
     let slots:u64 = u64(config.slots)
     require config.im_bps == 10000 else 17
@@ -57,8 +58,8 @@ for idle in 0..slots limit 14
         end
     end
 done
-# Stage 0 marks the losing portfolio. Stage 1 marks the opposite
-# portfolio using this backing. Stage 2 liquidates a certified deficit.
+# Stage 0 marks a fresh portfolio. Stages 1 and 2 require the original
+# two-debit state for peer credit and liquidation respectively.
 var stage:u8 = 0
 let risk:u64 = load64(market, 981)
 if market.backing == 0
@@ -66,6 +67,7 @@ if market.backing == 0
     require revision == 0 else 34
     require now - market.current == 1 else 17
 else
+    require rate_limit == 0 else 17
     require risk == 2 else 17
     require revision == 4 else 17
     require now == market.current else 17
