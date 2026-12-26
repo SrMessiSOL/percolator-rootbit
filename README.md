@@ -1,12 +1,21 @@
 # Percolator on Rootbit
 
+## Matched position changes
+
+The [position experiment](reports/POSITIONS.md) opens, increases, reduces,
+closes and reverses paired positions in manual markets. A close releases
+the leg for reuse without moving neighbors. The `--positions` build requires
+[Rootbit's checked i128 record views](https://github.com/SrMessiSOL/rootbit/blob/4d04a7848afe53b53f95217ae1a3a04452de0ff0/scale/SIGNED_RECORDS.md).
+The original nine-route build remains the default. All profiles are offline
+experiments. Prices and time stay fixed during position changes.
+
 ## Distinct-asset trading experiment
 
 The [multi-slot report](reports/MULTISLOT.md) covers a pair of portfolios
 opening positions in up to 14 distinct manual assets in one market with up to
 32 allocated slots. A 1,100-byte transaction combines setup and the first
-three openings. Repeated trades on an existing position remain unsupported.
-The original nine-route build remains the default.
+three openings. This earlier `--multislot` control still rejects a second fill
+on the same asset so its original comparison can be reproduced.
 
 ## Local v4 experiment
 
@@ -17,7 +26,7 @@ remains the default. No deployment or release.
 
 The [runtime market experiment](reports/DYNAMIC_MARKET.md) initializes
 1 through 32 allocated slots and funds two portfolios with the same program.
-The opening trade remains restricted to one slot. See the report for exact
+Its original opening trade is restricted to one slot. See the report for exact
 compiler and ELF revisions, cost comparisons and outstanding differences.
 
 [Transfer rules](reports/TRANSFER_PROFILES.md) · [Write checks](reports/WRITE_INVARIANTS.md) · [Market](reports/INIT_MARKET.md) · [Portfolio](reports/INIT.md) · [Opening trade](reports/FIRST_FILL.md)

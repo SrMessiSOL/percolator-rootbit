@@ -100,7 +100,8 @@ def expected(before, ix):
 
 
 class Replay:
-    def __init__(self, image, reference):
+    def __init__(self, image, reference, *, resize=False):
+        self.resize = resize
         self.image = image
         self.reference = reference
         self.digest = sha256()
@@ -228,9 +229,14 @@ class Replay:
             assert v.execute(v.original, state, [ix], [v.signer, v.peer])[1] is None
         if self.image == v.original:
             return
-        limited = v.execute(self.image, state, [ix], [v.signer, v.peer])
-        assert "InstructionErrorCustom(14)" in limited[1]
-        print("same-asset resize rejected by candidate, outside the distinct-asset contract")
+        again = v.execute(self.image, state, [ix], [v.signer, v.peer])
+        if self.resize:
+            assert again[1] is None
+            if self.reference is not None:
+                assert again[:-1] == v.execute(self.reference, state, [ix], [v.signer, v.peer])[:-1]
+        else:
+            assert "InstructionErrorCustom(14)" in again[1]
+            print("same-asset resize rejected by candidate, outside the distinct-asset contract")
         # Deliberately inconsistent histories. Candidate guards must reject and roll back.
         for key, offset in ((v.portfolio, 348), (v.portfolio, 357), (v.portfolio, 370),
                             (v.peer_portfolio, 9044), (v.peer_portfolio, 8948),

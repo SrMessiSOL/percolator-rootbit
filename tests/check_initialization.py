@@ -23,6 +23,8 @@ parser.add_argument('--growth', action='store_true',
                     help='use the v4 experimental grow + zero_tail support and Rootbit InitMarket')
 parser.add_argument('--strict', action='store_true', help='exit 1 if any reference difference remains')
 if Path(sys.argv[0]).stem == 'check_joined':
+    parser.add_argument('--positions', action='store_true',
+                        help='use the signed position handler and require successful second fills')
     parser.add_argument('--multislot', action='store_true',
                         help='use the runtime initializer and distinct-asset opening trades')
     parser.add_argument('--dynamic-market', action='store_true',

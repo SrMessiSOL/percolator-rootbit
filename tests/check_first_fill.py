@@ -72,7 +72,7 @@ def privileges(state, ix, candidate):
         assert a[1] and a[:-1] == b[:-1], (pos, a[1], b[1])
 
 
-def replay(candidate, routes, csv_name):
+def replay(candidate, routes, csv_name, *, resize=False):
     rows = []
     post = bytearray()
     for price, base, ca, cb, ins in [(1000000, 30, 500000000, 500000000, 100000),
@@ -99,8 +99,12 @@ def replay(candidate, routes, csv_name):
                     privileges(state, ix, candidate)
                     # Deliberately replay a valid second fill on both post-states.
                     again = execute(original, ref[0], [ix], [signer, peer])
-                    limited = execute(candidate, got[0], [ix], [signer, peer])
-                    assert again[1] is None and 'InstructionErrorCustom(14)' in limited[1]
+                    repeated = execute(candidate, got[0], [ix], [signer, peer])
+                    assert again[1] is None
+                    if resize:
+                        assert again[:-1] == repeated[:-1]
+                    else:
+                        assert 'InstructionErrorCustom(14)' in repeated[1]
                 notional = (abs(size) * price + 999999) // 1000000
                 charge = (notional * max(fee, base) + 9999) // 10000
                 m = got[0][market].data
@@ -115,7 +119,7 @@ def replay(candidate, routes, csv_name):
         writer.writerow(('effective','base','size','reported','requested','reference','candidate','reference_cu','candidate_cu','equal'))
         writer.writerows(rows)
     print('pairs', len(rows), 'equal', sum(row[-1] for row in rows), 'commits', sum(r[5]=='ok' for r in rows))
-    print('15 permission rejections matched, 3 additional valid second fills unsupported')
+    print('15 permission rejections matched, 3 additional valid second fills', 'matched' if resize else 'unsupported')
     assert len(rows) == 39 and sum(r[5]=='ok' for r in rows) == 18
     assert all(row[-1] for row in rows)
     if args.validator:
@@ -125,7 +129,7 @@ def replay(candidate, routes, csv_name):
         print(result)
     else:
         print('host checks skipped')
-    if args.strict:
+    if args.strict and not resize:
         raise SystemExit('Three valid second fills are outside this experiment')
 
 

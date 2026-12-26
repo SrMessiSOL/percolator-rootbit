@@ -112,6 +112,12 @@ def regression(compat, joined=False, dynamic_market=False):
     if dynamic_market:
         expected = "60e6af7cc003be1dbadc60acf1c05ec8dcfb2914410d4c9ce262e00faf3d72a3"
     assert sha256(binary).hexdigest() == expected, "ELF changed"
+    profile = "joined" if joined else "rust-transfers" if compat else "guarded"
+    check_observations(binary, compat, "dynamic" if dynamic_market else profile)
+
+
+def check_observations(binary, compat, profile):
+    """Replay an already identified image, including the exact historical failure set."""
     data = json.loads((FIXTURES / "rust-states.json").read_text())
     states = {name: [Account.from_bytes(zlib.decompress(b64decode(a, validate=True)))
                      for a in accounts] for name, accounts in data.items()}
@@ -142,9 +148,7 @@ def regression(compat, joined=False, dynamic_market=False):
             assert actual == digest, ("Rust mismatch", key, error)
             counts["strict"] += 1
     assert len(observed) == 788 and counts["strict"] == 788 - len(known)
-    profile = "joined" if joined else "rust-transfers" if compat else "guarded"
-    print("dynamic" if dynamic_market else profile,
-          dict(counts), "out of", len(observed))
+    print(profile, dict(counts), "out of", len(observed))
     mixed(binary, json.loads((FIXTURES / "rust-prefixes.json").read_text()))
 
 

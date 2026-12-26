@@ -1,0 +1,193 @@
+# Matched trades in a fixed-price, fixed-clock manual market. Offline only.
+program position_trade
+checked integers
+# The packed signed quantity occupies the two basis words in the legacy Leg view.
+record Position active:u8 asset_index:u32 market_id:u64 side:u8 quantity:i128 adl:u64 unused:opaque48 weight:u128 tail:opaque42
+fn margin_for(value:u128, rate:u128, minimum:u128) -> u128
+    var amount:u128 = value * rate / 10000
+    if amount < minimum
+        amount = minimum
+    end
+    return amount
+endfn
+include "extended_records.inc"
+include "market_header.inc"
+include "trade_records.inc"
+include "trade_signers.inc"
+account market mut owned prefix ...MarketHeader
+account a mut owned ...PairAccount
+account b mut owned ...PairAccount
+require tag == 6 else 24
+require reported > 0 else 42
+require reported <= 1000000000000 else 42
+include "market_checks.inc"
+include "market_capacity.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "trade_config.inc"
+include "trade_identity.inc"
+include "trade_slots.inc"
+include "position_pair.inc"
+include "trade_certificate.inc"
+# A newly funded pair is uncertified. A flat pair after the last close stays certified.
+if a.valid == 0
+    require occupied == 0 else 34
+    require b.valid == 0 else 34
+    require a.equity == 0 else 34
+    require b.equity == 0 else 34
+else
+    require a.valid == 1 else 34
+    require b.valid == 1 else 34
+    require a.equity == i128(a.capital) else 34
+    require b.equity == i128(b.capital) else 34
+end
+include "trade_amount.inc"
+view target = tail(market)[selected] as TradeSlot
+    let selected_id:u64 = target.id
+    let effective:u128 = u128(target.effective)
+    let prior_count:u64 = target.count_long
+endview
+let next_q:i128 = previous_q + size_q
+require next_q <= 100000000000000 else 36
+require next_q >= -100000000000000 else 36
+var absolute:i128 = next_q
+if next_q < 0
+    absolute = 0 - next_q
+end
+let exposure:u128 = u128(absolute)
+# Fees are assessed once on the trade, including a reversal through zero.
+let traded:u128 = ceil_charge(magnitude, effective, 1000000)
+let quoted:u128 = ceil_charge(traded, u128(fee_bps), 10000)
+var paid_a:u128 = quoted
+var paid_b:u128 = quoted
+if paid_a > a.capital
+    paid_a = a.capital
+end
+if paid_b > b.capital
+    paid_b = b.capital
+end
+let fees:u128 = paid_a + paid_b
+# Remove the old contribution before adding risk for the remaining position.
+var initial:u128 = prior_initial - previous_im
+var maintenance:u128 = prior_maintenance - previous_mm
+var worst:u128 = prior_notional - previous_value
+var next_count:u64 = 0
+var next_bitmap:u64 = prior_bitmap - previous_bit
+var dest:u64 = previous_leg
+var dest_bit:u64 = previous_bit
+if next_q != 0
+    next_count = 1
+    let remaining:u128 = ceil_charge(exposure, effective, 1000000)
+    initial = initial + margin_for(remaining, im_rate, im_min)
+    maintenance = maintenance + margin_for(remaining, mm_rate, mm_min)
+    worst = worst + remaining
+    # Same-side resizes never move. A reversal releases the old slot first.
+    if first_free < previous_leg
+        if previous_q >= 0
+            if next_q < 0
+                dest = first_free
+                dest_bit = free_bit
+            end
+        end
+        if previous_q <= 0
+            if next_q > 0
+                dest = first_free
+                dest_bit = free_bit
+            end
+        end
+    end
+    require dest < 16 else 34
+    next_bitmap = next_bitmap + dest_bit
+end
+view mut tally = market.counts[0] as Tally
+    require tally.materialized == 2 else 34
+    require tally.blockers == occupied * 2 else 34
+    require is_zero(tally.stale_certificates..stale_accounts) == 1 else 34
+    tally.blockers = (occupied - prior_count + next_count) * 2
+endview
+a.capital = a.capital - paid_a
+b.capital = b.capital - paid_b
+market.total = market.total - fees
+market.insurance = market.insurance + fees
+market.budget = market.budget + fees
+view mut fill = tail(market)[selected] as TradeSlot
+    if size_q > 0
+        fill.budget_long = fill.budget_long + paid_a
+        fill.budget_short = fill.budget_short + paid_b
+    else
+        fill.budget_long = fill.budget_long + paid_b
+        fill.budget_short = fill.budget_short + paid_a
+    end
+    fill.oi_long = exposure
+    fill.oi_short = exposure
+    fill.count_long = next_count
+    fill.count_short = next_count
+    fill.weight_long = exposure
+    fill.weight_short = exposure
+endview
+# Only clear on a close or a relocation. ADL and inactive fields are already canonical.
+if next_count == 0
+    dest = 16
+end
+if previous_leg < 16
+    if previous_leg != dest
+        view mut old_a = a.legs[previous_leg] as Position
+            old_a.active = 0
+            old_a.asset_index = 0
+            old_a.market_id = 0
+            old_a.side = 0
+            old_a.quantity = 0
+            old_a.weight = 0
+        endview
+        view mut old_b = b.legs[previous_leg] as Position
+            old_b.active = 0
+            old_b.asset_index = 0
+            old_b.market_id = 0
+            old_b.side = 0
+            old_b.quantity = 0
+            old_b.weight = 0
+        endview
+    end
+end
+if dest < 16
+    view mut left = a.legs[dest] as Position
+        view mut right = b.legs[dest] as Position
+            left.active = 1
+            right.active = 1
+            left.asset_index = u32(asset)
+            right.asset_index = u32(asset)
+            left.market_id = selected_id
+            right.market_id = selected_id
+            if next_q < 0
+                left.side = 1
+                right.side = 0
+            else
+                left.side = 0
+                right.side = 1
+            end
+            left.quantity = next_q
+            right.quantity = 0 - next_q
+            left.weight = exposure
+            right.weight = exposure
+        endview
+    endview
+end
+a.bitmap = next_bitmap
+b.bitmap = next_bitmap
+a.equity = i128(a.capital)
+b.equity = i128(b.capital)
+a.initial = initial
+b.initial = initial
+a.maintenance = maintenance
+b.maintenance = maintenance
+a.worst = worst
+b.worst = worst
+a.certified_bitmap = next_bitmap
+b.certified_bitmap = next_bitmap
+a.valid = 1
+b.valid = 1
+require a.capital >= initial else 34
+require b.capital >= initial else 34
+accept

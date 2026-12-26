@@ -4,9 +4,7 @@ checked integers
 include "views_records.inc"
 include "extended_records.inc"
 include "market_header.inc"
-record Tally blockers:u64 materialized:u64 stale_certificates:u64 stale_accounts:u64
-record TradeSlot rules:opaque24 keys:opaque488 id:u64 retired:u64 life:u8 raw:u64 effective:u64 funding_price:u64 asset_slot:u64 a_long:u128 a_short:u128 accumulators:opaque192 oi_long:u128 oi_short:u128 count_long:u64 count_short:u64 obligations:opaque32 weight_long:u128 weight_short:u128 residual:opaque114 budget_long:u128 budget_short:u128 spent:opaque32 other:opaque722
-record PairAccount magic:u64 header:u64 group:pubkey identity:pubkey wallet:pubkey version:u32 authority:pubkey capital:u128 history:opaque176 fee_slot:u64 bitmap:u64 legs:opaque2304 domains:opaque6272 equity:i128 initial:u128 maintenance:u128 deficit:u128 worst:u128 epochs:opaque32 certified_bitmap:u64 valid:u8 tail:opaque358 incarnation:u64
+include "trade_records.inc"
 include "trade_signers.inc"
 account market mut owned prefix ...MarketHeader
 account a mut owned ...PairAccount
@@ -20,71 +18,27 @@ include "wrapper_checks.inc"
 include "engine_prefix.inc"
 include "capacity.inc"
 include "extended_config.inc"
-require market.mode == 0 else 17
-require market.group == market.key else 26
-require market.stale_slots == 0 else 17
-require load8(market, 209) == 0 else 34
-require load16(market, 440) == 0 else 34
-require load16(market, 446) == 0 else 34
-view config = market.config[0] as Engine
-    let active_count:u64 = u64(config.slots)
-    require active_count == u64(config.max_assets) else 34
-    require active_count <= 14 else 34
-    let im_rate:u128 = u128(config.im_bps)
-    let mm_rate:u128 = u128(config.mm_bps)
-    let im_min:u128 = config.im_floor
-    let mm_min:u128 = config.mm_floor
-endview
-let selected:u64 = u64(asset)
-require selected < active_count else 24
+include "trade_config.inc"
 include "trade_identity.inc"
-require market.current == clock_slot() else 17
-require a.fee_slot == market.current else 17
-require b.fee_slot == market.current else 17
-require a.incarnation != 0 else 34
-require b.incarnation != 0 else 34
-require a.incarnation != b.incarnation else 34
-require market.total == a.capital + b.capital else 34
-require market.total + market.insurance == market.vault else 34
-require market.vault <= 10000000000000000 else 34
-require market.budget == market.insurance else 34
-# All configured instruments must be manual and have no funding or loss history.
-var assigned:u128 = 0
-var occupied:u64 = 0
-for slot_index in 0..active_count limit 14
-    view item = tail(market)[slot_index] as TradeSlot
-        require is_zero(item.rules) == 1 else 34
-        require item.id == slot_index + 1 else 34
-        require item.retired == 0 else 34
-        require item.life == 2 else 34
-        require item.effective == item.raw else 34
-        require item.effective == item.funding_price else 34
-        require item.effective > 0 else 34
-        require item.effective <= 1000000000000 else 34
-        require item.asset_slot == market.current else 34
-        require item.a_long == 1000000000000000 else 34
-        require item.a_short == 1000000000000000 else 34
-        require is_zero(item.accumulators) == 1 else 34
-        require is_zero(item.spent) == 1 else 34
-        assigned = assigned + item.budget_long + item.budget_short
-        if item.count_long == 0
-            require is_zero(item.oi_long..residual) == 1 else 34
-        else
-            require item.count_long == 1 else 34
-            require item.count_short == 1 else 34
-            require is_zero(item.obligations) == 1 else 34
-            require is_zero(item.residual) == 1 else 34
-            occupied = occupied + 1
-        end
-    endview
-done
-require assigned == market.budget else 34
+include "trade_slots.inc"
 view target = tail(market)[selected] as TradeSlot
     require target.count_long == 0 else 34
     let selected_id:u64 = target.id
     let effective:u64 = target.effective
 endview
 include "trade_pair.inc"
+include "trade_certificate.inc"
+if occupied == 0
+    require a.valid == 0 else 34
+    require b.valid == 0 else 34
+    require a.equity == 0 else 34
+    require b.equity == 0 else 34
+else
+    require a.valid == 1 else 34
+    require b.valid == 1 else 34
+    require a.equity == i128(a.capital) else 34
+    require b.equity == i128(b.capital) else 34
+end
 include "trade_amount.inc"
 let notional:u128 = ceil_charge(magnitude, u128(effective), 1000000)
 include "trade_charge.inc"

@@ -61,13 +61,18 @@ def atomic(candidate, dynamic=False, multislot=False):
 
 
 if __name__ == '__main__':
-    dynamic = args.dynamic_market or args.multislot
-    candidate = build(rust_transfers=True, joined=True, dynamic_market=dynamic, multislot=args.multislot)
+    multislot = args.multislot or args.positions
+    dynamic = args.dynamic_market or multislot
+    candidate = build(rust_transfers=True, joined=True, dynamic_market=dynamic,
+                      multislot=multislot, positions=args.positions)
     print('combined', len(candidate), sha256(candidate).hexdigest())
     stem = 'joined-dynamic' if args.dynamic_market else 'joined'
     expected = ('60e6af7cc003be1dbadc60acf1c05ec8dcfb2914410d4c9ce262e00faf3d72a3' if args.dynamic_market
                 else 'e87ac75f481d7aa2f2da2404d94f50dbb4c598c6155ab6669bb0ef6402989b1f')
-    if args.multislot:
+    if args.positions:
+        from check_positions import IMAGE
+        stem, expected = 'joined-positions', IMAGE
+    elif args.multislot:
         stem = 'joined-multislot'
         expected = '8d5aa3b7ed1b093c3004b246d158b3835eac8106f24a8e0b90727488673f93a1'
     assert sha256(candidate).hexdigest() == expected
@@ -77,5 +82,5 @@ if __name__ == '__main__':
     else:
         binary.write_bytes(candidate)
     independent()
-    atomic(candidate, dynamic, args.multislot)
-    replay(candidate, {tag: candidate for tag in (0, 1, 3, 9)}, stem + '-first-fill.csv')
+    atomic(candidate, dynamic, multislot)
+    replay(candidate, {tag: candidate for tag in (0, 1, 3, 9)}, stem + '-first-fill.csv', resize=args.positions)
