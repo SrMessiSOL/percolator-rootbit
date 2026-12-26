@@ -7,10 +7,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_v16 import (
-    Account, build, mutate, number, original, out, run, system,
-)
-from check_v16_extended import history
+from check_transfers import Account, number, system
+from transfer_vm import mutate, run
 
 
 ORIGINAL = "8c1d180ec7a0a37edb07069615e33e26659998452c0cbc0f4f4e9b22351bc961"
@@ -196,22 +194,29 @@ def aggregate_cases(states):
         yield "aggregate", name, state, ""
 
 
-def compare(binary, states, matrix=cases):
+def inputs(states, matrix=cases):
     for group, name, state, flag in matrix(states):
         for tag in (3, 4):
             if flag == "wrong_pda" and tag != 4:
                 continue
             for amount in (0, 7):
-                first = run(original, state, tag, amount, flag)
-                second = run(binary, state, tag, amount, flag)
-                if first[1] is None:
-                    assert expected_accounts(state, tag, amount) == first[0], (group, name, tag, amount)
-                assert first[2][1:] == second[2][1:], "different signed messages or fees"
-                yield (group, name, tag, amount, first[1], second[1], first[0] == second[0],
-                       first[2][0] == second[2][0], first[:3] == second[:3], first[3], second[3])
+                yield group, name, tag, amount, state, flag
+
+
+def compare(binary, states, matrix=cases):
+    from check_v16 import original
+    for group, name, tag, amount, state, flag in inputs(states, matrix):
+        first = run(original, state, tag, amount, flag)
+        second = run(binary, state, tag, amount, flag)
+        if first[1] is None:
+            assert expected_accounts(state, tag, amount) == first[0], (group, name, tag, amount)
+        assert first[2][1:] == second[2][1:], "different signed messages or fees"
+        yield (group, name, tag, amount, first[1], second[1], first[0] == second[0],
+               first[2][0] == second[2][0], first[:3] == second[:3], first[3], second[3])
 
 
 def summarize(paths):
+    from check_v16 import out
     import re
 
     def status(text):
@@ -242,6 +247,8 @@ def summarize(paths):
 
 
 def main():
+    from check_v16 import build, original, out
+    from check_v16_extended import history
     parser = argparse.ArgumentParser()
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("--candidate", type=Path)

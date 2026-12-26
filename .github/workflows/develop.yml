@@ -1,0 +1,35 @@
+name: V16 reference regressions
+on:
+  push:
+    branches: [develop, experiment/v16-behavior]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 6bfd0c2aa6021f15dc04c20cab7c206d64678ffb
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/litesvm.lock
+      - name: Reject changes in the compute-budget contract
+        run: python -I -S port/tests/test_budget.py
+      - name: Rebuild both binaries and replay recorded Rust observations
+        run: python -I port/tests/check_frozen.py

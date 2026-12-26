@@ -1,0 +1,171 @@
+# Offline stage for canonical, fresh two-party, one-slot, manual markets only.
+program first_fill
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+record Tally blockers:u64 materialized:u64 stale_certificates:u64 stale_accounts:u64
+record FreshAccount magic:u64 header:u64 group:pubkey identity:pubkey wallet:pubkey version:u32 authority:pubkey capital:u128 history:opaque184 bitmap:u64 active:u8 index:u32 market_id:u64 side:u8 quantity:i128 adl:u128 snapshots:opaque40 weight:u128 rest:opaque8474 equity:i128 initial:u128 maintenance:u128 deficit:u128 worst:u128 epochs:opaque32 certified_bitmap:u64 valid:u8 tail:opaque366
+input tag:u8 asset:u16 size_q:i128 reported:u64 requested:u64
+account signer_a signer
+account signer_b signer
+account market mut owned ...MarketHeader profile:opaque512 id:u64 retired:u64 life:u8 raw:u64 effective:u64 funding_price:u64 asset_slot:u64 a_long:u128 a_short:u128 accumulators:opaque192 oi_long:u128 oi_short:u128 count_long:u64 count_short:u64 obligations:opaque32 weight_long:u128 weight_short:u128 residual:opaque114 budget_long:u128 budget_short:u128 other:opaque754
+account a mut owned ...FreshAccount
+account b mut owned ...FreshAccount
+require tag == 6 else 24
+require reported > 0 else 42
+require reported <= 1000000000000 else 42
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "extended_config.inc"
+require market.mode == 0 else 17
+require market.group == market.key else 26
+require market.capacity == 1 else 34
+require load32(market, 498) == 1 else 34
+require asset == 0 else 24
+require market.stale_slots == 0 else 17
+require load8(market, 1190) == 0 else 34
+require load8(market, 209) == 0 else 34
+require load16(market, 440) == 0 else 34
+require load16(market, 446) == 0 else 34
+require market.life == 2 else 34
+require market.effective == market.raw else 34
+require market.effective > 0 else 34
+require market.effective <= 1000000000000 else 34
+require market.a_long == 1000000000000000 else 34
+require market.a_short == 1000000000000000 else 34
+require is_zero(market, 1783, 192) == 1 else 34
+require is_zero(market, 1975, 226) == 1 else 34
+require market.locked == 0 else 17
+require market.stress == 0 else 17
+require market.stale == 0 else 17
+require is_zero(market, 981, 16) == 1 else 34
+require is_zero(market, 1021, 16) == 1 else 34
+require a.magic == market.magic else 29
+require b.magic == market.magic else 29
+require a.header == 131088 else 32
+require b.header == 131088 else 32
+require a.version == 1114113 else 26
+require b.version == 1114113 else 26
+require a.group == market.key else 26
+require b.group == market.key else 26
+require a.identity == a.key else 26
+require b.identity == b.key else 26
+require a.authority == signer_a.key else 25
+require b.authority == signer_b.key else 25
+require a.wallet == signer_a.key else 26
+require b.wallet == signer_b.key else 26
+require a.bitmap == 0 else 34
+require b.bitmap == 0 else 34
+require market.current == clock_slot() else 17
+require load64(a, 340) == market.current else 17
+require load64(b, 340) == market.current else 17
+require is_zero(a, 164, 176) == 1 else 34
+require is_zero(b, 164, 176) == 1 else 34
+# Each fresh packed leg has ADL_ONE and otherwise contains zeroes.
+for leg in 0..16
+    let start:u64 = 356 + leg * 144
+    require is_zero(a, start, 30) == 1 else 35
+    require is_zero(b, start, 30) == 1 else 35
+    require load128(a, start + 30) == 1000000000000000 else 35
+    require load128(b, start + 30) == 1000000000000000 else 35
+    require is_zero(a, start + 46, 98) == 1 else 35
+    require is_zero(b, start + 46, 98) == 1 else 35
+done
+# Refuse to treat existing source claims, certificates, receipts or matcher state as fresh.
+for block in 0..26
+    let origin:u64 = 2660 + block * 256
+    require is_zero(a, origin, 256) == 1 else 34
+    require is_zero(b, origin, 256) == 1 else 34
+done
+require is_zero(a, 9316, 95) == 1 else 34
+require is_zero(b, 9316, 95) == 1 else 34
+require load64(a, 9411) != 0 else 34
+require load64(b, 9411) != 0 else 34
+require market.total == a.capital + b.capital else 34
+require market.total + market.insurance == market.vault else 34
+require market.vault <= 10000000000000000 else 34
+require market.budget == market.insurance else 34
+require market.budget_long + market.budget_short == market.budget else 34
+require size_q != 0 else 24
+require size_q != -170141183460469231731687303715884105728 else 24
+var fee_bps:u64 = load64(market, 144)
+if requested > fee_bps
+    fee_bps = requested
+end
+require fee_bps <= load64(market, 566) else 24
+var delta:i128 = size_q
+if size_q < 0
+    delta = 0 - size_q
+end
+let magnitude:u128 = u128(delta)
+require magnitude <= 100000000000000 else 34
+let notional:u128 = ceil_charge(magnitude, u128(market.effective), 1000000)
+let fee:u128 = ceil_charge(notional, u128(fee_bps), 10000)
+view risk = market.config[0] as Engine
+    var initial_req:u128 = notional * u128(risk.im_bps) / 10000
+    if initial_req < risk.im_floor
+        initial_req = risk.im_floor
+    end
+    var maintenance_req:u128 = notional * u128(risk.mm_bps) / 10000
+    if maintenance_req < risk.mm_floor
+        maintenance_req = risk.mm_floor
+    end
+endview
+require a.capital >= fee else 34
+require b.capital >= fee else 34
+a.capital = a.capital - fee
+b.capital = b.capital - fee
+let fees:u128 = fee * 2
+market.total = market.total - fees
+market.insurance = market.insurance + fees
+market.budget = market.budget + fees
+market.budget_long = market.budget_long + fee
+market.budget_short = market.budget_short + fee
+view mut tally = market.counts[0] as Tally
+    require tally.materialized == 2 else 34
+    require tally.blockers == 0 else 34
+    tally.blockers = tally.blockers + 2
+endview
+market.oi_long = magnitude
+market.oi_short = magnitude
+market.count_long = 1
+market.count_short = 1
+market.weight_long = magnitude
+market.weight_short = magnitude
+a.bitmap = 1
+b.bitmap = 1
+a.active = 1
+b.active = 1
+a.index = u32(asset)
+b.index = u32(asset)
+a.market_id = market.id
+b.market_id = market.id
+if size_q < 0
+    a.side = 1
+    b.side = 0
+else
+    a.side = 0
+    b.side = 1
+end
+a.quantity = size_q
+b.quantity = 0 - size_q
+a.adl = market.a_long
+b.adl = market.a_short
+a.weight = magnitude
+b.weight = magnitude
+a.equity = i128(a.capital)
+b.equity = i128(b.capital)
+a.initial = initial_req
+b.initial = initial_req
+a.maintenance = maintenance_req
+b.maintenance = maintenance_req
+a.worst = notional
+b.worst = notional
+a.certified_bitmap = 1
+b.certified_bitmap = 1
+a.valid = 1
+b.valid = 1
+require a.capital >= initial_req else 34
+require b.capital >= initial_req else 34
+accept

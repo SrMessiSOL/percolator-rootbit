@@ -1,0 +1,11 @@
+program invoice_rounding
+checked integers
+include "extended_records.inc"
+input tag:u8 units:u64 millionths:u64 tax_bps:u64
+account issuer signer
+account invoice mut owned subtotal:u128 tax:u128
+require tax_bps <= 10000
+let cost:u128 = ceil_charge(u128(units), u128(millionths), 1000000)
+invoice.subtotal = cost
+invoice.tax = ceil_charge(cost, u128(tax_bps), 10000)
+accept

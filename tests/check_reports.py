@@ -45,10 +45,13 @@ def summarize(name, raw):
     return dict(zip(FIELDS, map(str, values)))
 
 
-def verify(directory):
+def verify(directory, *, rust_transfers=False, joined=False):
     if not directory.is_dir():
         raise ValueError(f"missing report directory {directory}")
-    with MANIFEST.open(encoding="utf-8", newline="") as stream:
+    manifest = MANIFEST.with_name("RUST_TRANSFERS.csv") if rust_transfers else MANIFEST
+    if joined:
+        manifest = MANIFEST.with_name("JOINED.csv")
+    with manifest.open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
         if reader.fieldnames != ["report", *FIELDS]:
             raise ValueError("unexpected integration manifest header")
@@ -81,9 +84,12 @@ def verify(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="directory containing all generated integration CSVs")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument("--rust-transfers", action="store_true", help="check the Rust transfer profile")
+    profiles.add_argument("--joined", action="store_true", help="check the combined opening experiment")
     args = parser.parse_args()
     try:
-        verify(args.directory)
+        verify(args.directory, rust_transfers=args.rust_transfers, joined=args.joined)
     except (OSError, ValueError, csv.Error) as error:
         print(error, file=sys.stderr)
         return 1

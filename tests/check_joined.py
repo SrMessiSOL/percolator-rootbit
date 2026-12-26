@@ -1,0 +1,59 @@
+"""One diagnostic ELF. Preserve every checked source and fixed-capacity guard."""
+from pathlib import Path
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from check_initialization import (
+    args, sha256, address_data, instruction, execute,
+    init_message, number, market, mint, portfolio, user, signer, peer, vault, spl, owner,
+    other, peer_portfolio, peer_user, original,
+)
+from check_first_fill import replay, independent
+from check_v16_integrated import build
+
+
+def atomic(candidate):
+    """Setup and first fill together, including rollback after three token calls."""
+    for n, size, expected in ((1, 1_000_001, True), (1, -999_999, True), (1, 0, False),
+                              (1, 500_000_000, False), (2, 1_000_001, True)):
+        state = address_data(n)
+        steps = [instruction(init_message(n, 30), [market], [mint])]
+        for who, dest, funds in ((owner, portfolio, user), (other, peer_portfolio, peer_user)):
+            steps.append(instruction(bytes([1]), [market, dest], signed=[who]))
+            steps.append(instruction(bytes([3]) + number(500_000_000),
+                                     [market, dest, funds, vault], [spl], [who]))
+        steps.append(instruction(bytes([9]) + number(100_000), [market, user, vault], [spl]))
+        data = bytes([6]) + number(0, 2) + number(size) + number(900_000, 8) + number(15, 8)
+        steps.append(instruction(data, [market, portfolio, peer_portfolio], signed=[owner, other]))
+        ref, got = [execute(elf, state, steps, [signer, peer]) for elf in (original, candidate)]
+        print('atomic', n, size, len(ref[2]), ref[1], got[1], ref[-1], got[-1])
+        assert (ref[1] is None) == expected and len(ref[4]) == 3
+        assert ref[2:4] == got[2:4] and len(ref[2]) <= 1232
+        if n == 1:
+            assert ref[:-1] == got[:-1], (n, size, ref[1], got[1])
+            if size == 1_000_001:
+                # A global alias error cannot currently express a distinct one for tag 6.
+                duplicate = instruction(data, [market, portfolio, portfolio], signed=[owner, other])
+                a, b = [execute(elf, state, [*steps[:-1], duplicate], [signer, peer])
+                        for elf in (original, candidate)]
+                assert a[0] == b[0] and a[2:5] == b[2:5]
+                assert 'InstructionErrorCustom(9)' in a[1] and 'InstructionErrorCustom(2)' in b[1]
+                print('duplicate portfolio, rollback with differing errors', a[1], b[1])
+        else:
+            # A real two-slot transaction must succeed in Rust but fail at InitMarket here.
+            assert 'InstructionErrorCustom(5)' in got[1] and not got[4]
+
+
+if __name__ == '__main__':
+    candidate = build(rust_transfers=True, joined=True)
+    print('combined', len(candidate), sha256(candidate).hexdigest())
+    assert sha256(candidate).hexdigest() == 'e87ac75f481d7aa2f2da2404d94f50dbb4c598c6155ab6669bb0ef6402989b1f'
+    binary = args.artifacts / 'joined.so'
+    if binary.exists():
+        assert binary.read_bytes() == candidate, 'Use a fresh output directory for a different binary'
+    else:
+        binary.write_bytes(candidate)
+    independent()
+    atomic(candidate)
+    replay(candidate, {tag: candidate for tag in (0, 1, 3, 9)}, 'joined-first-fill.csv')

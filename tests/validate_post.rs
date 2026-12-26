@@ -11,13 +11,19 @@ fn record(r: &mut impl Read, len: u32) -> Vec<u8> {
 }
 
 fn main() {
+    let prefixes = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [mode] if mode == "--prefixes" => true,
+        _ => panic!("usage: validate_post [--prefixes]"),
+    };
     let mut stream = io::stdin().lock();
     let mut header = [0; 9];
-    let mut counts = [0usize; 2];
+    let mut counts = [0usize; 256];
     while stream.read(&mut header[..1]).unwrap() == 1 {
         stream.read_exact(&mut header[1..]).unwrap();
         let tag = header[0];
-        assert!(tag == 3 || tag == 4);
+        assert!(matches!(tag, 3 | 4)
+            || (prefixes && matches!(tag, 9 | 37 | 38 | 49 | 54 | 58 | 59)));
         let mut m = record(&mut stream, u32::from_le_bytes(header[1..5].try_into().unwrap()));
         let mut p = record(&mut stream, u32::from_le_bytes(header[5..9].try_into().unwrap()));
         let before = (m.clone(), p.clone());
@@ -27,8 +33,12 @@ fn main() {
         portfolio.validate_with_market(&group.as_view()).unwrap();
         group.validate_shape().unwrap();
         assert_eq!(before, (m, p), "input changed during upstream validation");
-        counts[(tag - 3) as usize] += 1;
+        counts[tag as usize] += 1;
     }
-    assert!(counts[0] > 0 && counts[1] > 0);
-    println!("upstream validated deposit={} withdraw={}", counts[0], counts[1]);
+    assert!(counts[3] > 0 && counts[4] > 0);
+    if prefixes {
+        println!("upstream validated prefixes={}", counts.iter().sum::<usize>());
+    } else {
+        println!("upstream validated deposit={} withdraw={}", counts[3], counts[4]);
+    }
 }

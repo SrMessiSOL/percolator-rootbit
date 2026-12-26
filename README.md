@@ -1,5 +1,16 @@
 # Percolator on Rootbit
 
+## Local v4 experiment
+
+The [behavior contract and results](reports/BEHAVIOR.md) separate the original
+guarded build, a Rust-compatible transfer experiment and a restricted
+[one-program first fill](reports/JOINED.md). The original guarded build
+remains the default. Local signed commits only. No deployment or release.
+
+[Transfer rules](reports/TRANSFER_PROFILES.md) · [Write checks](reports/WRITE_INVARIANTS.md) · [Market](reports/INIT_MARKET.md) · [Portfolio](reports/INIT.md) · [Opening trade](reports/FIRST_FILL.md)
+
+## Original baseline
+
 A local experiment porting selected Percolator v16 instructions to [Rootbit](https://github.com/SrMessiSOL/rootbit/tree/develop). The language and compiler live in their own repository. This project contains the application source, synthetic fixtures, replay drivers and measured differences. It has no RPC or wallet requirement. It is incomplete and unaudited. Do not deploy it or use it with funds.
 
 ## What runs

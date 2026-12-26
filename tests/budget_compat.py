@@ -6,6 +6,7 @@ An explicit limit changes the signed bytes. Each replay must still agree
 on all observations within that pair, and preserve the successful side's
 account effects, inner instructions and fee across pairs.
 """
+import re
 from typing import NamedTuple
 
 
@@ -14,10 +15,21 @@ class Plan(NamedTuple):
     limit: int | None = None
 
 
+def metered_failure(receipt, requested):
+    """A full-meter generic abort is a reason to re-simulate, never proof of exhaustion."""
+    if receipt[3] != requested or not isinstance(receipt[1], str):
+        return None
+    match = re.fullmatch(
+        r"TransactionErrorInstructionError\(\(\d+, Fieldless\((ComputationalBudgetExceeded|ProgramFailedToComplete)\)\)\)",
+        receipt[1])
+    return match[1] if match else None
+
+
 def compare_limits(left, right, *, limit=None, default=200_000, maximum=1_400_000,
                    effects=lambda r: (r[0], r[2][0])):
     requested = default if limit is None else limit
-    if not 0 < requested <= maximum:
+    if (type(requested) is not int or type(maximum) is not int
+            or not 0 < requested <= maximum <= 1_400_000):
         raise ValueError("invalid compute limit")
 
     def pair(budget):
@@ -32,15 +44,14 @@ def compare_limits(left, right, *, limit=None, default=200_000, maximum=1_400_00
     if (a[1] is None) == (b[1] is None):
         return Plan("different")
     good, bad = (a, b) if a[1] is None else (b, a)
-    if bad[3] != requested or not any(
-        code in bad[1] for code in ("ComputationalBudgetExceeded", "ProgramFailedToComplete")
-    ):
+    if not metered_failure(bad, requested):
         return Plan("different")
     if requested == maximum:
         return Plan("blocked")
 
     def same_success(x, y):
-        return (x[1] is None and x[:3] == y[:3] and effects(x) == effects(good) and x[2][2] == good[2][2])
+        return (x[1] is None and x[:3] == y[:3] and x[2][1] != good[2][1]
+                and effects(x) == effects(good) and x[2][2] == good[2][2])
 
     x, y = pair(maximum)
     if not same_success(x, y):

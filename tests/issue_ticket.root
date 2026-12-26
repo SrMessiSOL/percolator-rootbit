@@ -1,0 +1,23 @@
+# Independent growth and record writes. A failed duplicate issue rolls back the sequence.
+program issue_ticket
+checked integers
+record Seat row:u16 column:u16 reserved:u32 serial:u64
+input tag:u8
+account operator signer
+account registry mut owned counter:u64
+account ticket mut owned grow live:u8 buyer:pubkey seats:opaque48
+require ticket.live == 0 else 16
+ticket.live = 1
+ticket.buyer = operator.key
+for part in 0..6
+    store64(ticket.seats, part * 8, 0)
+done
+for index in 0..3
+    registry.counter = registry.counter + 1
+    view mut seat = ticket.seats[index] as Seat
+        seat.row = 7
+        seat.column = u16(index + 1)
+        seat.serial = registry.counter
+    endview
+done
+accept

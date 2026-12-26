@@ -1,0 +1,146 @@
+program init_market
+checked integers
+include "extended_records.inc"
+# The profile, wrapper padding and engine slot share a packed 1,797-byte stride.
+record InitialSlot authorities:opaque168 mark:u64 last_mark:u64 halflife:u64 min_fee:u64 target:u64 published:u64 good_slot:u64 oracle_tail:opaque288 market_id:u64 retired:u64 lifecycle:u8 raw_price:u64 effective:u64 fund_price:u64 last_slot:u64 adl_long:u128 adl_short:u128 pending:opaque658 long_rate:u128 credit:opaque168 short_rate:u128 epoch:opaque8 long_id:u64 long_backing:opaque89 short_id:u64 remainder:opaque233
+input tag:u8 assets:u16 h_min:u64 h_max:u64 initial_price:u64 mm_floor:u128 im_floor:u128 mm_bps:u64 im_bps:u64 trade_limit:u64 trade_fee:u64 liquidation_bps:u64 cap:u128 minimum:u128 move_bps:u64 dt:u64 funding:u64 lifetime:u64 settlements:u64 closes:u64 close_lifetime:u64 atoms:u128 maintenance_fee:u128
+account admin signer
+account market mut owned magic:u64 header:u64 admin:pubkey mint:pubkey secondary:opaque32 maintenance_fee:u128 init_fee:u128 trade_fee:u64 stale_slots:u64 delay:u64 good_slot:u64 settings:opaque288 group:pubkey config:opaque249 capacity:u32 totals:opaque264 next_id:u64 rates:u128 last_slot:u64 current:u64 trailing:opaque137 slots:opaque1797
+account mint
+require tag == 0 else 24
+require owned_by_key(mint, "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA") == 1 else 27
+require data_len(mint) == 82 else 27
+require load32(mint, 0) <= 1 else 27
+require load8(mint, 45) == 1 else 27
+require load32(mint, 46) <= 1 else 27
+require trade_fee <= trade_limit else 34
+require assets > 0 else 34
+require assets <= 14 else 34
+require h_max <= 1000000000000 else 34
+require maintenance_fee <= 1000000000000000000000000000000000000 else 34
+require initial_price > 0 else 34
+require initial_price <= 1000000000000 else 34
+require market.magic != 5784119745589622272 else 39
+let bytes_for_slots:u64 = data_len(market) - 1190
+let capacity:u64 = bytes_for_slots / 1797
+require bytes_for_slots == capacity * 1797 else 33
+require u64(assets) <= capacity else 33
+let now:u64 = clock_slot()
+market.magic = 5784119745589622272
+market.header = 65552
+market.admin = admin.key
+market.mint = mint.key
+for word in 0..4
+    store64(market.secondary, word * 8, 0)
+done
+market.maintenance_fee = maintenance_fee
+market.init_fee = 0
+market.trade_fee = trade_fee
+market.stale_slots = 0
+market.delay = 0
+market.good_slot = now
+for settings_word in 0..36
+    store64(market.settings, settings_word * 8, 0)
+done
+view mut wrapper = market.settings[0] as Wrapper
+    wrapper.mark = initial_price
+    wrapper.last_mark = now
+    wrapper.halflife = 600
+    wrapper.target = initial_price
+    wrapper.next_portfolio = 1
+endview
+market.group = market.key
+view mut parameters = market.config[0] as Engine
+    parameters.max_assets = assets
+    parameters.slots = u32(assets)
+    parameters.mm_floor = mm_floor
+    parameters.im_floor = im_floor
+    parameters.min_h = h_min
+    parameters.max_h = h_max
+    parameters.mm_bps = mm_bps
+    parameters.im_bps = im_bps
+    parameters.trade_limit = trade_limit
+    parameters.liquidation_bps = liquidation_bps
+    parameters.liquidation_cap = cap
+    parameters.liquidation_min = minimum
+    parameters.dt = dt
+    parameters.funding = funding
+    parameters.lifetime = lifetime
+    parameters.move_bps = move_bps
+    parameters.settlement_limit = settlements
+    parameters.close_limit = closes
+    parameters.close_lifetime = close_lifetime
+    parameters.cooldown = 1
+    parameters.atoms = atoms
+    parameters.fallback_bps = 10000
+    parameters.base_rate = 0
+    parameters.kink = 8000
+    parameters.first_slope = 0
+    parameters.next_slope = 0
+    parameters.buckets = 1
+    parameters.margin_mode = 1
+    parameters.lien = 1
+    parameters.insurance = 1
+    parameters.recovery = 1
+    parameters.fallback = 1
+    parameters.envelope = 1
+    parameters.revalidate = 1
+    parameters.penalty = 1
+    parameters.refresh = 1
+    parameters.crank = 1
+endview
+market.capacity = u32(capacity)
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+for counter_word in 0..33
+    store64(market.totals, counter_word * 8, 0)
+done
+market.next_id = u64(assets) + 1
+market.rates = 0
+market.last_slot = now
+market.current = now
+for tail_word in 0..17
+    store64(market.trailing, tail_word * 8, 0)
+done
+store64(market.trailing, 129, 0)
+let words:u64 = bytes_for_slots / 8
+for entry_word in 0..words limit 3818
+    store64(market.slots, entry_word * 8, 0)
+done
+store64(market.slots, bytes_for_slots - 8, 0)
+for entry in 0..capacity limit 17
+    let origin:u64 = entry * 1797
+    # Each profile starts with the admin's four sub-authorities and cold key.
+    for lane in 0..4
+        let fragment:u64 = load64(market, 16 + lane * 8)
+        let key_offset:u64 = origin + lane * 8
+        store64(market.slots, key_offset + 24, fragment)
+        store64(market.slots, key_offset + 56, fragment)
+        store64(market.slots, key_offset + 88, fragment)
+        store64(market.slots, key_offset + 120, fragment)
+        store64(market.slots, key_offset + 368, fragment)
+    done
+    view mut slot_record = market.slots[entry] as InitialSlot
+        slot_record.mark = initial_price
+        slot_record.last_mark = now
+        slot_record.halflife = 600
+        slot_record.target = initial_price
+        slot_record.good_slot = now
+        if entry < u64(assets)
+            slot_record.market_id = entry + 1
+            slot_record.lifecycle = 2
+            slot_record.raw_price = initial_price
+            slot_record.effective = initial_price
+            slot_record.fund_price = initial_price
+            slot_record.last_slot = now
+            slot_record.adl_long = 1000000000000000
+            slot_record.adl_short = 1000000000000000
+            slot_record.long_rate = 1000000000000
+            slot_record.short_rate = 1000000000000
+            slot_record.long_id = entry + 1
+            slot_record.short_id = entry + 1
+        end
+    endview
+done
+accept

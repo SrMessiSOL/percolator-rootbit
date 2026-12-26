@@ -18,7 +18,7 @@ def load_tests(artifacts):
     global v, extended, ledger, limits, order, policy
     argv = sys.argv
     try:
-        sys.argv = [argv[0], str(artifacts)]
+        sys.argv = [argv[0]] if artifacts is None else [argv[0], str(artifacts)]
         import check_v16 as v
         import check_v16_extended as extended
         import check_v16_ledger as ledger
@@ -51,12 +51,67 @@ ERRORS = {
 }
 
 
-def build():
+def rust_transfer_source(path):
+    """Test-only reconstruction of the pinned engine's two transfer policies."""
+    from rb.project import source
+
+    # Build only from reviewed whole lines. Preserve all shared checks and
+    # their order. Refuse a stale profile if an anchor changes or repeats.
+    edits = {
+        "require market.group == market.key else 26": ('include "rust_group.inc"',),
+        "require portfolio.group == market.key else 26": (),
+        "require portfolio.capital <= market.total": (),
+    }
+    if path.name == "withdraw_v16.root":
+        loss = "require portfolio.capital >= loss else 21"
+        debit = "market.total = market.total - amount"
+        edits[loss] = ('include "rust_loss.inc"', loss)
+        edits[debit] = ('include "rust_debit.inc"', debit)
+    lines = source(path).splitlines()
+    keys = [line.strip() for line in lines]
+    if any(keys.count(anchor) != 1 for anchor in edits):
+        raise ValueError(f"review transfer profile for {path.name}")
+    result = []
+    for line, key in zip(lines, keys, strict=True):
+        if key in edits:
+            indent = line[:len(line) - len(line.lstrip())]
+            result.extend(indent + row for row in edits[key])
+        else:
+            result.append(line)
+    return source(path, text="\n".join(result) + "\n")
+
+
+def portfolio_source(path, *, growth):
+    from rb.project import source
+    if not growth:
+        return source(path)
+    text = path.read_text()
+    anchor = "require data_len(portfolio) == 9419 else 41"
+    if text.count(anchor) != 1:
+        raise ValueError("review the portfolio size policy")
+    return source(path, text=text.replace(anchor, "zero_tail(portfolio)"))
+
+
+def build(*, rust_transfers=False, joined=False):
     from rb.dispatch import bundle
     from rb.project import source
 
-    routes = [(tag, source(HERE.parent / "src" / f"{name}_v16.root")) for tag, name in ROUTES]
-    return bundle(routes, outline=True, errors=ERRORS, decode_first=True, allow_extra_accounts=True)
+    routes = []
+    for tag, name in ROUTES:
+        read = rust_transfer_source if rust_transfers and tag in (3, 4) else source
+        routes.append((tag, read(HERE.parent / "src" / f"{name}_v16.root")))
+    errors = dict(ERRORS)
+    if joined:
+        # Diagnostic only. Fixed-capacity market and opening trade, no existing positions.
+        errors.update({"owner.mint": 10, "custom.39": 2, "custom.40": 24, "custom.41": 5,
+                       "custom.42": 26, "signer.signer_a": 6, "signer.signer_b": 6,
+                       "owner.a": "IncorrectProgramId", "owner.b": "IncorrectProgramId",
+                       "mut.a": 7, "mut.b": 7})
+        root = HERE.parent / "src"
+        routes.extend([(0, source(root / "init_market_v16.root")),
+                       (1, portfolio_source(root / "init_portfolio_v16.root", growth=True)),
+                       (6, source(root / "first_fill_v16.root"))])
+    return bundle(routes, outline=True, errors=errors, decode_first=True, allow_extra_accounts=True)
 
 
 def check_ledger(binary, directory):
@@ -320,9 +375,8 @@ def edge_scenarios():
         yield f"width-{name}-{i}", floor, margin, move, fee, cap, 0, 0, (None,)
 
 
-def check_edges(binary, directory):
-    rows = []
-    initial = dict(extended.history(2))["insured"]
+def edge_inputs(initial):
+    from transfer_vm import mutate, number
     for label, floor, margin, move, fee, cap, minimum, funding, budgets in edge_scenarios():
         state = initial
         for offset, width, value in (
@@ -330,13 +384,20 @@ def check_edges(binary, directory):
             (638, 8, move), (574, 8, fee), (582, 16, cap), (598, 16, minimum),
             (622, 8, funding),
         ):
-            state = v.mutate(state, 0, offset, v.number(value, width))
+            state = mutate(state, 0, offset, number(value, width))
         for tag in (3, 4):
             for budget in budgets:
-                a, b = (v.run(e, state, tag, 7, limit=budget) for e in (v.original, binary))
-                assert a[2][1:] == b[2][1:]
-                rows.append((label, tag, budget or 200000, a[1], b[1], a[0] == b[0],
-                             a[2][0] == b[2][0], a[3], b[3], a[:3] == b[:3]))
+                yield label, tag, budget, state
+
+
+def check_edges(binary, directory):
+    rows = []
+    initial = dict(extended.history(2))["insured"]
+    for label, tag, budget, state in edge_inputs(initial):
+        a, b = (v.run(e, state, tag, 7, limit=budget) for e in (v.original, binary))
+        assert a[2][1:] == b[2][1:]
+        rows.append((label, tag, budget or 200000, a[1], b[1], a[0] == b[0],
+                     a[2][0] == b[2][0], a[3], b[3], a[:3] == b[:3]))
     assert len(rows) == len({r[:3] for r in rows}) == 110
     with (directory / "edges.csv").open("w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
@@ -358,12 +419,17 @@ def main():
         raise RuntimeError("assertions required")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
+    parser.add_argument("--rust-transfers", action="store_true",
+                        help="diagnostic only: use pinned Rust group and capital rules")
+    parser.add_argument("--joined", action="store_true",
+                        help="add three restricted routes with the experimental growth compiler")
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--build-only", action="store_true")
     options.add_argument("--lane", choices=tuple(LANES), action="append",
                          help="run one or more named lanes, default all")
     args = parser.parse_args()
-    binary = build()
+    binary = build(rust_transfers=args.rust_transfers, joined=args.joined)
+    print("transfer profile", "rust" if args.rust_transfers else "guarded", flush=True)
     digest = sha256(binary).hexdigest()
     directory = args.artifacts / ("integrated-" + digest[:12])
     directory.mkdir(parents=True, exist_ok=True)
