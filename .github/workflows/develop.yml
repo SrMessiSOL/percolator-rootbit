@@ -1,7 +1,7 @@
 name: V16 reference regressions
 on:
   push:
-    branches: [develop, experiment/v16-behavior]
+    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -33,3 +33,28 @@ jobs:
         run: python -I -S port/tests/test_budget.py
       - name: Rebuild both binaries and replay recorded Rust observations
         run: python -I port/tests/check_frozen.py
+  dynamic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: c8f3fdcc3656252bb5942227a65395951b9791f9
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/litesvm.lock
+      - name: Check runtime capacity and compound errors against the recorded Rust results
+        run: python -I port/tests/check_dynamic_market.py
+      - name: Rebuild and replay both historical and both combined dispatch programs
+        run: python -I port/tests/check_frozen.py --joined --dynamic-market

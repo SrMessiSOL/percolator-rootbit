@@ -1,0 +1,4 @@
+# The profile, wrapper padding and engine slot share a packed 1,797-byte stride.
+record InitialSlot authorities:opaque168 mark:u64 last_mark:u64 halflife:u64 min_fee:u64 target:u64 published:u64 good_slot:u64 oracle_tail:opaque288 market_id:u64 retired:u64 lifecycle:u8 raw_price:u64 effective:u64 fund_price:u64 last_slot:u64 adl_long:u128 adl_short:u128 pending:opaque658 long_rate:u128 credit:opaque168 short_rate:u128 epoch:opaque8 long_id:u64 long_backing:opaque89 short_id:u64 remainder:opaque233
+input tag:u8 assets:u16 h_min:u64 h_max:u64 initial_price:u64 mm_floor:u128 im_floor:u128 mm_bps:u64 im_bps:u64 trade_limit:u64 trade_fee:u64 liquidation_bps:u64 cap:u128 minimum:u128 move_bps:u64 dt:u64 funding:u64 lifetime:u64 settlements:u64 closes:u64 close_lifetime:u64 atoms:u128 maintenance_fee:u128
+account admin signer

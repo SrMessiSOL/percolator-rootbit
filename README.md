@@ -5,7 +5,12 @@
 The [behavior contract and results](reports/BEHAVIOR.md) separate the original
 guarded build, a Rust-compatible transfer experiment and a restricted
 [one-program first fill](reports/JOINED.md). The original guarded build
-remains the default. Local signed commits only. No deployment or release.
+remains the default. No deployment or release.
+
+The [runtime market experiment](reports/DYNAMIC_MARKET.md) initializes
+1 through 32 allocated slots and funds two portfolios with the same program.
+The opening trade remains restricted to one slot. See the report for exact
+compiler and ELF revisions, cost comparisons and outstanding differences.
 
 [Transfer rules](reports/TRANSFER_PROFILES.md) · [Write checks](reports/WRITE_INVARIANTS.md) · [Market](reports/INIT_MARKET.md) · [Portfolio](reports/INIT.md) · [Opening trade](reports/FIRST_FILL.md)
 

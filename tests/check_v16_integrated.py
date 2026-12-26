@@ -92,23 +92,26 @@ def portfolio_source(path, *, growth):
     return source(path, text=text.replace(anchor, "zero_tail(portfolio)"))
 
 
-def build(*, rust_transfers=False, joined=False):
+def build(*, rust_transfers=False, joined=False, dynamic_market=False):
     from rb.dispatch import bundle
     from rb.project import source
 
+    if dynamic_market and not joined:
+        raise ValueError("dynamic market requires the joined dispatch")
     routes = []
     for tag, name in ROUTES:
         read = rust_transfer_source if rust_transfers and tag in (3, 4) else source
         routes.append((tag, read(HERE.parent / "src" / f"{name}_v16.root")))
     errors = dict(ERRORS)
     if joined:
-        # Diagnostic only. Fixed-capacity market and opening trade, no existing positions.
+        # Opening trades still require one slot and no existing positions.
         errors.update({"owner.mint": 10, "custom.39": 2, "custom.40": 24, "custom.41": 5,
                        "custom.42": 26, "signer.signer_a": 6, "signer.signer_b": 6,
                        "owner.a": "IncorrectProgramId", "owner.b": "IncorrectProgramId",
                        "mut.a": 7, "mut.b": 7})
         root = HERE.parent / "src"
-        routes.extend([(0, source(root / "init_market_v16.root")),
+        name = "init_market_dynamic_v16.root" if dynamic_market else "init_market_v16.root"
+        routes.extend([(0, source(root / name)),
                        (1, portfolio_source(root / "init_portfolio_v16.root", growth=True)),
                        (6, source(root / "first_fill_v16.root"))])
     return bundle(routes, outline=True, errors=errors, decode_first=True, allow_extra_accounts=True)
@@ -423,12 +426,17 @@ def main():
                         help="diagnostic only: use pinned Rust group and capital rules")
     parser.add_argument("--joined", action="store_true",
                         help="add three restricted routes with the experimental growth compiler")
+    parser.add_argument("--dynamic-market", action="store_true",
+                        help="use runtime-sized market initialization in the joined dispatch")
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--build-only", action="store_true")
     options.add_argument("--lane", choices=tuple(LANES), action="append",
                          help="run one or more named lanes, default all")
     args = parser.parse_args()
-    binary = build(rust_transfers=args.rust_transfers, joined=args.joined)
+    if args.dynamic_market and not args.joined:
+        parser.error("--dynamic-market requires --joined")
+    binary = build(rust_transfers=args.rust_transfers, joined=args.joined,
+                   dynamic_market=args.dynamic_market)
     print("transfer profile", "rust" if args.rust_transfers else "guarded", flush=True)
     digest = sha256(binary).hexdigest()
     directory = args.artifacts / ("integrated-" + digest[:12])

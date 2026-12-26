@@ -1,0 +1,29 @@
+program init_market
+checked integers
+include "extended_records.inc"
+include "init_market_arguments.inc"
+account market mut owned prefix magic:u64 header:u64 admin:pubkey mint:pubkey secondary:opaque32 maintenance_fee:u128 init_fee:u128 trade_fee:u64 stale_slots:u64 delay:u64 good_slot:u64 settings:opaque288 group:pubkey config:opaque249 capacity:u32 totals:opaque264 next_id:u64 rates:u128 last_slot:u64 current:u64 trailing:opaque137
+include "init_market_wrapper.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "init_market_counters.inc"
+# At most (10 MiB - 1190) / 1797 complete slots fit in a Solana account.
+zero_tail(market)
+for entry in 0..capacity limit 5834
+    let origin:u64 = entry * 1797
+    # Each profile starts with the admin's four sub-authorities and cold key.
+    for lane in 0..4
+        let fragment:u64 = load64(market, 16 + lane * 8)
+        let key_offset:u64 = origin + lane * 8
+        store64(tail(market), key_offset + 24, fragment)
+        store64(tail(market), key_offset + 56, fragment)
+        store64(tail(market), key_offset + 88, fragment)
+        store64(tail(market), key_offset + 120, fragment)
+        store64(tail(market), key_offset + 368, fragment)
+    done
+    view mut slot_record = tail(market)[entry] as InitialSlot
+        include "init_market_asset.inc"
+    endview
+done
+accept

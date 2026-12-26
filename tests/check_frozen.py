@@ -105,10 +105,12 @@ def capture(directory, destination):
     (destination / "rust-observations.jsonl").write_text("\n".join(lines) + "\n", newline="\n")
 
 
-def regression(compat, joined=False):
-    binary = build(rust_transfers=compat, joined=joined)
+def regression(compat, joined=False, dynamic_market=False):
+    binary = build(rust_transfers=compat, joined=joined, dynamic_market=dynamic_market)
     expected = (COMPAT if compat else GUARDED) if not joined else (
         "e87ac75f481d7aa2f2da2404d94f50dbb4c598c6155ab6669bb0ef6402989b1f")
+    if dynamic_market:
+        expected = "60e6af7cc003be1dbadc60acf1c05ec8dcfb2914410d4c9ce262e00faf3d72a3"
     assert sha256(binary).hexdigest() == expected, "ELF changed"
     data = json.loads((FIXTURES / "rust-states.json").read_text())
     states = {name: [Account.from_bytes(zlib.decompress(b64decode(a, validate=True)))
@@ -140,7 +142,8 @@ def regression(compat, joined=False):
             assert actual == digest, ("Rust mismatch", key, error)
             counts["strict"] += 1
     assert len(observed) == 788 and counts["strict"] == 788 - len(known)
-    print("joined" if joined else "rust-transfers" if compat else "guarded",
+    profile = "joined" if joined else "rust-transfers" if compat else "guarded"
+    print("dynamic" if dynamic_market else profile,
           dict(counts), "out of", len(observed))
     mixed(binary, json.loads((FIXTURES / "rust-prefixes.json").read_text()))
 
@@ -151,6 +154,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--capture", nargs=2, type=Path, metavar=("ARTIFACTS", "NEW_DIRECTORY"))
     parser.add_argument("--joined", action="store_true", help="also check the experimental opening image")
+    parser.add_argument("--dynamic-market", action="store_true", help="also check runtime market dispatch")
     args = parser.parse_args()
     if args.capture:
         capture(*args.capture)
@@ -160,3 +164,5 @@ if __name__ == "__main__":
         regression(True)
         if args.joined:
             regression(True, joined=True)
+        if args.dynamic_market:
+            regression(True, joined=True, dynamic_market=True)

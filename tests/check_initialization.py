@@ -22,6 +22,9 @@ parser.add_argument('--validator', type=Path)
 parser.add_argument('--growth', action='store_true',
                     help='use the v4 experimental grow + zero_tail support and Rootbit InitMarket')
 parser.add_argument('--strict', action='store_true', help='exit 1 if any reference difference remains')
+if Path(sys.argv[0]).stem == 'check_joined':
+    parser.add_argument('--dynamic-market', action='store_true',
+                        help='initialize variable-sized markets and check the remaining trade boundary')
 args = parser.parse_args()
 # Historical fixtures resolve argv[1] at import time.
 saved = sys.argv
