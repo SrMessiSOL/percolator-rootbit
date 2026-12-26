@@ -1,0 +1,152 @@
+# Permissionless, principal-only payout after manual market resolution.
+program close_resolved
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "trade_records.inc"
+include "spl_account.inc"
+record Position active:u8 asset_index:u32 market_id:u64 side:u8 quantity:i128 adl:u64 unused:opaque48 weight:u128 tail:opaque42
+# The wrapper ignores this legacy fee argument and reads the stored policy.
+input tag:u8 legacy_fee:u128
+account owner
+account market mut owned prefix ...MarketHeader
+account portfolio mut owned prefix ...PairAccount
+account user mut ...SplAccount
+account custody mut ...SplAccount
+account authority
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = ["vault",market.key]
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),custody.authority,spl.key,custody.mint]
+require tag == 30 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require portfolio.magic == market.magic else 29
+require portfolio.header == 131088 else 32
+require portfolio.version == 1114113 else 26
+require portfolio.identity == portfolio.key else 26
+require portfolio.authority == owner.key else 25
+require market.mode == 1 else 17
+let resolved_at:u64 = load64(market, 1059)
+var now:u64 = clock_slot()
+if now < market.current
+    now = market.current
+end
+require market.current == resolved_at else 34
+if now - resolved_at < market.delay
+    require owner.is_signer == 1 else 44
+end
+require market.group == market.key else 26
+require portfolio.group == market.key else 26
+require portfolio.wallet == owner.key else 26
+require portfolio.incarnation != 0 else 34
+require portfolio.fee_slot <= resolved_at else 43
+require is_zero(market, 112, 16) == 1 else 34
+require market.locked == 0 else 17
+require market.stress == 0 else 17
+require market.stale == 0 else 17
+require market.captured == 0 else 17
+require market.total + market.insurance == market.vault else 34
+require market.budget == market.insurance else 34
+require market.losses == 0 else 34
+require market.positive == 0 else 34
+require is_zero(portfolio, 164, 176) == 1 else 34
+for domain in 0..32
+    require is_zero(portfolio, 2660 + domain * 196, 196) == 1 else 34
+done
+require is_zero(portfolio, 9053, 256) == 1 else 34
+require is_zero(portfolio, 9309, 102) == 1 else 34
+let amount:u128 = portfolio.capital
+require amount <= market.total else 34
+validate_pda authority
+include "unpack_user.inc"
+include "unpack_custody.inc"
+require user.mint == custody.mint else 27
+require user.mint == market.mint else 27
+require user.authority == owner.key else 18
+require user.token_state == 1 else 18
+require user.delegate_option == 0 else 18
+require user.close_authority_option == 0 else 18
+require custody.authority == authority.key else 28
+require custody.token_state == 1 else 28
+include "token_checks.inc"
+require custody.balance >= qty else 18
+require user.balance <= 18446744073709551615 - qty
+var mask:u64 = 0
+var bit:u64 = 1
+var removed:u64 = 0
+for i in 0..16
+    view mut leg = portfolio.legs[i] as Position
+        require leg.adl == 1000000000000000 else 35
+        require is_zero(leg.unused) == 1 else 35
+        require is_zero(leg.tail) == 1 else 35
+        if leg.active == 0
+            require is_zero(leg.active..quantity) == 1 else 35
+            require leg.weight == 0 else 35
+        else
+            require leg.active == 1 else 35
+            let index:u64 = u64(leg.asset_index)
+            require index < load32(market, 498) else 35
+            require leg.weight > 0 else 35
+            require leg.weight <= 100000000000000 else 35
+            view mut item = tail(market)[index] as TradeSlot
+                require item.id == leg.market_id else 35
+                require item.life == 2 else 35
+                require item.raw == item.effective else 35
+                require item.effective == item.funding_price else 35
+                require item.a_long == u128(leg.adl) else 35
+                require item.a_short == u128(leg.adl) else 35
+                require is_zero(item.rules) == 1 else 35
+                require is_zero(item.accumulators) == 1 else 35
+                require is_zero(item.obligations) == 1 else 35
+                require is_zero(item.residual) == 1 else 35
+                if leg.side == 0
+                    require leg.quantity == i128(leg.weight) else 35
+                    require item.count_long == 1 else 35
+                    require item.oi_long == leg.weight else 35
+                    require item.weight_long == leg.weight else 35
+                    item.oi_long = 0
+                    item.count_long = 0
+                    item.weight_long = 0
+                else
+                    require leg.side == 1 else 35
+                    require leg.quantity == 0 - i128(leg.weight) else 35
+                    require item.count_short == 1 else 35
+                    require item.oi_short == leg.weight else 35
+                    require item.weight_short == leg.weight else 35
+                    item.oi_short = 0
+                    item.count_short = 0
+                    item.weight_short = 0
+                end
+            endview
+            leg.active = 0
+            leg.asset_index = 0
+            leg.market_id = 0
+            leg.side = 0
+            leg.quantity = 0
+            leg.weight = 0
+            mask = mask + bit
+            removed = removed + 1
+        end
+    endview
+    bit = bit * 2
+done
+require mask == portfolio.bitmap else 35
+view mut tally = market.counts[0] as Tally
+    require tally.blockers >= removed else 30
+    tally.blockers = tally.blockers - removed
+endview
+portfolio.bitmap = 0
+portfolio.valid = 0
+portfolio.fee_slot = resolved_at
+portfolio.capital = 0
+market.total = market.total - amount
+market.vault = market.vault - amount
+require market.total + market.insurance == market.vault else 34
+if amount != 0
+    invoke(spl,[write(custody),write(user),sign(authority)],[u8(3),u64(qty)])
+end
+accept

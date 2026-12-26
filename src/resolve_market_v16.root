@@ -1,0 +1,22 @@
+# Isolated ResolveMarket route for canonical V16 markets.
+program resolve_market
+checked integers
+include "extended_records.inc"
+input tag:u8
+include "policy_market.inc"
+require tag == 19 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "extended_config.inc"
+require market.mode == 0 else 17
+include "policy_authority.inc"
+let resolved_at:u64 = clock_slot()
+require resolved_at >= market.current else 43
+market.current = resolved_at
+market.mode = 1
+market.stale = 0
+store64(market.snapshot, 0, resolved_at)
+include "market_capacity.inc"
+include "solvency.inc"
+accept

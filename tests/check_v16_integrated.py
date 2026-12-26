@@ -94,6 +94,13 @@ def portfolio_source(path, *, growth):
 
 def build(*, rust_transfers=False, joined=False, dynamic_market=False, multislot=False, positions=False):
     from rb.dispatch import bundle
+    routes, options = link_recipe(rust_transfers=rust_transfers, joined=joined,
+                                  dynamic_market=dynamic_market, multislot=multislot,
+                                  positions=positions)
+    return bundle(routes, **options)
+
+
+def link_recipe(*, rust_transfers=False, joined=False, dynamic_market=False, multislot=False, positions=False):
     from rb.project import source
 
     if positions and not multislot:
@@ -121,7 +128,7 @@ def build(*, rust_transfers=False, joined=False, dynamic_market=False, multislot
         routes.extend([(0, source(root / name)),
                        (1, portfolio_source(root / "init_portfolio_v16.root", growth=True)),
                        (6, source(root / trade))])
-    return bundle(routes, outline=True, errors=errors, decode_first=True, allow_extra_accounts=True)
+    return routes, dict(outline=True, errors=errors, decode_first=True, allow_extra_accounts=True)
 
 
 def check_ledger(binary, directory):

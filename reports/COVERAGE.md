@@ -2,13 +2,17 @@
 
 The guarded build handles **9 of 50 tags (18%)**. The experimental
 `--positions --rust-transfers` build handles **12 of 50 (24%)**, including
-those nine. This measures dispatch coverage only. A tag can have a handler
+those nine. The [lifecycle build](../tests/check_lifecycle.py) adds the
+two settlement routes for 14 tags. The union of the bounded experiments covers **17 of 50 tags
+(34%)**. This measures dispatch coverage only. A tag can have a handler
 and still differ from Rust on valid inputs, errors or compute limits.
 
 Count the distinct numeric arms in the [pinned Rust decoder](https://github.com/aeyakovenko/percolator-prog/blob/da64be639168b496833dd4c701607a94fcb06b6c/src/v16_program.rs#L2683-L2942).
 The source matches the [recorded SHA-256](../tests/check_v16_attribution_rust.py)
 after LF normalization. Compare that set with `ROUTES` and the additions in
-[`build`](../tests/check_v16_integrated.py). Tag 9 takes two account lists
+[`link_recipe`](../tests/check_v16_integrated.py) and the recipes for
+[marks](../tests/check_crank.py) and [settlement](../tests/check_settlement.py).
+Tag 9 takes two account lists
 but counts once. Opening, increasing, reducing, closing and reversing a
 position all use tag 6.
 
@@ -17,14 +21,21 @@ position all use tag 6.
 | Guarded transfers and insurance | 3 Deposit, 4 Withdraw, 9 TopUpInsurance, 54 SyncInsuranceLedger |
 | Guarded policy updates | 37 UpdateLiquidationFeePolicy, 38 ConfigurePermissionlessResolve, 49 UpdateMaintenanceFeePolicy, 58 UpdateFeeRedirectPolicy, 59 UpdateMarketInitFeePolicy |
 | Experimental additions | 0 InitMarket, 1 InitPortfolio, 6 TradeNoCpi |
+| Single observation and authenticated marks | 5 PermissionlessCrank, 62 ConfigureAuthMark, 63 PushAuthMark |
+| Resolution and principal payout | 19 ResolveMarket, 30 CloseResolved |
 
-## 38 tags without a handler
+The zero-observation liquidation experiment is another use of tag 5.
+The single-leg accounting projection adds no tag. Count each tag once
+across profiles. [Crank](CRANK.md) and [settlement](SETTLEMENT.md) describe
+their restricted state domains and the comparisons against Rust.
+
+## 33 tags without a handler
 
 | Area | Count | Rust tags |
 |---|---:|---|
-| Crank, matcher, CPI and batch trades | 5 | 5, 10, 66, 67, 68 |
-| Portfolio and market closure, resolution and PnL | 7 | 8, 13, 19, 28, 30, 39, 46 |
-| Oracles and asset lifecycle | 8 | 34, 35, 36, 40, 62, 63, 64, 69 |
+| Matcher, CPI and batch trades | 4 | 10, 66, 67, 68 |
+| Portfolio and market closure and PnL | 5 | 8, 13, 28, 39, 46 |
+| Oracles and asset lifecycle | 6 | 34, 35, 36, 40, 64, 69 |
 | Backing, insurance and recovery | 11 | 24, 41, 42, 43, 44, 45, 50, 52, 53, 56, 57 |
 | Authorities, fees and base currencies | 7 | 32, 48, 51, 55, 60, 61, 65 |
 

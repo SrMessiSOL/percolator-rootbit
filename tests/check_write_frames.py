@@ -14,6 +14,7 @@ from rb import ir
 from rb.compiler import compile_program
 from rb.project import source
 from tools.check_writes import check_writes
+from tools.check_records import check_records
 
 
 # Review changes to the number of physical sites even if both builds agree.
@@ -23,6 +24,11 @@ EXPECTED = {
     "ledger_topup_v16": (0, 1),
     "multislot_trade_v16": (14, 0),
     "position_trade_v16": (18, 0),
+    "configure_auth_mark_v16": (10, 0),
+    "push_auth_mark_v16": (5, 0),
+    "crank_v16": (12, 0),
+    "close_resolved_v16": (10, 0),
+    "liquidate_v16": (26, 0),
 }
 
 
@@ -42,6 +48,15 @@ def main():
             counts = (kinds["word"], kinds["clear"])
             if counts != EXPECTED.get(path.stem):
                 raise ValueError(f"review write sites for {path.name} {kinds}")
+            if counts[0]:
+                fields = check_records(text, optimize=optimized)
+                if fields["elf_sha256"] != report["elf_sha256"]:
+                    raise ValueError("record and word builds differ")
+                members = [pc for field in fields["assignments"] for pc in field["pcs"]]
+                raw = [s["pc"] for s in fields["word_only"]]
+                expected_raw = counts[1] + (5 if path.stem == "init_market_dynamic_v16" else 0)
+                if len(raw) != expected_raw or sorted(members+raw) != [s["pc"] for s in report["sites"]]:
+                    raise ValueError(f"incomplete field verification for {path.name}")
             found[path.stem] = counts
             print(path.name, "optimized" if optimized else "plain", counts, report["elf_sha256"])
     if found != EXPECTED:

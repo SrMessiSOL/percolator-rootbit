@@ -1,10 +1,21 @@
 # Percolator on Rootbit
 
 The [coverage inventory](reports/COVERAGE.md) counts 9 of 50 V16 instruction
-tags in the guarded profile and 12 of 50 in the experimental position build.
+tags in the guarded profile, 12 in the position build and 17 across the
+experimental builds. This is partial instruction coverage.
 The [CU policy](reports/CU_EQUIVALENCE.md) keeps eight historical differences
 visible. [Local write checks](reports/WRITE_FRAMES.md) cover the standalone
 handlers that change runtime-sized regions.
+
+## Market lifecycle experiments
+
+[Authenticated marks and Crank](reports/CRANK.md) advance prices, market
+time and funding. [Collateral and PnL checks](reports/ACCOUNTING.md)
+compare a one-leg calculation against Rust, including integer rounding.
+[Liquidation and settlement](reports/SETTLEMENT.md) cover a full liquidation
+under the maintenance floor and principal withdrawals on resolved markets
+at static prices. Each experiment has its own account and state constraints.
+The guarded profile stays unchanged. All tests are offline.
 
 ## Matched position changes
 

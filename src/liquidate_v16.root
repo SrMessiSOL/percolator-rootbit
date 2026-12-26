@@ -1,0 +1,179 @@
+# No-observation AutoCrank after a completed loss refresh.
+# One failing leg, one counterparty, a full close forced by the margin floor.
+program liquidate
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "trade_records.inc"
+record RiskLeg active:u8 asset_index:u32 market_id:u64 side:u8 quantity:i128 adl:u64 pad:opaque8 k:i128 residual:opaque24 weight:u128 tail:opaque42
+record RiskBook oracle:u8 profile:opaque511 id:u64 retired:u64 life:u8 raw:u64 effective:u64 funding_price:u64 asset_slot:u64 a_long:u128 a_short:u128 k_long:i128 k_short:i128 f:opaque32 final_long:i128 final_short:i128 accrual:opaque96 oi_long:u128 oi_short:u128 count_long:u64 count_short:u64 obligations:opaque32 weight_long:u128 weight_short:u128 residual:opaque96 epoch_long:u64 epoch_short:u64 mode_long:u8 mode_short:u8 budget_long:u128 budget_short:u128 other:opaque754
+input tag:u8 reported_slot:u64 observations:u8
+account caller
+account market mut owned prefix ...MarketHeader
+account portfolio mut owned prefix ...PairAccount
+require tag == 5 else 24
+require observations == 0 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.mode == 0 else 17
+require market.capacity == 1 else 34
+require market.group == market.key else 26
+require portfolio.magic == market.magic else 29
+require portfolio.header == 131088 else 32
+require portfolio.group == market.key else 26
+require portfolio.identity == portfolio.key else 26
+require portfolio.version == 1114113 else 26
+require market.current == clock_slot() else 43
+require market.locked == 0 else 17
+require market.stress == 0 else 17
+require market.stale == 0 else 17
+require market.stale_slots == 0 else 17
+require market.losses == 0 else 34
+require market.budget == market.insurance else 34
+require market.good_slot == market.current else 43
+view wrapper = market.settings[0] as Wrapper
+    require wrapper.oracle_mode == 3 else 34
+    require wrapper.liquidator_share == 0 else 34
+    require wrapper.mark == wrapper.target else 34
+    let mark:u64 = wrapper.mark
+endview
+require is_zero(portfolio, 164, 32) == 1 else 34
+require is_zero(portfolio, 212, 128) == 1 else 34
+# Only one losing portfolio has crystallized principal. None has been spent.
+let crystallized:u128 = load128(portfolio, 196)
+require crystallized > 0 else 34
+require market.vault >= market.insurance else 34
+require market.vault - market.insurance >= market.total else 34
+require market.vault - market.insurance - market.total == crystallized else 34
+require is_zero(portfolio, 9053, 256) == 1 else 34
+require is_zero(portfolio, 9309, 102) == 1 else 34
+require portfolio.valid == 1 else 43
+require portfolio.bitmap == 1 else 34
+require portfolio.certified_bitmap == portfolio.bitmap else 43
+require portfolio.equity == i128(portfolio.capital) else 43
+require load64(portfolio, 9012) == load64(market, 1021) else 43
+let epoch:u64 = load64(market, 981)
+require load64(portfolio, 9028) == epoch else 43
+view config = market.config[0] as Engine
+    require config.funding == 0 else 34
+    let rate:u128 = u128(config.liquidation_bps)
+    let fee_min:u128 = config.liquidation_min
+    let cap:u128 = config.liquidation_cap
+    let floor:u128 = config.mm_floor
+    let mm_rate:u128 = u128(config.mm_bps)
+endview
+# A partial close cannot restore maintenance if equity starts below
+# the absolute floor and the close can only charge additional fees.
+require portfolio.capital < floor else 45
+require portfolio.maintenance >= floor else 43
+require portfolio.deficit == portfolio.maintenance - portfolio.capital else 43
+require portfolio.capital <= market.total else 34
+for i in 0..15
+    view inactive = portfolio.legs[i + 1] as RiskLeg
+        require inactive.active == 0 else 35
+    endview
+done
+view mut tally = market.counts[0] as Tally
+    require tally.blockers == 2 else 34
+    require tally.materialized == 2 else 34
+    require is_zero(tally.stale_certificates..stale_accounts) == 1 else 43
+    tally.blockers = 1
+endview
+view mut leg = portfolio.legs[0] as RiskLeg
+    require leg.active == 1 else 35
+    require leg.asset_index == 0 else 35
+    require leg.adl == 1000000000000000 else 35
+    require is_zero(leg.pad) == 1 else 35
+    require is_zero(leg.residual) == 1 else 35
+    require is_zero(leg.tail) == 1 else 35
+    require leg.weight > 0 else 35
+    require leg.weight <= 100000000000000 else 35
+    let notional:u128 = ceil_charge(leg.weight, u128(mark), 1000000)
+    require portfolio.worst == notional else 43
+    var mm:u128 = notional * mm_rate / 10000
+    if mm < floor
+        mm = floor
+    end
+    require portfolio.maintenance == mm else 43
+    var paid:u128 = ceil_charge(notional, rate, 10000)
+    if paid < fee_min
+        paid = fee_min
+    end
+    if paid > cap
+        paid = cap
+    end
+    require paid <= portfolio.capital else 34
+    view mut book = tail(market)[0] as RiskBook
+        require book.oracle == 3 else 34
+        require book.id == leg.market_id else 35
+        require book.life == 2 else 35
+        require book.raw == mark else 43
+        require book.effective == mark else 43
+        require book.funding_price == mark else 43
+        require book.asset_slot == market.current else 43
+        require book.a_long == u128(leg.adl) else 35
+        require book.a_short == u128(leg.adl) else 35
+        require book.k_long + book.k_short == 0 else 35
+        require leg.k < 0 else 35
+        require is_zero(book.f..accrual) == 1 else 35
+        require is_zero(book.obligations) == 1 else 35
+        require is_zero(book.residual..mode_short) == 1 else 35
+        require book.count_long == 1 else 35
+        require book.count_short == 1 else 35
+        require book.oi_long == leg.weight else 35
+        require book.oi_short == leg.weight else 35
+        require book.weight_long == leg.weight else 35
+        require book.weight_short == leg.weight else 35
+        require book.budget_long + book.budget_short == market.budget else 34
+        # The unsupplied counterparty remains materialized until refresh.
+        if leg.side == 0
+            require leg.quantity == i128(leg.weight) else 35
+            require book.k_long == leg.k else 43
+            book.count_long = 0
+            book.final_short = book.k_short
+            book.k_short = 0
+            book.epoch_short = 1
+            book.mode_short = 2
+        else
+            require leg.side == 1 else 35
+            require leg.quantity == 0 - i128(leg.weight) else 35
+            require book.k_short == leg.k else 43
+            book.count_short = 0
+            book.final_long = book.k_long
+            book.k_long = 0
+            book.epoch_long = 1
+            book.mode_long = 2
+        end
+        book.oi_long = 0
+        book.oi_short = 0
+        book.weight_long = 0
+        book.weight_short = 0
+        book.budget_long = book.budget_long + paid / 2
+        book.budget_short = book.budget_short + paid - paid / 2
+    endview
+    leg.active = 0
+    leg.market_id = 0
+    leg.side = 0
+    leg.quantity = 0
+    leg.k = 0
+    leg.weight = 0
+endview
+market.total = market.total - paid
+market.insurance = market.insurance + paid
+market.budget = market.budget + paid
+require market.total + market.insurance + crystallized == market.vault else 34
+store64(market.epochs, 0, epoch + 1)
+portfolio.capital = portfolio.capital - paid
+portfolio.bitmap = 0
+portfolio.equity = i128(portfolio.capital)
+portfolio.initial = 0
+portfolio.maintenance = 0
+portfolio.deficit = 0
+portfolio.worst = 0
+store64(portfolio.epochs, 16, epoch + 1)
+portfolio.certified_bitmap = 0
+accept

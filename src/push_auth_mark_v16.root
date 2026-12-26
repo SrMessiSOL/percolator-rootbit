@@ -1,0 +1,16 @@
+program push_auth_mark
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "crank_records.inc"
+include "auth_mark_input.inc"
+require tag == 63 else 24
+require price > 0 else 43
+require price <= 1000000000000 else 43
+include "market_checks.inc"
+include "market_capacity.inc"
+include "crank_guard.inc"
+include "auth_mark_profile.inc"
+    require profile.mode == 3 else 25
+    require now >= profile.last_mark else 35
+include "auth_mark_store.inc"

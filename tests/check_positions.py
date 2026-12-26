@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_multislot as opening
+from accounting import trade_balance
 from check_multislot import HEADER, STRIDE, trade, value, put
 
 IMAGE = "86e825c827376dfd689518dc1a208bcb1401b69bc9e1d0804e906e9deee72fd0"
@@ -124,6 +125,7 @@ class Changes(opening.Replay):
         action = ("open" if not prior else "close" if not now else "reverse" if prior * now < 0
                   else "increase" if abs(now) > abs(prior) else "reduce")
         after = self.test((action, label, asset, size), state, [ix])
+        trade_balance(v, state, after, ix)
         expected = model(state, ix)
         expected[v.PAYER] = after[v.PAYER]
         assert expected == after, (label, action, asset, size)

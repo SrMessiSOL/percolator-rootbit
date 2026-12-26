@@ -1,0 +1,31 @@
+program configure_auth_mark
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "crank_records.inc"
+include "auth_mark_input.inc"
+require tag == 62 else 24
+require price > 0 else 24
+require price <= 1000000000000 else 24
+include "market_checks.inc"
+include "market_capacity.inc"
+include "crank_guard.inc"
+include "auth_mark_profile.inc"
+    require market.stale == 0 else 17
+    require profile.oi_long == 0 else 17
+    require profile.count_long == 0 else 17
+    require profile.count_short == 0 else 17
+    require is_zero(profile.obligations) == 1 else 17
+    require profile.weight_long == 0 else 17
+    require profile.weight_short == 0 else 17
+    if profile.mode != 0
+        require profile.mode == 3 else 34
+    end
+    profile.mode = 3
+    profile.raw = price
+    profile.effective = price
+    profile.funding_price = price
+    profile.asset_slot = now
+    market.current = now
+    market.last_slot = now
+include "auth_mark_store.inc"

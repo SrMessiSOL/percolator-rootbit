@@ -1,0 +1,48 @@
+"""Inspect the exact linked executables exercised by the V16 regressions."""
+
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_positions
+import check_crank
+import check_settlement
+import check_lifecycle
+import check_liquidation
+from check_v16_integrated import link_recipe
+from rb.dispatch import bundle
+from tools.check_bundle import check_bundle
+
+
+def positions():
+    return link_recipe(rust_transfers=True, joined=True, dynamic_market=True,
+                       multislot=True, positions=True)
+
+
+def check(name, recipe, expected):
+    routes, options = recipe()
+    image = bundle(routes, **options)
+    if name == "positions" and sha256(image).hexdigest() != check_positions.IMAGE:
+        raise ValueError("position image changed")
+    report = check_bundle(routes, image, records=True, **options)
+    totals = [0, 0, 0]
+    for handler in report["handlers"]:
+        sites = handler["sites"]
+        pcs = [pc for field in handler["assignments"] or [] for pc in field["pcs"]]
+        if len(set(pcs)) != len(pcs) or not set(pcs) <= {s["pc"] for s in sites if s["kind"] == "word"}:
+            raise ValueError("record mapping is not one-to-one")
+        totals[0] += len(sites)
+        totals[1] += len(pcs)
+        totals[2] += len(handler["assignments"] or [])
+    print(name, report["elf_sha256"], "sites, member words, assignments", totals, flush=True)
+    if tuple(totals[:2]) != expected:
+        raise ValueError(f"review linked inventory for {name}")
+
+
+if __name__ == "__main__":
+    check("observations", check_crank.recipe, (27, 27))
+    check("settlement", check_settlement.recipe, (10, 10))
+    check("liquidation", check_liquidation.recipe, (26, 26))
+    check("positions", positions, (48, 39))
+    check("lifecycle", check_lifecycle.recipe, (58, 49))

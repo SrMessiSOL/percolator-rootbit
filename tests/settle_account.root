@@ -1,0 +1,55 @@
+# Projected settlement for a single active basis leg, before ADL or loss haircut.
+program settle_account
+checked integers
+fn component(quantity:u128, change:i128, denominator:u128) -> i128
+    var magnitude:i128 = change
+    if change < 0
+        magnitude = 0 - change
+    end
+    let numerator:u128 = quantity * u128(magnitude)
+    var amount:i128 = i128(numerator / denominator)
+    if change < 0
+        amount = 0 - amount
+        if numerator % denominator != 0
+            amount = amount - 1
+        end
+    end
+    return amount
+endfn
+input quantity:u128 basis:u128 new_k:i128 new_f:i128
+account leg mut owned capital:u128 pnl:i128 settled:u128 paid:u128 received:u128 snap_k:i128 snap_f:i128 total:u128 positive:u128
+require basis > 0 else 41
+require quantity > 0 else 41
+require leg.total >= leg.capital else 42
+let denominator:u128 = basis * 1000000
+let movement:i128 = component(quantity, new_k - leg.snap_k, denominator)
+let funding:i128 = component(quantity, new_f - leg.snap_f, denominator)
+let net_flow:i128 = movement + funding
+require net_flow != -170141183460469231731687303715884105728 else 42
+var balance:i128 = leg.pnl + net_flow
+require balance != -170141183460469231731687303715884105728 else 42
+if leg.pnl > 0
+    leg.positive = leg.positive - u128(leg.pnl)
+end
+if balance < 0
+    var debit:u128 = u128(0 - balance)
+    if debit > leg.capital
+        debit = leg.capital
+    end
+    leg.capital = leg.capital - debit
+    leg.total = leg.total - debit
+    leg.settled = leg.settled + debit
+    balance = balance + i128(debit)
+end
+if balance > 0
+    leg.positive = leg.positive + u128(balance)
+end
+if funding < 0
+    leg.paid = leg.paid + u128(0 - funding)
+else
+    leg.received = leg.received + u128(funding)
+end
+leg.pnl = balance
+leg.snap_k = new_k
+leg.snap_f = new_f
+accept
