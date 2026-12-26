@@ -58,7 +58,7 @@ SCENARIOS = {
 }
 
 
-def generate(name):
+def generate(name, image=None):
     active, capacity, move, dt, rate, amount = SCENARIOS[name]
     ops = opening.setup(active)
     msg = bytearray(ops[0].data)
@@ -73,7 +73,7 @@ def generate(name):
     else:
         ops = [ops]
     for i, group in enumerate(ops):
-        state, error, *_ = v.execute(v.original, state, group,
+        state, error, *_ = v.execute(v.original if image is None else image, state, group,
                                      [v.signer] if i == 1 else [v.signer, v.peer])
         assert error is None, (name, i, error)
     return state

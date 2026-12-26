@@ -5,54 +5,14 @@ include "extended_records.inc"
 include "market_header.inc"
 include "trade_records.inc"
 include "spl_account.inc"
-record ClaimLeg active:u8 asset_index:u32 market_id:u64 side:u8 quantity:i128 adl:u64 pad:opaque8 k:i128 residual:opaque24 weight:u128 tail:opaque42
-record ClaimBook oracle:u8 profile:opaque511 id:u64 retired:u64 life:u8 raw:u64 effective:u64 funding_price:u64 asset_slot:u64 a_long:u128 a_short:u128 k_long:i128 k_short:i128 accrual:opaque160 oi_long:u128 oi_short:u128 count_long:u64 count_short:u64 obligations:opaque32 weight_long:u128 weight_short:u128 residual:opaque114 budget_long:u128 budget_short:u128 spent:opaque48
-record Claim domain:u32 id:u64 face:u128 liens:opaque168
-record Credit bound:u128 exact:u128 fresh:u128 spent:u128 receivable:u128 liabilities:opaque80 rate:u128 epoch:u64
-record Reserve id:u64 fresh:u128 liened:u128 consumed:u128 impaired:u128 earnings:u128 expiry:u64 status:u8
-record Balance pnl:i128 reserved:u128 settled:u128 other:opaque128
-input tag:u8 legacy_fee:u128
-account owner
-account market mut owned prefix ...MarketHeader book:opaque1091 credits:opaque368 reserves:opaque194 reservations:opaque144
-account portfolio mut owned prefix ...PairAccount
-account user mut ...SplAccount
-account custody mut ...SplAccount
-account authority
-callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-pda authority = ["vault",market.key]
-pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),custody.authority,spl.key,custody.mint]
-require tag == 30 else 24
+include "cycle_close_accounts.inc"
 include "market_checks.inc"
 include "wrapper_checks.inc"
 include "engine_prefix.inc"
 include "capacity.inc"
 include "extended_config.inc"
 include "market_capacity.inc"
-require portfolio.magic == market.magic else 29
-require portfolio.header == 131088 else 32
-require portfolio.version == 1114113 else 26
-require portfolio.identity == portfolio.key else 26
-require portfolio.authority == owner.key else 25
-require market.mode == 1 else 17
-let resolved_at:u64 = load64(market, 1059)
-var now:u64 = clock_slot()
-if now < market.current
-    now = market.current
-end
-require market.current == resolved_at else 34
-if now - resolved_at < market.delay
-    require owner.is_signer == 1 else 44
-end
-require market.group == market.key else 26
-require portfolio.group == market.key else 26
-require portfolio.wallet == owner.key else 26
-require portfolio.incarnation != 0 else 34
-require portfolio.fee_slot <= resolved_at else 43
-require is_zero(market, 112, 16) == 1 else 34
-require market.locked == 0 else 17
-require market.stress == 0 else 17
-require market.stale == 0 else 17
-require market.captured == 0 else 17
+include "cycle_close_contract.inc"
 require market.capacity == 1 else 34
 require market.budget == market.insurance else 34
 require market.losses == 0 else 34
@@ -76,17 +36,7 @@ require market.vault == u128(custody.balance) else 34
 validate_pda authority
 include "unpack_user.inc"
 include "unpack_custody.inc"
-require user.mint == custody.mint else 27
-require user.mint == market.mint else 27
-require user.authority == owner.key else 18
-require user.token_state == 1 else 18
-require user.delegate_option == 0 else 18
-require user.close_authority_option == 0 else 18
-require custody.authority == authority.key else 28
-require custody.token_state == 1 else 28
-require custody.delegate_option == 0 else 28
-require custody.close_authority_option == 0 else 28
-validate_pda custody
+include "cycle_close_custody.inc"
 view cfg = market.config[0] as Engine
     require cfg.funding == 0 else 34
 endview
@@ -103,201 +53,11 @@ for i in 0..15
         require inactive.active == 0 else 34
     endview
 done
-var domain:u64 = 0
-view mut book = market.book[0] as ClaimBook
-    require book.oracle == 3 else 34
-    require book.id > 0 else 34
-    let market_id:u64 = book.id
-    require book.life == 2 else 34
-    require book.raw == book.effective else 34
-    require book.funding_price == book.effective else 34
-    require book.asset_slot == market.last_slot else 34
-    require book.a_long == 1000000000000000 else 34
-    require book.a_short == book.a_long else 34
-    require book.k_long + book.k_short == 0 else 34
-    require book.k_long != 0 else 34
-    if book.k_long > 0
-        domain = 1
-    end
-    require is_zero(book.accrual) == 1 else 34
-    require is_zero(book.obligations) == 1 else 34
-    require is_zero(book.residual) == 1 else 34
-    require is_zero(book.spent) == 1 else 34
-    require book.budget_long + book.budget_short == market.insurance else 34
-    require book.count_long <= 1 else 34
-    require book.count_short <= 1 else 34
-    require book.weight_long == book.oi_long else 34
-    require book.weight_short == book.oi_short else 34
-    if book.count_long == 0
-        require book.weight_long == 0 else 34
-    else
-        require book.weight_long > 0 else 34
-    end
-    if book.count_short == 0
-        require book.weight_short == 0 else 34
-    else
-        require book.weight_short > 0 else 34
-    end
-    let blockers:u64 = book.count_long + book.count_short
-    if blockers == 2
-        require book.weight_long == book.weight_short else 34
-    end
-    view mut leg = portfolio.legs[0] as ClaimLeg
-        require u64(leg.active) == portfolio.bitmap else 34
-        require leg.adl == 1000000000000000 else 34
-        require is_zero(leg.pad) == 1 else 34
-        require is_zero(leg.residual) == 1 else 34
-        require is_zero(leg.tail) == 1 else 34
-        if leg.active == 1
-            require portfolio.valid == 1 else 34
-            require portfolio.certified_bitmap == 1 else 34
-            require portfolio.capital > 0 else 34
-            require leg.market_id == book.id else 34
-            require leg.asset_index == 0 else 34
-            require leg.weight > 0 else 34
-            require leg.weight <= 100000000000000 else 34
-            if leg.side == 0
-                require leg.quantity == i128(leg.weight) else 34
-                require leg.k == book.k_long else 43
-                require book.count_long == 1 else 34
-                require leg.weight == book.weight_long else 34
-                book.weight_long = 0
-                book.oi_long = 0
-                book.count_long = 0
-            else
-                require leg.side == 1 else 34
-                require leg.quantity == 0 - i128(leg.weight) else 34
-                require leg.k == book.k_short else 43
-                require book.count_short == 1 else 34
-                require leg.weight == book.weight_short else 34
-                book.weight_short = 0
-                book.oi_short = 0
-                book.count_short = 0
-            end
-            # One move from zero K, floor positive PnL and ceil the absolute loss.
-            if leg.k > 0
-                require profit > 0 else 34
-                require profit == leg.weight * u128(leg.k) / 1000000000000000000000 else 34
-            else
-                require profit == 0 else 34
-                require loss == ceil_charge(leg.weight, u128(0 - leg.k), 1000000000000000000000) else 34
-            end
-            leg.active = 0
-            leg.market_id = 0
-            leg.side = 0
-            leg.quantity = 0
-            leg.k = 0
-            leg.weight = 0
-        else
-            require is_zero(leg.active..quantity) == 1 else 34
-            require leg.k == 0 else 34
-            require leg.weight == 0 else 34
-            require portfolio.valid == 0 else 34
-            require portfolio.fee_slot == resolved_at else 34
-            if profit == 0
-                require portfolio.capital == 0 else 34
-            end
-        end
-    endview
-endview
-let remaining:u64 = blockers - portfolio.bitmap
-view mut tally = market.counts[0] as Tally
-    require tally.blockers == blockers else 34
-    require tally.materialized == 2 else 34
-    require is_zero(tally.stale_certificates..stale_accounts) == 1 else 34
-    tally.blockers = remaining
-endview
-portfolio.bitmap = 0
-portfolio.valid = 0
-portfolio.fee_slot = resolved_at
-# The first closer may only detach. Until both sides detach, no profit is payable.
+include "cycle_close_book.inc"
 var amount:u128 = portfolio.capital
 var consume:u128 = 0
-view mut claim = portfolio.domains[0] as Claim
-    require is_zero(claim.liens) == 1 else 34
-    if profit > 0
-        require profit == market.positive else 34
-        require loss == 0 else 34
-        require claim.id == market_id else 34
-        require u64(claim.domain) == domain else 34
-        require claim.face == face else 34
-        if remaining == 0
-            require portfolio.capital == market.total else 34
-            consume = face
-            amount = amount + profit
-            claim.domain = 0
-            claim.id = 0
-            claim.face = 0
-        else
-            amount = 0
-        end
-    else
-        require is_zero(claim.domain..face) == 1 else 34
-        if portfolio.capital > 0
-            require market.positive > 0 else 34
-            require loss >= market.positive else 34
-            require loss <= market.positive + 1 else 34
-        end
-    end
-endview
-for j in 0..31
-    require is_zero(portfolio, 2856 + j * 196, 196) == 1 else 34
-done
-var reserve_total:u128 = 0
-for d in 0..2
-    view mut credit = market.credits[d] as Credit
-        view mut bucket = market.reserves[d] as Reserve
-            require bucket.id == market_id else 34
-            require bucket.liened == 0 else 34
-            require bucket.impaired == 0 else 34
-            require bucket.earnings == 0 else 34
-            require bucket.fresh == credit.fresh else 34
-            require bucket.consumed == credit.spent else 34
-            require credit.spent == credit.receivable else 34
-            require is_zero(credit.liabilities) == 1 else 34
-            require credit.rate == scale else 34
-            require credit.exact == credit.bound else 34
-            require credit.exact <= bucket.fresh else 34
-            require bucket.fresh % scale == 0 else 34
-            if bucket.fresh > 0
-                require bucket.status == 1 else 34
-                require bucket.expiry > resolved_at else 34
-            else
-                if bucket.consumed == 0
-                    require bucket.status == 0 else 34
-                else
-                    require bucket.status == 2 else 34
-                end
-            end
-            if d == domain
-                require credit.exact == face else 34
-                if face != 0
-                    require credit.spent == 0 else 34
-                    require loss * scale <= bucket.fresh else 34
-                end
-                if consume != 0
-                    credit.bound = 0
-                    credit.exact = 0
-                    credit.fresh = credit.fresh - consume
-                    credit.spent = consume
-                    credit.receivable = consume
-                    credit.epoch = credit.epoch + 2
-                    bucket.fresh = bucket.fresh - consume
-                    bucket.consumed = consume
-                    if bucket.fresh == 0
-                        bucket.status = 2
-                    end
-                end
-            else
-                require credit.exact == 0 else 34
-                require credit.spent == 0 else 34
-            end
-            require bucket.fresh == credit.fresh else 34
-            reserve_total = reserve_total + bucket.fresh
-        endview
-    endview
-done
-require reserve_total == market.backing - consume else 34
+include "cycle_close_face.inc"
+include "cycle_close_reserves.inc"
 if consume != 0
     view mut balance = portfolio.history[0] as Balance
         balance.pnl = 0

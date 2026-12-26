@@ -1,0 +1,170 @@
+# The same instruction closes either a manual portfolio or a single authenticated pair.
+program cycle_close
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "trade_records.inc"
+include "spl_account.inc"
+record FirstTrade rules:opaque24 keys:opaque488 id:u64 retired:u64 life:u8 raw:u64 effective:u64 funding_price:u64 asset_slot:u64 a_long:u128 a_short:u128 accumulators:opaque192 oi_long:u128 oi_short:u128 count_long:u64 count_short:u64 obligations:opaque32 weight_long:u128 weight_short:u128 residual:opaque114 budget_long:u128 budget_short:u128 spent:opaque48
+record Position active:u8 asset_index:u32 market_id:u64 side:u8 quantity:i128 adl:u64 unused:opaque48 weight:u128 tail:opaque42
+record ExitBook oracle:u8 profile:opaque511 id:u64 retired:u64 life:u8 raw:u64 effective:u64 funding_price:u64 asset_slot:u64 a_long:u128 a_short:u128 k_long:i128 k_short:i128 f:opaque32 final_long:i128 final_short:i128 accrual:opaque64 final_b_long:u128 final_b_short:u128 oi_long:u128 oi_short:u128 count_long:u64 count_short:u64 obligations:opaque32 weight_long:u128 weight_short:u128 residual:opaque32 dust_long:u128 dust_short:u128 losses:opaque32 epoch_long:u64 epoch_short:u64 mode_long:u8 mode_short:u8 budget_long:u128 budget_short:u128 spent_long:u128 spent_short:u128 pending_long:u64 pending_short:u64
+include "cycle_close_accounts.inc"
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "cycle_close_config.inc"
+include "market_capacity.inc"
+include "cycle_close_contract.inc"
+require market.budget == market.insurance else 34
+require market.losses == 0 else 34
+require market.matured == 0 else 34
+require market.earnings == 0 else 34
+require market.credit_reserved == 0 else 34
+require is_zero(market, 2843, 144) == 1 else 34
+require is_zero(market, 1056, 2) == 1 else 34
+require is_zero(market, 1100, 90) == 1 else 34
+require is_zero(portfolio, 9053, 256) == 1 else 34
+require is_zero(portfolio, 9309, 102) == 1 else 34
+require portfolio.capital <= market.total else 34
+let scale:u128 = 1000000000000
+let face:u128 = market.positive * scale
+require market.ceiling == market.positive else 34
+require market.ceiling_num == face else 34
+require market.source_claims == face else 34
+require market.backing % scale == 0 else 34
+require market.vault == market.total + market.insurance + market.backing / scale else 34
+require market.vault == u128(custody.balance) else 34
+validate_pda authority
+include "unpack_user.inc"
+include "unpack_custody.inc"
+include "cycle_close_custody.inc"
+var amount:u128 = portfolio.capital
+if load8(market, 1190) == 3
+    require market.capacity == 1 else 34
+    view balances = portfolio.history[0] as Balance
+        require balances.pnl >= 0 else 34
+        require balances.reserved == 0 else 34
+        require is_zero(balances.other) == 1 else 34
+        let profit:u128 = u128(balances.pnl)
+        let loss:u128 = balances.settled
+    endview
+    require portfolio.bitmap <= 1 else 34
+    for i in 0..15
+        view inactive = portfolio.legs[i + 1] as ClaimLeg
+            require inactive.active == 0 else 34
+        endview
+    done
+    let from_exit:u64 = load64(market, 2183) + load64(market, 2191)
+    var consume:u128 = 0
+    var selected_domain:u64 = 0
+    var id:u64 = 0
+    if from_exit > 0
+        include "cycle_close_exit.inc"
+        selected_domain = domain
+        id = market_id
+    else
+        include "cycle_close_partial.inc"
+        if partial == 1
+            require loss * scale == market.backing else 34
+            for line in 0..32
+                require is_zero(portfolio, 2660 + line * 196, 196) == 1 else 34
+            done
+            view backing = market.credits[domain] as Credit
+                require backing.fresh == market.backing else 34
+                require backing.spent == 0 else 34
+            endview
+        else
+            include "cycle_close_face.inc"
+        end
+        selected_domain = domain
+        id = market_id
+    end
+    let domain:u64 = selected_domain
+    let market_id:u64 = id
+    include "cycle_close_reserves.inc"
+    if consume != 0
+        if from_exit > 0
+            # In addition to payment, the frozen leg first creates a claim.
+            view mut settled = market.credits[domain] as Credit
+                settled.epoch = settled.epoch + 1
+            endview
+            store64(market.epochs, 0, load64(market, 981) + 3)
+        else
+            view mut balance = portfolio.history[0] as Balance
+                balance.pnl = 0
+            endview
+            market.positive = 0
+            market.ceiling = 0
+            market.ceiling_num = 0
+            market.source_claims = 0
+            store64(market.epochs, 0, load64(market, 981) + 2)
+        end
+        market.backing = reserve_total
+    end
+else
+    require market.positive == 0 else 34
+    require is_zero(portfolio, 164, 176) == 1 else 34
+    for domain in 0..32
+        require is_zero(portfolio, 2660 + domain * 196, 196) == 1 else 34
+    done
+    require market.backing == 0 else 34
+    var mask:u64 = 0
+    var bit:u64 = 1
+    var removed:u64 = 0
+    for i in 0..16
+        view mut leg = portfolio.legs[i] as Position
+            require leg.adl == 1000000000000000 else 35
+            require is_zero(leg.unused) == 1 else 35
+            require is_zero(leg.tail) == 1 else 35
+            if leg.active == 0
+                require is_zero(leg.active..quantity) == 1 else 35
+                require leg.weight == 0 else 35
+            else
+                require leg.active == 1 else 35
+                let index:u64 = u64(leg.asset_index)
+                require index < load32(market, 498) else 35
+                require leg.weight > 0 else 35
+                require leg.weight <= 100000000000000 else 35
+                if index == 0
+                    view mut item = market.book[0] as FirstTrade
+                        include "cycle_close_slot.inc"
+                    endview
+                else
+                    view mut item = tail(market)[index - 1] as TradeSlot
+                        include "cycle_close_slot.inc"
+                    endview
+                end
+                leg.active = 0
+                leg.asset_index = 0
+                leg.market_id = 0
+                leg.side = 0
+                leg.quantity = 0
+                leg.weight = 0
+                mask = mask + bit
+                removed = removed + 1
+            end
+        endview
+        bit = bit * 2
+    done
+    require mask == portfolio.bitmap else 35
+    view mut tally = market.counts[0] as Tally
+        require tally.blockers >= removed else 30
+        tally.blockers = tally.blockers - removed
+    endview
+    portfolio.bitmap = 0
+    portfolio.valid = 0
+    portfolio.fee_slot = resolved_at
+end
+if amount != 0
+    require amount <= 18446744073709551615 else 24
+    let qty:u64 = u64(amount)
+    require custody.balance >= qty else 18
+    require user.balance <= 18446744073709551615 - qty
+    market.total = market.total - portfolio.capital
+    portfolio.capital = 0
+    market.vault = market.vault - amount
+    require market.vault == market.total + market.insurance + market.backing / scale else 34
+    invoke(spl,[write(custody),write(user),sign(authority)],[u8(3),u64(qty)])
+end
+accept

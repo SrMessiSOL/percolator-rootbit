@@ -24,31 +24,7 @@ include "engine_prefix.inc"
 include "capacity.inc"
 include "extended_config.inc"
 include "market_capacity.inc"
-require portfolio.magic == market.magic else 29
-require portfolio.header == 131088 else 32
-require portfolio.version == 1114113 else 26
-require portfolio.identity == portfolio.key else 26
-require portfolio.authority == owner.key else 25
-require market.mode == 1 else 17
-let resolved_at:u64 = load64(market, 1059)
-var now:u64 = clock_slot()
-if now < market.current
-    now = market.current
-end
-require market.current == resolved_at else 34
-if now - resolved_at < market.delay
-    require owner.is_signer == 1 else 44
-end
-require market.group == market.key else 26
-require portfolio.group == market.key else 26
-require portfolio.wallet == owner.key else 26
-require portfolio.incarnation != 0 else 34
-require portfolio.fee_slot <= resolved_at else 43
-require is_zero(market, 112, 16) == 1 else 34
-require market.locked == 0 else 17
-require market.stress == 0 else 17
-require market.stale == 0 else 17
-require market.captured == 0 else 17
+include "cycle_close_contract.inc"
 require market.total + market.insurance == market.vault else 34
 require market.budget == market.insurance else 34
 require market.losses == 0 else 34
@@ -93,34 +69,7 @@ for i in 0..16
             require leg.weight > 0 else 35
             require leg.weight <= 100000000000000 else 35
             view mut item = tail(market)[index] as TradeSlot
-                require item.id == leg.market_id else 35
-                require item.life == 2 else 35
-                require item.raw == item.effective else 35
-                require item.effective == item.funding_price else 35
-                require item.a_long == u128(leg.adl) else 35
-                require item.a_short == u128(leg.adl) else 35
-                require is_zero(item.rules) == 1 else 35
-                require is_zero(item.accumulators) == 1 else 35
-                require is_zero(item.obligations) == 1 else 35
-                require is_zero(item.residual) == 1 else 35
-                if leg.side == 0
-                    require leg.quantity == i128(leg.weight) else 35
-                    require item.count_long == 1 else 35
-                    require item.oi_long == leg.weight else 35
-                    require item.weight_long == leg.weight else 35
-                    item.oi_long = 0
-                    item.count_long = 0
-                    item.weight_long = 0
-                else
-                    require leg.side == 1 else 35
-                    require leg.quantity == 0 - i128(leg.weight) else 35
-                    require item.count_short == 1 else 35
-                    require item.oi_short == leg.weight else 35
-                    require item.weight_short == leg.weight else 35
-                    item.oi_short = 0
-                    item.count_short = 0
-                    item.weight_short = 0
-                end
+                include "cycle_close_slot.inc"
             endview
             leg.active = 0
             leg.asset_index = 0

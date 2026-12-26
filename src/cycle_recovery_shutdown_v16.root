@@ -1,0 +1,80 @@
+# Authorized UpdateAssetLifecycle, action 3. Freeze the current effective mark.
+program cycle_recovery_shutdown
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "crank_records.inc"
+input tag:u8 action:u8 asset:u16 hint:u64 initial_price:u64 insurance:pubkey operator:pubkey provider:pubkey oracle:pubkey
+account admin signer
+account market mut owned prefix ...MarketHeader
+require tag == 40 else 24
+require action == 3 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.mode == 0 else 17
+require market.group == market.key else 26
+require market.capacity <= 32 else 34
+let slots:u64 = load32(market, 498)
+let index:u64 = u64(asset)
+let now:u64 = clock_slot()
+require hint != 0 else 24
+require initial_price == 0 else 24
+require market.delay != 0 else 24
+require market.stale_slots != 0 else 17
+if now >= market.good_slot
+    require now - market.good_slot < market.stale_slots else 38
+end
+require index < slots else 24
+if market.admin == admin.key
+    require is_zero(market, 16, 32) == 0 else 25
+else
+    # The cold asset admin follows the feed arrays, distinct from backing and oracle.
+    let authority:u64 = 1190 + index * 1797 + 368
+    require key_matches(market, authority, admin) == 1 else 25
+    require is_zero(market, authority, 32) == 0 else 25
+end
+require now >= market.current else 80
+var changed:u8 = 0
+var frozen:u64 = 0
+view mut item = tail(market)[index] as CrankAsset
+    require item.id == index + 1 else 34
+    if item.life != 5
+        require item.life == 2 else 17
+        if item.mode != 0
+            require item.mode == 3 else 17
+        end
+        require is_zero(item.flags) == 1 else 34
+        require item.effective > 0 else 81
+        require item.effective <= 1000000000000 else 81
+        require item.raw == item.effective else 17
+        require item.target == item.effective else 17
+        require item.funding_price == item.effective else 17
+        frozen = item.effective
+        item.life = 5
+        item.mark = frozen
+        item.last_mark = now
+        item.target = frozen
+        item.published = 0
+        item.good_slot = now
+        changed = 1
+    end
+endview
+if changed == 1
+    store64(market.epochs, 0, load64(market, 981) + 1)
+    store64(market.epochs, 8, load64(market, 989) + 1)
+    if index == 0
+        market.good_slot = now
+        view mut mirror = market.settings[0] as Wrapper
+            mirror.oracle_mode = 0
+            mirror.mark = frozen
+            mirror.last_mark = now
+            mirror.target = frozen
+            mirror.published = 0
+        endview
+    end
+end
+accept

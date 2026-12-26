@@ -113,10 +113,15 @@ def main(combined=None):
     suite = Transcript(v, combined or recipe, reference_only)
     bootstrap = suite.image if combined else (v.original or opening.build(
         rust_transfers=True, joined=True, dynamic_market=True, multislot=True, positions=True))
+    replay(v, suite, bootstrap)
+    suite.finish(RUST_TRANSCRIPT, reference_only)
+
+
+def replay(v, suite, bootstrap):
 
     def prepare(state, ops):
         receipt = v.execute(bootstrap, state, ops, [v.signer, v.peer])
-        if combined and suite.compare:
+        if suite.compare and bootstrap == suite.image:
             ref = v.execute(v.original, state, ops, [v.signer, v.peer])
             assert receipt[:-1] == ref[:-1], "bootstrap differs from Rust"
         assert receipt[1] is None, receipt[1]
@@ -152,7 +157,6 @@ def main(combined=None):
                 assert all(step[k] == nxt[k] for k in nxt if k != v.PAYER)
             assert opening.value(step[v.market].data, 781) == 0
             assert opening.value(step[v.market].data, 941, 8) == 0
-    suite.finish(RUST_TRANSCRIPT, reference_only)
 
 
 if __name__ == "__main__":

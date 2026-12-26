@@ -3,8 +3,9 @@
 The guarded build handles **9 of 50 tags (18%)**. The experimental
 `--positions --rust-transfers` build handles **12 of 50 (24%)**, including
 those nine. The [lifecycle build](../tests/check_lifecycle.py) adds the
-two settlement routes for 14 tags. The union of the bounded experiments covers **19 of 50 tags
-(38%)**. This measures dispatch coverage only. A tag can have a handler
+two settlement routes for 14 tags. The [economic program](ECONOMIC_CYCLE.md)
+links **21 of 50 tags (42%)** in one image. This measures dispatch
+coverage only. A tag can have a handler
 and still differ from Rust on valid inputs, errors or compute limits.
 
 Count the distinct numeric arms in the [pinned Rust decoder](https://github.com/aeyakovenko/percolator-prog/blob/da64be639168b496833dd4c701607a94fcb06b6c/src/v16_program.rs#L2683-L2942).
@@ -12,7 +13,8 @@ The source matches the [recorded SHA-256](../tests/check_v16_attribution_rust.py
 after LF normalization. Compare that set with `ROUTES` and the additions in
 [`link_recipe`](../tests/check_v16_integrated.py) and the recipes for
 [marks](../tests/check_crank.py), [observations](../tests/check_observations.py),
-[reserves](../tests/check_claims.py) and [settlement](../tests/check_settlement.py).
+[reserves](../tests/check_claims.py), [settlement](../tests/check_settlement.py)
+and [recovery](../tests/check_cycle_recovery.py).
 Tag 9 takes two account lists
 but counts once. Opening, increasing, reducing, closing and reversing a
 position all use tag 6.
@@ -24,21 +26,23 @@ position all use tag 6.
 | Experimental additions | 0 InitMarket, 1 InitPortfolio, 6 TradeNoCpi |
 | Crank and price sources | 5 PermissionlessCrank, 34 ConfigureHybridOracle, 62 ConfigureAuthMark, 63 PushAuthMark |
 | Resolution, reserves and payout | 19 ResolveMarket, 24 TopUpBackingBucket, 30 CloseResolved |
+| Shutdown and recovery | 40 UpdateAssetLifecycle (action 3 only), 43 ForfeitRecoveryLeg |
 
 The [combined keeper](OBSERVATIONS.md) uses tag 5 for an [active leg](ACTIVE.md),
 two flat observations and [liquidation or recovery](DISTRESS.md).
 [Positive payout](CLAIMS.md) extends tag 30. Count each tag once across profiles.
-The two new tags are restricted to a single external feed and a five-account
-reserve deposit respectively. No single ELF covers all 19 tags.
+The [single ELF](../tests/check_economic.py) keeps the single external feed
+and five-account reserve deposit restrictions. Four tag 5 layouts and
+two tag 9 layouts bring the number of handlers to 25.
 
-## 31 tags without a handler
+## 29 tags without a handler
 
 | Area | Count | Rust tags |
 |---|---:|---|
 | Matcher, CPI and batch trades | 4 | 10, 66, 67, 68 |
 | Portfolio and market closure and PnL | 5 | 8, 13, 28, 39, 46 |
-| Oracles and asset lifecycle | 5 | 35, 36, 40, 64, 69 |
-| Backing, insurance and recovery | 10 | 41, 42, 43, 44, 45, 50, 52, 53, 56, 57 |
+| Oracles and asset lifecycle | 4 | 35, 36, 64, 69 |
+| Backing, insurance and recovery | 9 | 41, 42, 44, 45, 50, 52, 53, 56, 57 |
 | Authorities, fees and base currencies | 7 | 32, 48, 51, 55, 60, 61, 65 |
 
 ## What the tests establish

@@ -1,0 +1,36 @@
+# Permissionless keeper after a completed refresh. One failing leg and one peer.
+program cycle_recovery_crank
+checked integers
+include "extended_records.inc"
+include "trade_records.inc"
+include "cycle_recovery_records.inc"
+include "cycle_recovery_pending_book.inc"
+# q <= 10^9 and mark <= 10^8 constrain this product and all fee products to u64.
+fn quoted(q:u64, px:u64) -> u64 = (q * px + 999999) / 1000000
+input tag:u8 reported_slot:u64 observations:u8
+account caller
+account market mut owned prefix ...DistressMarket
+account portfolio mut owned prefix ...DistressAccount
+require tag == 5 else 24
+require observations == 0 else 51
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+if market.stale_slots != 0
+    include "cycle_recovery_expiry.inc"
+else
+    include "cycle_recovery_distress.inc"
+                    include "distress_expiry.inc"
+                else
+                    require market.current == clock_slot() else 46
+                    require book.pending_long == 0 else 17
+                    require book.pending_short == 0 else 17
+                    if portfolio.deficit > 0
+                        include "distress_search.inc"
+                        include "distress_apply.inc"
+    include "cycle_recovery_finish.inc"
+end
+accept

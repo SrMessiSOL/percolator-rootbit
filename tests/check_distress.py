@@ -49,7 +49,7 @@ def crank(v, reported=0, caller=None):
                          signed=[caller or v.owner])
 
 
-def generate(v, spec):
+def history(v, spec):
     size, prices, mm, im, move, fee, cap, chunk, floor = spec
     marks.v = v
     state = v.address_data(1)
@@ -67,6 +67,11 @@ def generate(v, spec):
         target = v.portfolio if i == len(prices) else marks.THIRD
         steps += [([marks.mark(63, price, hint=i)], [v.signer], i),
                   ([marks.crank(target=target, hint=i)], [], i)]
+    return state, steps
+
+
+def generate(v, spec):
+    state, steps = history(v, spec)
     for group, signers, slot in steps:
         state, err, *_ = v.execute(v.original, state, group, signers, slot)
         assert err is None, (spec, slot, err)

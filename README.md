@@ -1,13 +1,21 @@
 # Percolator on Rootbit
 
 The [coverage inventory](reports/COVERAGE.md) counts 9 of 50 V16 instruction
-tags in the guarded profile, 12 in the position build and 19 across the
-experimental builds. This is partial instruction coverage.
+tags in the guarded profile, 12 in the position build and **21 in one
+[experimental economic program](reports/ECONOMIC_CYCLE.md)**. This
+counts dispatch coverage only.
 The [CU policy](reports/CU_EQUIVALENCE.md) keeps eight historical differences
 visible. [Local write checks](reports/WRITE_FRAMES.md) cover the standalone
 handlers that change runtime-sized regions.
 
 ## Market lifecycle experiments
+
+Run `python -I tests/check_economic.py --emit percolator-cycle.so` with
+the [pinned compiler and local VM](reports/ECONOMIC_CYCLE.md#reproduce).
+One image handles up to 14 simultaneous positions, asset shutdown,
+settlement, liquidation and entry into recovery. The latter two paths
+use one instrument. The suite checks 926 transactions against Rust
+receipts. The guarded default stays unchanged.
 
 The [keeper program](reports/OBSERVATIONS.md) dispatches zero, one and two
 observations on tag 5. A mark push, [active position refresh](reports/ACTIVE.md)

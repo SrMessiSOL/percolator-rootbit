@@ -1,0 +1,108 @@
+# V16 one-observation crank with a live single-leg or empty target.
+program cycle_active
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "crank_records.inc"
+include "trade_records.inc"
+include "active_records.inc"
+input tag:u8 requested:u64 count:u8 asset:u16 oracle_accounts:u8
+account keeper
+account market mut owned prefix ...MarketHeader
+account portfolio mut owned prefix ...PairAccount
+require tag == 5 else 24
+require count == 1 else 51
+include "market_checks.inc"
+include "market_capacity.inc"
+include "active_common.inc"
+if portfolio.bitmap == 0
+    include "crank_guard.inc"
+else
+    include "active_solvency.inc"
+    include "cycle_solvency.inc"
+end
+include "active_limits.inc"
+require load8(market, 1191 + selected * 1797) == u64(oracle_accounts) else 24
+require oracle_accounts == 0 else 52
+require portfolio.magic == market.magic else 29
+require portfolio.header == 131088 else 32
+require portfolio.version == 1114113 else 26
+require portfolio.group == market.key else 26
+require portfolio.identity == portfolio.key else 26
+require portfolio.incarnation != 0 else 26
+if portfolio.bitmap == 0
+    include "active_empty.inc"
+else
+include "active_position.inc"
+end
+include "active_accrual.inc"
+if portfolio.bitmap == 0
+    portfolio.equity = i128(portfolio.capital)
+else
+    var debt:u128 = 0
+    include "active_realize.inc"
+        # Apply identical signed rounding separately to price and funding.
+        var price_flow:i128 = 0
+        var funding_flow:i128 = 0
+        for component in 0..2
+            var delta:i128 = 0
+            if component == 0
+                delta = k - position.k
+            else
+                delta = f - position.f
+            end
+            let amount:i128 = realized(quantity, delta, denominator)
+            if component == 0
+                price_flow = amount
+            else
+                funding_flow = amount
+            end
+        done
+    include "active_ledger.inc"
+            if debit > portfolio.capital
+                # A fresh one-leg liquidation can consume at most principal.
+                require old_loss == 0 else 17
+                require market.backing == 0 else 17
+                require market.positive == 0 else 17
+                require funding_flow == 0 else 17
+                debt = debit - portfolio.capital
+                debit = portfolio.capital
+                ledger.pnl = 0 - i128(debt)
+            end
+    include "active_flows.inc"
+    let old_backing:u128 = market.vault - market.insurance - market.total
+    let claim:u128 = old_pnl + gain
+    if claim > 0
+        require old_pnl == market.positive else 34
+    else
+        if old_loss != old_backing
+            require old_loss == 0 else 34
+            require market.positive == 0 else 34
+            if flow == 0
+                # Zero-credit rounding after the peer crystallized one atom.
+                side_domain = 1 - side
+            else
+                # A fresh provider deposit on the side that incurs the loss.
+                # active_credit reconciles both domain balances and epochs.
+                require flow < 0 else 34
+                require load64(market, 981) == 1 else 34
+            end
+        end
+    end
+    include "active_source.inc"
+    include "active_limits_credit.inc"
+    include "active_credit_guard.inc"
+    include "active_credit.inc"
+    include "active_credit_finish.inc"
+    include "active_certificate.inc"
+    if debt > 0
+        require portfolio.capital == 0 else 34
+        require claim == 0 else 34
+        portfolio.equity = 0 - i128(debt)
+        portfolio.deficit = debt
+        market.losses = 1
+        market.locked = 1
+    end
+end
+portfolio.valid = 1
+accept

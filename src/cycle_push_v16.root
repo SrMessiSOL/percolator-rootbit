@@ -1,0 +1,53 @@
+program cycle_push
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "crank_records.inc"
+include "auth_mark_input.inc"
+require tag == 63 else 24
+require price > 0 else 43
+require price <= 1000000000000 else 43
+include "market_checks.inc"
+include "market_capacity.inc"
+include "active_common.inc"
+include "active_limits.inc"
+if market.backing == 0
+    include "crank_guard.inc"
+else
+    # A single live, unencumbered provider deposit may precede the first
+    # mark. No price publication can alter the deposited amount or expiry.
+    require selected == 0 else 17
+    require market.capacity == 1 else 17
+    include "active_solvency.inc"
+    include "cycle_solvency.inc"
+    require market.positive == 0 else 17
+    require load64(market, 981) == 1 else 17
+    require is_zero(market, 2843, 144) == 1 else 34
+    var funded:u128 = 0
+    for domain in 0..2
+        let reserve:u64 = 2649 + 97 * domain
+        let credit:u64 = 2281 + 184 * domain
+        let stored:u128 = load128(market, reserve + 8)
+        require load64(market, reserve) == 1 else 34
+        require is_zero(market, reserve + 24, 64) == 1 else 34
+        require is_zero(market, credit, 32) == 1 else 34
+        require load128(market, credit + 32) == stored else 34
+        require is_zero(market, credit + 48, 112) == 1 else 34
+        require load128(market, credit + 160) == 1000000000000 else 34
+        if stored != 0
+            require stored == market.backing else 34
+            require load64(market, credit + 176) == 1 else 34
+            require load64(market, reserve + 88) > now else 17
+            require load8(market, reserve + 96) == 1 else 34
+        else
+            require load64(market, credit + 176) == 0 else 34
+            require is_zero(market, reserve + 88, 9) == 1 else 34
+        end
+        funded = funded + stored
+    done
+    require funded == market.backing else 34
+end
+include "auth_mark_profile.inc"
+    require profile.mode == 3 else 25
+    require now >= profile.last_mark else 35
+include "auth_mark_store.inc"

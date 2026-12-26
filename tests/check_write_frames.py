@@ -35,6 +35,13 @@ EXPECTED = {
     "configure_hybrid_v16": (25, 0),
     "pair_crank_v16": (8, 0),
     "single_crank_v16": (8, 0),
+    "cycle_trade_v16": (18, 0),
+    "cycle_push_v16": (5, 0),
+    "cycle_active_v16": (38, 0),
+    "cycle_close_v16": (10, 0),
+    "cycle_recovery_shutdown_v16": (6, 0),
+    "cycle_recovery_forfeit_v16": (24, 0),
+    "cycle_recovery_crank_v16": (48, 0),
 }
 
 

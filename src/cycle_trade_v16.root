@@ -1,0 +1,114 @@
+# Paired execution before mark or funding accrual, with mixed manual and authenticated books.
+program cycle_trade
+checked integers
+include "cycle_trade_basis.inc"
+include "extended_records.inc"
+include "market_header.inc"
+include "trade_records.inc"
+include "crank_records.inc"
+include "trade_signers.inc"
+include "cycle_trade_accounts.inc"
+include "market_checks.inc"
+include "market_capacity.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+require market.mode == 0 else 17
+require market.group == market.key else 26
+require market.stale_slots == 0 else 17
+# No previous loss or counterparty backing. A third materialized account
+# can coexist with the matched pair only when all balances still reconcile.
+require is_zero(market, 797, 128) == 1 else 34
+require market.losses == 0 else 34
+require market.last_slot == market.current else 34
+require is_zero(market, 1056, 2) == 1 else 17
+require load16(market, 440) == 0 else 34
+require load16(market, 446) == 0 else 34
+view config = market.config[0] as Engine
+    let active_count:u64 = u64(config.slots)
+    require active_count == u64(config.max_assets) else 34
+    require active_count <= 14 else 34
+    let im_rate:u128 = u128(config.im_bps)
+    let mm_rate:u128 = u128(config.mm_bps)
+    let im_min:u128 = config.im_floor
+    let mm_min:u128 = config.mm_floor
+endview
+let selected:u64 = u64(asset)
+require selected < active_count else 24
+include "trade_identity.inc"
+require market.current == clock_slot() else 17
+require a.fee_slot == market.current else 17
+require b.fee_slot == market.current else 17
+require a.incarnation != 0 else 34
+require b.incarnation != 0 else 34
+require a.incarnation != b.incarnation else 34
+require market.total == a.capital + b.capital else 34
+require market.total + market.insurance == market.vault else 34
+require market.vault <= 10000000000000000 else 34
+require market.budget == market.insurance else 34
+# All active books must be at the same price as their configured mark.
+var assigned:u128 = 0
+var occupied:u64 = 0
+for slot_index in 0..active_count limit 14
+    view profile = tail(market)[slot_index] as CrankAsset
+        require is_zero(profile.flags) == 1 else 34
+        require profile.target == profile.effective else 34
+        require profile.mark == profile.target else 34
+        require profile.published == 0 else 34
+        require profile.min_fee == 0 else 34
+        require profile.last_mark == market.current else 34
+        require profile.good_slot == market.current else 34
+        if profile.mode == 3
+            require profile.halflife == 0 else 34
+        else
+            require profile.mode == 0 else 34
+            require profile.halflife == 600 else 34
+        end
+        if slot_index == 0
+            view mirror = market.settings[0] as Wrapper
+                require mirror.oracle_mode == profile.mode else 34
+                require mirror.mark == profile.mark else 34
+                require mirror.last_mark == profile.last_mark else 34
+                require mirror.halflife == profile.halflife else 34
+                require mirror.target == profile.target else 34
+                require mirror.published == profile.published else 34
+            endview
+            require market.good_slot == profile.good_slot else 34
+        end
+    endview
+    view item = tail(market)[slot_index] as TradeSlot
+        require item.id == slot_index + 1 else 34
+        require item.retired == 0 else 34
+        require item.life == 2 else 34
+        require item.effective == item.raw else 34
+        require item.effective == item.funding_price else 34
+        require item.effective > 0 else 34
+        require item.effective <= 1000000000000 else 34
+        require item.asset_slot == market.current else 34
+        require item.a_long == 1000000000000000 else 34
+        require item.a_short == 1000000000000000 else 34
+        require is_zero(item.accumulators) == 1 else 34
+        require is_zero(item.spent) == 1 else 34
+        assigned = assigned + item.budget_long + item.budget_short
+        if item.count_long == 0
+            require is_zero(item.oi_long..residual) == 1 else 34
+        else
+            require item.count_long == 1 else 34
+            require item.count_short == 1 else 34
+            require is_zero(item.obligations) == 1 else 34
+            require is_zero(item.residual) == 1 else 34
+            occupied = occupied + 1
+        end
+    endview
+done
+require assigned == market.budget else 34
+include "position_pair.inc"
+include "trade_certificate.inc"
+include "cycle_trade_certified.inc"
+include "trade_amount.inc"
+include "cycle_trade_risk.inc"
+view mut tally = market.counts[0] as Tally
+    require tally.materialized >= 2 else 34
+    require tally.materialized <= 3 else 34
+include "cycle_trade_update.inc"

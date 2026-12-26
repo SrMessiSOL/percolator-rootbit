@@ -269,7 +269,7 @@ def boundaries(v, suite):
                         assert opening.value(state[v.market].data, 893) == SCALE
 
 
-def controls(v, image):
+def controls(v, image, *, checks_backing_on_push=False):
     """Outside the transcript, unsupported state must not commit any writes."""
     start = crank.deserialize(json.loads(crank.SEEDS.read_text())["balanced"])
     valid = crank.crank(target=v.portfolio)
@@ -296,7 +296,8 @@ def controls(v, image):
         bad = {**start, key: v.patch(start[key], offset, data)}
         _, err, _, _, inner, _ = v.execute(image, bad, [push, valid], [v.signer], 1)
         code = 21 if key == v.portfolio and offset == 8980 else 14
-        assert err == f"TransactionErrorInstructionError((2, Tagged(InstructionErrorCustom({code}))))", (
+        index = 1 if checks_backing_on_push and key == v.market and offset == 893 else 2
+        assert err == f"TransactionErrorInstructionError(({index}, Tagged(InstructionErrorCustom({code}))))", (
             key, offset, err)
         assert not inner
     # Preserve the total backing but attribute it to the wrong domain.
