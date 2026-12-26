@@ -55,6 +55,9 @@ budget controls outside the historical denominator.
 
 ## Budget decision
 
+See the [compute-limit policy](CU_EQUIVALENCE.md) for the executable
+classification, the independent ticket control and the rebuilt receipts.
+
 Strict comparison uses the original signed transaction. Require the same
 commit, error and failing instruction index. Both rejections with different
 effects or invocation histories remain differences. Logs and CU counts are
@@ -98,7 +101,7 @@ python -I tests/fee_oracle/check_plans.py build build/integrated-3b80266ad0a3/pe
 ~~~
 
 The [workflow](../.github/workflows/develop.yml) uses the frozen compiler
-and runtime. It runs six independent budget tests. It compiles both
+and runtime. It runs ten independent budget tests. It compiles both
 images, executes 678 transfer and 110 budget controls per image and
 checks the exact mismatch coordinates, acceptance or error and expected
 account effects. It also replays 288 mixed prefixes per image with
@@ -116,14 +119,13 @@ The compressed inputs are synthetic LiteSVM accounts. The digests
 include transaction bytes, status, account images, ordered inner calls
 and fees. Mixed prefixes also include CPI depth. To regenerate into a
 **new** directory for review, use the command below, then compare the
-three rust-* fixtures. Nothing in CI updates them. Check digests and
+four rust-* fixtures. Nothing in CI updates them. Check digests and
 differences against a fresh live replay before accepting new expectations.
 
 ~~~sh
 python -I tests/check_frozen.py --capture build build/review-reference
 ~~~
 
-The workflows are prepared locally. They have not run on GitHub.
 For the [new compiler](JOINED.md), use the same two checks with
 `--joined` added only to check_frozen.py. The local compiler suite
 passed 347 tests and retained 53 binary fixtures. Its independent

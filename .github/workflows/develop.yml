@@ -1,7 +1,7 @@
 name: V16 reference regressions
 on:
   push:
-    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading]
+    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 80dc9171bcb5b9458848ef69276fa6fd2d1fc605
+          ref: f2acc1285eff1ca4094a5956d1332cdcb094d071
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -83,7 +83,13 @@ jobs:
           python-version: '3.13'
       - name: Install pinned VM
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/litesvm.lock
+      - name: Install pinned solver and check each standalone dynamic write
+        run: |
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock
+          python -I port/tests/check_write_frames.py
       - name: Check sparse slot reuse in an independent lighting program
         run: python -I port/tests/check_slot_reuse.py
+      - name: Check compute limits in an independent ticket registry
+        run: python -I port/tests/check_ticket_budget.py
       - name: Replay position changes, opening trades, budget boundaries and mixed prefixes
         run: python -I port/tests/check_positions.py

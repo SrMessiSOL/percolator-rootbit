@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from budget_compat import compare_limits, Plan, metered_failure
+from budget_compat import assess, compare_limits, Plan, Verdict, metered_failure
 
 EXHAUSTED = "TransactionErrorInstructionError((0, Fieldless(ComputationalBudgetExceeded)))"
 ABORTED = "TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))"
@@ -23,6 +23,45 @@ def slow(limit):
 
 
 class BudgetPolicy(unittest.TestCase):
+    def test_receipts_track_cost_without_excusing_different_commit_decisions(self):
+        exact = result(None, units=200000)
+        generic = result(None, ABORTED, units=200000, state=0)
+        explicit = slow(None)
+        for failure, code in ((generic, "ProgramFailedToComplete"),
+                              (explicit, "ComputationalBudgetExceeded")):
+            self.assertEqual(assess(failure, fast(None), 200000),
+                             Verdict(False, code, None, -80000))
+            self.assertEqual(assess(fast(None), failure, 200000),
+                             Verdict(False, None, code, 80000))
+            self.assertEqual(assess(failure, failure, 200000),
+                             Verdict(True, code, code, 0))
+        self.assertFalse(assess(generic, explicit, 200000).strict)
+        self.assertEqual(assess(exact, fast(None), 200000), Verdict(True, None, None, -80000))
+
+    def test_failure_instruction_state_and_calls_are_observable(self):
+        original = result(None, ABORTED, state=0, cpi=(2, 3), units=200000)
+        for replacement in (dict(error=ABORTED.replace("((0,", "((1,")),
+                            dict(state=1), dict(cpi=(3, 2))):
+            altered = dict(error=ABORTED, state=0, cpi=(2, 3), units=200000)
+            altered.update(replacement)
+            other = result(None, **altered)
+            self.assertFalse(assess(original, other, 200000).strict)
+            self.assertEqual(compare_limits(lambda _: original, lambda _: other), Plan("different"))
+
+    def test_malformed_meter_and_partial_abort_cannot_trigger_rebuild(self):
+        for units in (-1, True, 200001, 200000.0):
+            with self.assertRaises(ValueError):
+                assess(result(None, units=units), fast(None), 200000)
+        for error in (ABORTED, EXHAUSTED, "Custom(11)"):
+            self.assertEqual(compare_limits(fast, lambda n: result(n, error, units=199999)),
+                             Plan("different"))
+
+    def test_rebuilt_messages_must_bind_distinct_limits_and_state(self):
+        for fake in (lambda _: result(1400000), lambda n: result(n, state=2)):
+            self.assertEqual(compare_limits(lambda n: slow(n) if n is None else fake(n),
+                                            lambda n: fast(n) if n is None else fake(n),
+                                            effects=lambda _: ()), Plan("blocked"))
+
     def test_equal_observations_ignore_cost(self):
         self.assertEqual(compare_limits(fast, slow, limit=300000), Plan("equal"))
         self.assertEqual(compare_limits(slow, slow), Plan("same rejection"))
@@ -37,6 +76,9 @@ class BudgetPolicy(unittest.TestCase):
                              Plan("different"))
         self.assertIsNone(metered_failure(result(None, ABORTED, units=199999), 200000))
         self.assertIsNone(metered_failure(result(None, EXHAUSTED + "x", units=200000), 200000))
+        for malformed in ("00", "256", "-1", "٠"):
+            error = EXHAUSTED.replace("((0,", f"(({malformed},")
+            self.assertIsNone(metered_failure(result(None, error, units=200000), 200000))
 
     def test_ceiling_and_invalid_limits(self):
         def failure(n):
@@ -57,7 +99,7 @@ class BudgetPolicy(unittest.TestCase):
                                         lambda n: fast(None)), Plan("blocked"))
 
     def test_same_wire_and_fee_required_inside_each_pair(self):
-        for mismatch in (result(1), result(None, fee=2)):
+        for mismatch in (result(1, units=120000), result(None, fee=2, units=120000)):
             with self.assertRaises(ValueError):
                 compare_limits(fast, lambda n: mismatch)
 

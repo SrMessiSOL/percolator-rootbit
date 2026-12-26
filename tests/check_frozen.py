@@ -12,11 +12,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from check_v16_integrated import build, edge_inputs, load_tests
 from check_v16_contract import ORIGINAL, aggregate_cases, cases, expected_accounts, inputs
-from transfer_vm import Account, run
+from transfer_vm import Account, resolved, run
+from budget_compat import MAXIMUM, Plan, assess, compare_limits
 
 FIXTURES = HERE.parent / "fixtures"
 GUARDED = "fe241167255bc449bb13b4f7ab3455c3909dbdf0cd8ad56fe335cd6a6187819f"
 COMPAT = "3b80266ad0a3376f8b2129023a701fbe52393a98983b934123889281d513a522"
+# Reviewed proposed budgets in BEHAVIOR.md, separate from the historical corpus.
+REBUILT = {("span-109", 3): 252700, ("span-109", 4): 253389,
+           ("span-139", 3): 314505, ("span-139", 4): 315193}
 
 
 def vectors(states):
@@ -29,7 +33,12 @@ def vectors(states):
 
 def observe(binary, key, state, flag):
     _, _, tag, amount, limit = key
-    accounts, error, (inner, wire, fee), cu = run(binary, state, tag, amount, flag, limit=limit)
+    return fingerprint(key, state, flag, run(binary, state, tag, amount, flag, limit=limit))
+
+
+def fingerprint(key, state, flag, receipt):
+    _, _, tag, amount, _ = key
+    accounts, error, (inner, wire, fee), cu = receipt
     expected = state if error else expected_accounts(state, tag, amount)
     assert accounts == expected, ("post-state", key)
     # Hash the same fields as the live comparison. CU stays outside equivalence.
@@ -38,6 +47,38 @@ def observe(binary, key, state, flag):
               [(i.program_id_index, bytes(i.accounts).hex(), bytes(i.data).hex()) for i in inner])
     digest = sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
     return digest, error, cu
+
+
+def budget_check(binary, key, state, records):
+    """Open the frozen Rust receipt only if every observed field hashes back to it."""
+    _, name, tag, amount, initial = key
+    memo = {}
+
+    def candidate(limit):
+        if limit not in memo:
+            memo[limit] = run(binary, state, tag, amount, limit=limit)
+        return memo[limit]
+
+    def reference(limit):
+        k = (*key[:4], limit)
+        digest, units = records[k]
+        after, error, (inner, wire, fee), _ = candidate(limit)
+        assert error is None, (k, error)
+        if limit == initial:
+            index = int(limit is not None)
+            code = "ComputationalBudgetExceeded" if name == "span-109" else "ProgramFailedToComplete"
+            error = f"TransactionErrorInstructionError(({index}, Fieldless({code})))"
+            after, inner = state, []
+        receipt = (after, error, (inner, wire, fee), units)
+        assert fingerprint(k, state, "", receipt)[0] == digest, ("Rust receipt", k)
+        return receipt
+
+    result = assess(reference(initial), candidate(initial), initial or 200000)
+    assert not result.strict and result.reference_meter and result.delta_cu < 0
+    plan = compare_limits(reference, candidate, limit=initial, effects=resolved)
+    expected = Plan("blocked") if initial == MAXIMUM else Plan("rebuild", REBUILT[name, tag])
+    assert plan == expected, (key, plan)
+    return result.reference_meter, plan.action
 
 
 def mixed(binary, snapshots=None):
@@ -98,11 +139,20 @@ def capture(directory, destination):
         digest, _, cu = observe(original, key, state, flag)
         lines.append(json.dumps([*key, digest, cu], separators=(",", ":")))
     assert len(lines) == 788
+    rebuilt = []
+    for name, tag, limit, state in edge_inputs(states["insured"]):
+        if limit is None and (name, tag) in REBUILT:
+            key = ("edges", name, tag, 7, REBUILT[name, tag])
+            digest, error, cu = observe(original, key, state, "")
+            assert error is None
+            rebuilt.append(json.dumps([*key, digest, cu], separators=(",", ":")))
+    assert len(rebuilt) == 4
     prefixes = mixed(original)
     destination.mkdir()
     (destination / "rust-prefixes.json").write_text(json.dumps(prefixes, indent=2) + "\n", newline="\n")
     (destination / "rust-states.json").write_text(json.dumps(data, indent=2) + "\n", newline="\n")
     (destination / "rust-observations.jsonl").write_text("\n".join(lines) + "\n", newline="\n")
+    (destination / "rust-rebuilt.jsonl").write_text("\n".join(rebuilt) + "\n", newline="\n")
 
 
 def regression(compat, joined=False, dynamic_market=False):
@@ -122,6 +172,13 @@ def check_observations(binary, compat, profile):
     states = {name: [Account.from_bytes(zlib.decompress(b64decode(a, validate=True)))
                      for a in accounts] for name, accounts in data.items()}
     lines = (FIXTURES / "rust-observations.jsonl").read_text().splitlines()
+    rebuilt = (FIXTURES / "rust-rebuilt.jsonl").read_text().splitlines()
+    records = {}
+    for line in lines + rebuilt:
+        *key, digest, units = json.loads(line)
+        records[tuple(key)] = (digest, units)
+    assert len(rebuilt) == 4 and len(records) == 792
+    outcomes = Counter()
     observed = set()
     counts = Counter()
     # Match the exact original mismatch set, never a quota of allowed failures.
@@ -143,11 +200,16 @@ def check_observations(binary, compat, profile):
             assert actual != digest and error == known[key], (key, error)
             if key[0] == "edges":
                 assert cu < ref_cu == (key[4] or 200000), key
+                outcomes[budget_check(binary, key, state, records)] += 1
             counts[key[0]] += 1
         else:
             assert actual == digest, ("Rust mismatch", key, error)
             counts["strict"] += 1
     assert len(observed) == 788 and counts["strict"] == 788 - len(known)
+    assert outcomes == {("ComputationalBudgetExceeded", "rebuild"): 2,
+                        ("ProgramFailedToComplete", "rebuild"): 2,
+                        ("ProgramFailedToComplete", "blocked"): 4}, outcomes
+    print(profile, "strict differences by VM status and separate simulation", dict(outcomes))
     print(profile, dict(counts), "out of", len(observed))
     mixed(binary, json.loads((FIXTURES / "rust-prefixes.json").read_text()))
 

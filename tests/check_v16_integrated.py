@@ -401,19 +401,26 @@ def edge_inputs(initial):
 
 
 def check_edges(binary, directory):
+    from collections import Counter
+    from budget_compat import assess
+
     rows = []
+    evidence = Counter()
     initial = dict(extended.history(2))["insured"]
     for label, tag, budget, state in edge_inputs(initial):
         a, b = (v.run(e, state, tag, 7, limit=budget) for e in (v.original, binary))
-        assert a[2][1:] == b[2][1:]
+        verdict = assess(a, b, budget or 200000)
+        if not verdict.strict:
+            evidence[verdict.reference_meter, verdict.candidate_meter] += 1
         rows.append((label, tag, budget or 200000, a[1], b[1], a[0] == b[0],
-                     a[2][0] == b[2][0], a[3], b[3], a[:3] == b[:3]))
+                     a[2][0] == b[2][0], a[3], b[3], verdict.strict))
     assert len(rows) == len({r[:3] for r in rows}) == 110
     with (directory / "edges.csv").open("w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow("case tag budget original candidate accounts cpi original_cu candidate_cu matched".split())
         w.writerows(rows)
     print("additional ordinary budget pairs", sum(r[-1] for r in rows), "/", len(rows))
+    print("full-meter statuses for strict differences (reference, candidate)", dict(evidence))
     for row in rows:
         if not row[-1]:
             print("DIFF", row)

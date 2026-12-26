@@ -8,6 +8,14 @@ from check_transfers import (
 keys = [market, portfolio, user, vault]
 
 
+def resolved(receipt):
+    """Resolve CPI keys only across messages, where the compute instruction can shift indices."""
+    inner, wire, _ = receipt[2]
+    keys = Transaction.from_bytes(wire).message.account_keys
+    return receipt[0], [(keys[i.program_id_index], tuple(keys[j] for j in i.accounts),
+                         bytes(i.data)) for i in inner]
+
+
 def run(binary, state, tag, amount, case="", *, limit=None, vm=None, repeat=1):
     vm = LiteSVM() if vm is None else vm
     if case == "stale":

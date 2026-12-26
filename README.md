@@ -1,5 +1,11 @@
 # Percolator on Rootbit
 
+The [coverage inventory](reports/COVERAGE.md) counts 9 of 50 V16 instruction
+tags in the guarded profile and 12 of 50 in the experimental position build.
+The [CU policy](reports/CU_EQUIVALENCE.md) keeps eight historical differences
+visible. [Local write checks](reports/WRITE_FRAMES.md) cover the standalone
+handlers that change runtime-sized regions.
+
 ## Matched position changes
 
 The [position experiment](reports/POSITIONS.md) opens, increases, reduces,
@@ -91,6 +97,7 @@ python -I -S tests/check_reports.py build/integrated-fe241167255b
 
 * [Integration](reports/INTEGRATION.md) describes the single ELF, failure history, shared transactions, error ordering and rollback tests.
 * [Validation map](reports/CONTRACT.md) traces obligations to the Rust and Rootbit sources. The earlier candidate had 87 candidate-only acceptances on 678 controls. The current binary has zero on those controls. Budget differences are evaluated separately.
+* [Equivalence at a compute limit](reports/CU_EQUIVALENCE.md) distinguishes two confirmed exhaustion errors from six ambiguous full-meter aborts. All eight remain strict differences even when a new message succeeds.
 * [CU attribution](reports/ATTRIBUTION.md) separates repeated portfolio checks, iteration strategy, dispatch, arithmetic, memory operations and CPI. The 643 matched successful transfers in the historical transfer lane consume 53.19% fewer aggregate CU here. Workload composition, different algorithms and incomplete program scope prevent a general language ranking.
 * [Repeated transitions](reports/HISTORIES.md) compare the integrated port, a second-pass diagnostic and original Rust. A separate host validator runs the upstream predicates on actual post-state bytes.
 

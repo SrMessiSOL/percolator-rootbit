@@ -127,8 +127,9 @@ ELF is substantially broader than this nine-selector port.
   reject the malformed group identity or inconsistent capital totals.
   The strict gate reports these differences regardless of whether a
   normal initialization history can produce those states.
-* The reference exhausted the ordinary budget and the candidate
-  completed both transfers in four span configurations. Spans 109
+* The reference used its full budget and the candidate completed
+  both transfers in four span configurations. Only two errors explicitly
+  identify exhaustion. The [other six](CU_EQUIVALENCE.md) are generic aborts. Spans 109
   and 139 were tested at 200,000 CU and 949 and 1179 at 1,400,000 CU.
   All eight stay visible. Only a subset of synthetic states has been
   independently reproduced by public initialization instructions.
