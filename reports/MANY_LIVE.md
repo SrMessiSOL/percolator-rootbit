@@ -1,5 +1,8 @@
 # Three marked positions
 
+This report records the original three-position case. The current
+[counted route](VARIABLE_LEGS.md) also covers four to fourteen marks.
+
 ## Expected behavior
 
 Start with two funded portfolios, three public trades and three authenticated

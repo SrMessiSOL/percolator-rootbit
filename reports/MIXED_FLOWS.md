@@ -1,5 +1,8 @@
 # Opposite flows in one two-leg observation
 
+This report covers the first refresh. See [subsequent liquidations](MIXED_FOLLOWUP.md)
+for the continuations now exercised on the same handler.
+
 ## Observable contract
 
 Open two matched positions on authenticated marks at 1,000,000. A single

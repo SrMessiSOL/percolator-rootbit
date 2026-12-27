@@ -25,8 +25,8 @@ if stage == 0
     view mut losses = portfolio.history[0] as ActiveLedger
         losses.crystallized = u128(liability)
     endview
-    store64(market.epochs, 0, risk + 3)
-    store64(portfolio.epochs, 16, risk + 3)
+    store64(market.epochs, 0, risk + width)
+    store64(portfolio.epochs, 16, risk + width)
     if u128(maintenance) > portfolio.capital
         portfolio.deficit = u128(maintenance) - portfolio.capital
     end
@@ -43,11 +43,11 @@ else
         market.ceiling = supported
         market.ceiling_num = supported * scale
         market.source_claims = supported * scale
-        store64(market.epochs, 0, risk + 3)
-        store64(portfolio.epochs, 16, risk + 3)
+        store64(market.epochs, 0, risk + width)
+        store64(portfolio.epochs, 16, risk + width)
     end
     if portfolio.deficit > 0
-        # Reserve the other two legs. Even a one-unit remainder would
+        # Reserve all other legs. Even a one-unit remainder would
         # still require the full maintenance floor on the first leg.
         let cash:u64 = u64(portfolio.capital)
         maintenance = maintenance - first_mm
@@ -82,14 +82,14 @@ else
                 closed.weight = 0
                 closed.k = 0
             endview
-            portfolio.bitmap = 6
-            portfolio.certified_bitmap = 6
+            portfolio.bitmap = dense - 1
+            portfolio.certified_bitmap = dense - 1
             portfolio.deficit = 0
             if maintenance > cash
                 portfolio.deficit = u128(maintenance - cash)
             end
             view mut counts = market.counts[0] as Tally
-                counts.blockers = 5
+                counts.blockers = 2 * width - 1
             endview
             store64(market.epochs, 0, risk + 1)
             store64(portfolio.epochs, 16, risk + 1)

@@ -3,20 +3,15 @@
 view mut exposure = portfolio.legs[j] as ActiveLeg
     require exposure.enabled == 1 else 34
     let instrument:u64 = u64(exposure.instrument)
-    if instrument != selected
-        if instrument != u64(other)
-            require instrument == u64(third) else 17
-        end
-    end
+    require instrument < slots else 34
+    var stored_bit:u64 = 1
+    for shift in 0..instrument limit 14
+        stored_bit = stored_bit * 2
+    done
+    require pending / stored_bit % 2 == 1 else 17
+    pending = pending - stored_bit
     if j == 0
         first_instrument = instrument
-    else
-        require instrument != first_instrument else 34
-        if j == 1
-            second_instrument = instrument
-        else
-            require instrument != second_instrument else 34
-        end
     end
     require exposure.id == instrument + 1 else 34
     require exposure.basis == 1000000000000000 else 34

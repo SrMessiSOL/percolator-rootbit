@@ -45,9 +45,12 @@ if portfolio.bitmap == 0
     done
 else
     include "multi_live_guard.inc"
+    include "multi_live_released.inc"
     var first_instrument:u64 = 0
     var first_q:u64 = 0
     var first_mark:u64 = 0
+    var first_lag:u64 = 0
+    var first_unsettled:u64 = 0
     var second_value:u64 = 0
     var opening_value:u64 = 0
     var gross:u64 = 0
@@ -58,10 +61,16 @@ else
     var sources:u64 = 0
     var risk_delta:u64 = 2
     var funding_epoch:u64 = 0
+    var paid_long:u64 = 0
+    var paid_short:u64 = 0
+    var received_long:u64 = 0
+    var received_short:u64 = 0
     var assigned:u128 = 0
     for j in 0..2
-        include "multi_live_pair.inc"
-        include "multi_live_credit.inc"
+        if j >= active_index
+            include "multi_live_pair.inc"
+            include "multi_live_credit.inc"
+        end
     done
     include "multi_live_finish.inc"
     store64(market.rates, 8, funding_epoch)

@@ -42,9 +42,11 @@ leaves the cause ambiguous even at the limit. Only a runtime
 The live comparator checks the exact classification independently of
 receipt equality and reports signed CU deltas.
 
-The 2,262,296-byte Rootbit image reached at most 146,651 CU for the
+The earlier 2,262,296-byte Rootbit control reached at most 146,651 CU for the
 atomic reductions and 72,663 CU for the atomic payouts in this sweep.
-Rootbit stayed within both budgets on every row.
+The [30-tag image](ECONOMIC_CYCLE.md) reaches at most 132,934 CU for
+the atomic reductions and 58,515 CU for the atomic payouts. Rootbit
+stayed within both budgets on every row.
 
 Both programs roll back the atomic reduction transaction apart from
 the fee. Rootbit reaches the duplicate reduction and reports the protocol
@@ -86,3 +88,46 @@ prefix. This validates the frozen receipts without remeasuring Rust.
 Run `python -IB tests/check_cycle_budget.py build --reference-only` for
 the Rust control, `python -IB tests/check_cycle_budget.py build` for both
 programs or omit `build` for the offline replay.
+
+## Separate preflight contract
+
+After the original 266 observations and their digest have passed, classify
+each of the 18 disagreements with the existing paired limit comparator.
+Keep the original verdict even when a newly signed message would match.
+Two different rejections should never trigger a retry. A one-sided
+payout at the ceiling remains blocked. Below the ceiling, require both
+images to commit at the maximum and again at the exact proposed limit.
+Keep the same snapshot, blockhash, signers, instructions, fee and ordered
+token transfers. Only the signed compute limit and its signature may
+change. Run this diagnostic locally without submitting any transaction.
+
+## Preflight results
+
+The [paired comparator](../tests/budget_compat.py) returns `different`
+for all 12 reduction failures. Both programs reject those transactions
+and the exact errors differ. There is no successful outcome to preserve
+by adjusting a limit. No new transaction is proposed in those cases.
+
+| Initial positions | Original signed CU | Payout plan | Rust CU at ceiling | New signed CU |
+|---:|---:|---|---:|---:|
+| 11 | 1,100,000 | Rebuild | 1,172,775 | 1,290,053 |
+| 12 | 1,100,000 | Rebuild | 1,295,916 | 1,400,000 |
+| 13 or 14 | 1,100,000 | Blocked at ceiling | 1,400,000 | — |
+| 13 or 14 | 1,400,000 | Already at ceiling | 1,400,000 | — |
+
+The four blocked payouts remain incompatible. For the other two,
+the comparator takes the higher of the successful CU readings at the
+ceiling, adds 10% rounded up and caps the result at 1,400,000. It
+simulates the exact proposal even when the proposal itself is the
+ceiling. Both programs then commit the two transfers with the same
+accounts and fee as the original successful side. A new signed
+transaction would be required. The original 18 discrepancies stand.
+
+With Rust available the diagnostic replays every requested limit in
+the pinned VM. The offline path requires the independent Rust frame
+digests and CU readings for all five distinct rechecks. It reconstructs
+the reference with a newly signed fixture transaction and verifies
+each full receipt digest. Rootbit executes six rechecks including the
+second ceiling test for 12 positions. Signature bytes are compared with
+the exact expected serialization of the original application calls
+under each budget. The two corrected messages are simulations only.

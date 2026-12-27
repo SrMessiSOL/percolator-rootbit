@@ -13,6 +13,7 @@ include "extended_config.inc"
 include "market_capacity.inc"
 let index:u64 = 0
 require market.mode <= 2 else 33
+include "authority_profile.inc"
 include "fee_domain_checks.inc"
 market.trade_fee = fee
 accept

@@ -1,7 +1,7 @@
 # Percolator on Rootbit
 
 The [coverage inventory](reports/COVERAGE.md) counts 9 of 50 V16 instruction
-tags in the guarded profile, 12 in the position build and **28 in one
+tags in the guarded profile, 12 in the position build and **30 in one
 [experimental economic program](reports/ECONOMIC_CYCLE.md)**. This
 counts dispatch coverage only.
 The [CU policy](reports/CU_EQUIVALENCE.md) keeps eight historical differences
@@ -13,12 +13,14 @@ handlers that change runtime-sized regions.
 Run `python -I tests/check_economic.py --emit percolator-cycle.so` with
 the [pinned compiler and local VM](reports/ECONOMIC_CYCLE.md#reproduce).
 One image handles up to 14 simultaneous positions, revaluation and
-selected liquidation with [three marks](reports/MANY_LIVE.md),
-[mixed gains, losses and funding](reports/MIXED_FLOWS.md) on two legs,
+selected liquidation with [three to fourteen marks](reports/VARIABLE_LEGS.md),
+[successive liquidations with mixed gains, losses and funding](reports/MIXED_FOLLOWUP.md) on two legs,
+two [authority rotations](reports/NEXT_TAGS.md),
 asset shutdown, settlement, [owner-signed portfolio retirement](reports/PORTFOLIO_CLOSE.md)
-and entry into recovery. The 28-tag image shrinks from 3,445,312 to
-2,262,296 bytes with all 430 dynamic sites checked.
-The suite matches 1,759 transactions against Rust receipts. A separate
+and entry into recovery. The 30-tag image shrinks from 2,850,368 to
+1,714,456 bytes with all 470 dynamic sites checked.
+The suite matches 2,321 transactions against Rust receipts. Three
+separate differences cover partial observations and same-key rotations. A
 [budget sweep](reports/CYCLE_BUDGET.md) tracks 18 different outcomes across
 two limits, including the two original recovery cases. The guarded default
 stays unchanged.

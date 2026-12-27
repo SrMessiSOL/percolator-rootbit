@@ -19,6 +19,8 @@ from tools.check_records import check_records
 
 # Review changes to the number of physical sites even if both builds agree.
 EXPECTED = {
+    "authority_asset_v16": (20, 0),
+    "authority_market_v16": (20, 0),
     "close_portfolio_v16": (0, 0),  # One terminal close checked independently below.
     "init_market_dynamic_v16": (26, 1),
     "ledger_sync_v16": (0, 1),
@@ -60,8 +62,8 @@ def main():
         if not ir.header(blob)[1] & (ir.ZERO_TAIL | ir.TAIL_STORE | ir.CLOSE_OWNED):
             continue
         for optimized in (False, True):
-            report = check_writes(text, optimize=optimized)
-            image, _ = compile_program(blob, optimize=optimized)
+            report = check_writes(text, optimize=optimized, compact_math=True)
+            image, _ = compile_program(blob, optimize=optimized, compact_math=True)
             if sha256(image).hexdigest() != report["elf_sha256"]:
                 raise ValueError(f"tracing changed {path.name}")
             kinds = Counter(site["kind"] for site in report["sites"])
@@ -78,7 +80,7 @@ def main():
             if counts != EXPECTED.get(path.stem):
                 raise ValueError(f"review write sites for {path.name} {kinds}")
             if counts[0]:
-                fields = check_records(text, optimize=optimized)
+                fields = check_records(text, optimize=optimized, compact_math=True)
                 if fields["elf_sha256"] != report["elf_sha256"]:
                     raise ValueError("record and word builds differ")
                 members = [pc for field in fields["assignments"] for pc in field["pcs"]]

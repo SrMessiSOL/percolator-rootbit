@@ -16,6 +16,7 @@ let side:u64 = u64(domain) % 2
 require index < load32(market, 498) else 24
 require market.mode <= 2 else 33
 require market.mode == 0 else 17
+include "authority_profile.inc"
 include "fee_domain_checks.inc"
 require share <= 10000 else 24
 if fee == 0

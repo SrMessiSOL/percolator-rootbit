@@ -3,7 +3,7 @@
 var face:u128 = u128(gain) * scale
 var rate:u128 = scale
 var credit_epoch:u64 = 2
-if stage == 0
+if stage != 1
     if side != losing_side
         charge = 0
         if j == 0
@@ -26,12 +26,14 @@ var expected_short:u128 = 0
 var long_epoch:u64 = 0
 var short_epoch:u64 = 0
 if stage != 0
-    if losing_side == 0
-        expected_long = funded
-        long_epoch = 1
-    else
-        expected_short = funded
-        short_epoch = 1
+    if charge != 0
+        if losing_side == 0
+            expected_long = funded
+            long_epoch = 1
+        else
+            expected_short = funded
+            short_epoch = 1
+        end
     end
 end
 view mut credit = tail(market)[instrument] as ActiveCredit
@@ -45,20 +47,39 @@ view mut credit = tail(market)[instrument] as ActiveCredit
     require is_zero(credit.reservations) == 1 else 34
     require credit.long_id == instrument + 1 else 34
     require credit.short_id == instrument + 1 else 34
-    require is_zero(credit.long_bound..long_exact) == 1 else 34
-    require is_zero(credit.short_bound..short_exact) == 1 else 34
-    require credit.long_rate == scale else 34
-    require credit.short_rate == scale else 34
     require credit.long_fresh == expected_long else 34
     require credit.long_backing == expected_long else 34
     require credit.short_fresh == expected_short else 34
     require credit.short_backing == expected_short else 34
-    require credit.long_epoch == long_epoch else 34
-    require credit.short_epoch == short_epoch else 34
     require credit.long_state == u8(long_epoch) else 34
     require credit.short_state == u8(short_epoch) else 34
     require credit.long_expiry == long_epoch * expiry else 34
     require credit.short_expiry == short_epoch * expiry else 34
+    var long_face:u128 = 0
+    var short_face:u128 = 0
+    var long_rate:u128 = scale
+    var short_rate:u128 = scale
+    if stage == 2
+        if side != losing_side
+            if losing_side == 0
+                long_face = face
+                long_rate = rate
+                long_epoch = credit_epoch
+            else
+                short_face = face
+                short_rate = rate
+                short_epoch = credit_epoch
+            end
+        end
+    end
+    require credit.long_bound == long_face else 34
+    require credit.long_exact == long_face else 34
+    require credit.short_bound == short_face else 34
+    require credit.short_exact == short_face else 34
+    require credit.long_rate == long_rate else 34
+    require credit.short_rate == short_rate else 34
+    require credit.long_epoch == long_epoch else 34
+    require credit.short_epoch == short_epoch else 34
     if side == losing_side
         if stage == 0
             if losing_side == 0
@@ -76,16 +97,18 @@ view mut credit = tail(market)[instrument] as ActiveCredit
             end
         end
     else
-        if losing_side == 0
-            credit.long_bound = face
-            credit.long_exact = face
-            credit.long_epoch = credit_epoch
-            credit.long_rate = rate
-        else
-            credit.short_bound = face
-            credit.short_exact = face
-            credit.short_epoch = credit_epoch
-            credit.short_rate = rate
+        if stage != 2
+            if losing_side == 0
+                credit.long_bound = face
+                credit.long_exact = face
+                credit.long_epoch = credit_epoch
+                credit.long_rate = rate
+            else
+                credit.short_bound = face
+                credit.short_exact = face
+                credit.short_epoch = credit_epoch
+                credit.short_rate = rate
+            end
         end
     end
 endview
@@ -94,9 +117,16 @@ if side != losing_side
         gains = gains + gain
         claims = claims + face
         view mut origin = portfolio.domains[sources] as ActiveSource
-            origin.index = u32(2 * instrument + u64(losing_side))
-            origin.id = instrument + 1
-            origin.bound = face
+            if stage == 2
+                require origin.index == u32(2 * instrument + u64(losing_side)) else 34
+                require origin.id == instrument + 1 else 34
+                require origin.bound == face else 34
+                require is_zero(origin.encumbered) == 1 else 34
+            else
+                origin.index = u32(2 * instrument + u64(losing_side))
+                origin.id = instrument + 1
+                origin.bound = face
+            end
         endview
         sources = sources + 1
     end

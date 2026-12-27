@@ -1,11 +1,16 @@
 # Fresh matched portfolios. Fees have already moved into insurance.
-require portfolio.bitmap == 3 else 17
+var active_index:u64 = 0
+if portfolio.bitmap != 3
+    require portfolio.bitmap == 2 else 17
+    active_index = 1
+end
 require portfolio.certified_bitmap == portfolio.bitmap else 34
 require portfolio.valid == 1 else 34
 require portfolio.equity == i128(portfolio.capital) else 34
 require portfolio.capital <= market.total else 34
-require is_zero(portfolio, 164, 32) == 1 else 34
-require is_zero(portfolio, 212, 128) == 1 else 34
+require is_zero(portfolio, 180, 16) == 1 else 34
+require is_zero(portfolio, 212, 32) == 1 else 34
+require is_zero(portfolio, 308, 32) == 1 else 34
 require is_zero(portfolio, 9053, 256) == 1 else 34
 require is_zero(portfolio, 9309, 102) == 1 else 34
 require load64(portfolio, 9036) == 0 else 34
@@ -15,13 +20,11 @@ for spare in 0..14
     require load64(portfolio, offset + 30) == 1000000000000000 else 34
     require is_zero(portfolio, offset + 38, 106) == 1 else 34
 done
-for block_index in 0..32
-    require is_zero(portfolio, 2660 + block_index * 196, 196) == 1 else 34
+for block_index in 0..31
+    require is_zero(portfolio, 2856 + block_index * 196, 196) == 1 else 34
 done
-require market.positive == 0 else 17
-require load64(market, 1029) == 0 else 34
 require is_zero(market, 957, 16) == 1 else 34
-require load64(market, 941) == 4 else 34
+require load64(market, 941) == 4 - active_index else 34
 require load64(market, 949) >= 2 else 34
 require market.last_slot == market.current else 34
 require market.good_slot <= now else 34
@@ -58,8 +61,10 @@ for idle in 0..slots limit 14
         end
     end
 done
-# Stage 0 marks a fresh portfolio. Stages 1 and 2 require the original
-# two-debit state for peer credit and liquidation respectively.
+# Stage 0 marks a fresh portfolio and stage 1 credits its peer after two
+# debits. Stage 2 rechecks the observed debtor and services a deficit
+# on the first surviving physical leg when necessary. A previous
+# full reset of the first leg leaves the second leg at physical index 1.
 var stage:u8 = 0
 let risk:u64 = load64(market, 981)
 if market.backing == 0
@@ -67,20 +72,26 @@ if market.backing == 0
     require revision == 0 else 34
     require now - market.current == 1 else 17
 else
-    require rate_limit == 0 else 17
-    require risk == 2 else 17
     require revision == 4 else 17
     require now == market.current else 17
     stage = 1
-    if portfolio.deficit > 0
+    if load64(portfolio, 9012) == revision
         stage = 2
+    else
+        require rate_limit == 0 else 17
+        require risk == 2 else 17
     end
 end
 if stage == 2
     require load64(portfolio, 9012) == revision else 34
-    require load64(portfolio, 9020) == 0 else 34
     require load64(portfolio, 9028) == risk else 34
 else
+    require active_index == 0 else 17
+    require market.positive == 0 else 17
+    require load64(market, 1029) == 0 else 34
+    require is_zero(portfolio, 164, 16) == 1 else 34
+    require is_zero(portfolio, 244, 64) == 1 else 34
+    require is_zero(portfolio, 2660, 196) == 1 else 34
     require is_zero(portfolio, 9012, 24) == 1 else 34
     require portfolio.deficit == 0 else 34
     require load128(portfolio, 196) == 0 else 34

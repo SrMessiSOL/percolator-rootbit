@@ -1,0 +1,77 @@
+program authority_asset
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "fee_slot.inc"
+include "authority_record.inc"
+input tag:u8 asset:u16 kind:u8 next_0:u64 next_1:u64 next_2:u64 next_3:u64
+account admin signer
+account incoming
+account market mut owned prefix ...MarketHeader
+require tag == 65 else 24
+let index:u64 = u64(asset)
+var burn:u64 = 0
+if next_0 == 0
+    if next_1 == 0
+        if next_2 == 0
+            if next_3 == 0
+                burn = 1
+            end
+        end
+    end
+end
+if burn == 0
+    require incoming.is_signer == 1 else 44
+else
+    require kind == 0 else 24
+end
+require kind <= 4 else 24
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.mode <= 2 else 33
+require index < load32(market, 498) else 24
+include "authority_profile.inc"
+let cold:u64 = slot_base + 368
+var selected:u64 = cold
+if kind != 0
+    selected = slot_base + 24 + (u64(kind) - 1) * 32
+end
+var allowed:u64 = 0
+if is_zero(market, cold, 32) == 0
+    allowed = key_matches(market, cold, admin)
+end
+if allowed == 0
+    require is_zero(market, selected, 32) == 0 else 25
+    require key_matches(market, selected, admin) == 1 else 25
+end
+var rotate_cold:u64 = 0
+if kind == 0
+    rotate_cold = 1
+end
+var rotate_insurance:u64 = 0
+if kind == 1
+    rotate_insurance = 1
+end
+var rotate_operator:u64 = 0
+if kind == 2
+    rotate_operator = 1
+end
+var rotate_backing:u64 = 0
+if kind == 3
+    rotate_backing = 1
+end
+var rotate_oracle:u64 = 0
+if kind == 4
+    rotate_oracle = 1
+end
+include "authority_write.inc"
+# No branch can succeed or invoke another program before the complete
+# key in the selected field matches the incoming signer.
+if burn == 0
+    require key_matches(market, selected, incoming) == 1 else 25
+end
+accept

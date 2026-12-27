@@ -6,7 +6,7 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
     if instrument != selected
         require instrument == u64(other) else 17
     end
-    if j == 0
+    if j == active_index
         first_instrument = instrument
     else
         require instrument != first_instrument else 34
@@ -14,11 +14,11 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
     require exposure.id == instrument + 1 else 34
     require exposure.basis == 1000000000000000 else 34
     require exposure.epoch == 0 else 34
-    require exposure.f == 0 else 34
     require is_zero(exposure.loss) == 1 else 34
     require exposure.weight > 0 else 34
     require exposure.weight <= 1000000000 else 17
     let quantity:u64 = u64(exposure.weight)
+    var original:u128 = exposure.weight
     if exposure.side == 0
         require exposure.quantity == i128(exposure.weight) else 34
     else
@@ -35,15 +35,36 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
         require book.count_short == 1 else 34
         require book.oi_long == exposure.weight else 34
         require book.oi_short == exposure.weight else 34
-        require book.weight_long == exposure.weight else 34
-        require book.weight_short == exposure.weight else 34
-        require book.a_long == exposure.basis else 34
-        require book.a_short == exposure.basis else 34
-        require is_zero(book.f_long..history) == 1 else 34
+        # A completed partial liquidation leaves the peer's original
+        # weight with a reduced basis. Reconcile the previous payment
+        # against that original weight, and margin against the live one.
+        var peer_basis:u128 = 0
+        if exposure.side == 0
+            require book.weight_long == exposure.weight else 34
+            require book.a_long == exposure.basis else 34
+            original = book.weight_short
+            peer_basis = book.a_short
+        else
+            require book.weight_short == exposure.weight else 34
+            require book.a_short == exposure.basis else 34
+            original = book.weight_long
+            peer_basis = book.a_long
+        end
+        if original == exposure.weight
+            require peer_basis == exposure.basis else 34
+        else
+            require stage == 2 else 34
+            require j == active_index else 34
+            require portfolio.deficit == 0 else 34
+            require original > exposure.weight else 34
+            require original <= 1000000000 else 17
+            require peer_basis == exposure.weight * exposure.basis / original else 34
+            require peer_basis >= 100000000000000 else 17
+        end
+        require is_zero(book.history) == 1 else 34
         require is_zero(book.obligations) == 1 else 34
         require book.asset_slot == market.current else 34
         require book.funding_price == book.effective else 34
-        require book.raw == book.effective else 34
         require book.mark == book.target else 34
         require book.good_slot == book.last_mark else 34
         require book.last_mark <= now else 35
@@ -76,11 +97,10 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
         if rate_limit == 0
             require book.last_mark == now else 17
         else
-            # The opening price is 10^6. Require both price and rate
-            # caps to bind. Only a mark already known at the start
-            # of this one-slot interval is eligible for funding.
+            # Only a mark known at the start of the one-slot interval
+            # with a residual price gap can generate funding.
             let step:u64 = move_limit * 100
-            require gap > step else 17
+            require gap >= step else 17
             lag = gap - step
             gap = step
             if losing_side == 0
@@ -89,7 +109,7 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
                 price = price - lag
             end
             if book.last_mark != now
-                require book.last_mark == market.current else 17
+                require book.last_mark + 1 == now else 17
                 let numerator:u64 = price * rate_limit
                 require lag * 1000000000 >= numerator else 17
                 carry = numerator / 1000000000
@@ -112,6 +132,8 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
         end
         if stage == 0
             require book.effective == 1000000 else 17
+            require book.raw == book.effective else 34
+            require is_zero(book.f_long..f_short) == 1 else 34
             require book.k_long == 0 else 17
             require book.k_short == 0 else 17
             book.raw = book.target
@@ -125,16 +147,26 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
             revision = revision + 2
         else
             require book.effective == price else 17
+            require book.raw == book.target else 34
             require book.k_long == next_k else 34
             require book.k_short == 0 - next_k else 34
+            require book.f_long == next_f else 34
+            require book.f_short == 0 - next_f else 34
         end
     endview
     let side:u8 = exposure.side
     if stage == 2
-        require exposure.side == losing_side else 17
-        require exposure.k == loss_k else 34
+        if side == losing_side
+            require exposure.k == loss_k else 34
+            require exposure.f == funding else 34
+        else
+            require active_index == 0 else 17
+            require exposure.k == movement else 34
+            require exposure.f == paid_f else 34
+        end
     else
         require exposure.k == 0 else 17
+        require exposure.f == 0 else 34
         if side == losing_side
             require stage == 0 else 17
             exposure.k = loss_k
@@ -146,41 +178,39 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
     end
 endview
 # q <= 10^9 and price <= 2 * 10^6 keep all local products within u64.
-let amount:u64 = quantity * gap
-let transfer:u64 = quantity * carry
+let amount:u64 = u64(original) * gap
+let transfer:u64 = u64(original) * carry
 let paid:u64 = (transfer + 999999) / 1000000
 let received:u64 = transfer / 1000000
 var charge:u64 = (amount + 999999) / 1000000 - received
 let gain:u64 = amount / 1000000 - paid
 let notional:u64 = (quantity * price + 999999) / 1000000
-require quantity >= minimum else 17
+require u64(original) >= minimum else 17
 require notional >= minimum else 17
 require gain > 0 else 17
 opening_value = opening_value + quantity
 gross = gross + notional
+var adverse:u64 = 0
 if side == losing_side
+    adverse = lag
     gross = gross + (quantity * lag + 999999) / 1000000
+    if side == 0
+        received_long = received
+    else
+        received_short = received
+    end
+else
+    if side == 0
+        paid_long = paid
+    else
+        paid_short = paid
+    end
 end
-if transfer > 0
-    view mut flows = portfolio.history[0] as ActiveLedger
-        if side == losing_side
-            if side == 0
-                flows.long_received = u128(received)
-            else
-                flows.short_received = u128(received)
-            end
-        else
-            if side == 0
-                flows.long_paid = u128(paid)
-            else
-                flows.short_paid = u128(paid)
-            end
-        end
-    endview
-end
-if j == 0
+if j == active_index
     first_q = quantity
     first_mark = price
+    first_lag = adverse
+    first_unsettled = lag
 else
-    second_value = notional
+    second_value = notional + (quantity * adverse + 999999) / 1000000
 end

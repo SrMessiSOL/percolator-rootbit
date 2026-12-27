@@ -15,7 +15,8 @@ even when another operation immediately replaces the same bytes.
 The [CI driver](../tests/check_write_frames.py) expands the includes in each
 standalone source under `src` and inspects its Rootbit IR capabilities. It
 requires an exact inventory, an accepted proof at every site and the same
-ELF digest as an ordinary compilation. Both compiler modes must pass.
+ELF digest as an ordinary compilation with compact arithmetic enabled.
+Both compiler modes must pass.
 
 | Source | Word stores | Clears |
 |---|---:|---:|
@@ -48,29 +49,31 @@ ELF digest as an ordinary compilation. Both compiler modes must pass.
 | peer_exit_reset_v16 | 2 | 0 |
 | recover_exit_force_v16 | 10 | 0 |
 | fee_backing_v16 | 4 | 0 |
-| Total | 612 | 3 |
+| authority_market_v16 | 20 | 0 |
+| authority_asset_v16 | 20 | 0 |
+| Total | 652 | 3 |
 
 The additional close_portfolio_v16 source has one terminal close.
-That gives 616 static sites across 30 sources, including alternative
+That gives 656 static sites across 32 sources, including alternative
 profiles. A loop reuses its local proof at each iteration. Two compiler
 modes check the same sites twice. A physical store covers eight bytes,
 including for a narrow field update. A 128-bit update has two stores.
 
-Set `ROOTBIT_HOME` to [Rootbit at 2772907](https://github.com/SrMessiSOL/rootbit/blob/27729072c96d06056333979b4ab5086fbafdba0d/scale/RECORD_FRAMES.md),
+Set `ROOTBIT_HOME` to [Rootbit at 3ed77a4](https://github.com/SrMessiSOL/rootbit/blob/3ed77a4f0522340bcf66072a08bec64a241be913/scale/RECORD_FRAMES.md),
 install the pinned solver from its `tools/security/z3.lock`, then run
 `python -I tests/check_write_frames.py`. No Rust program or RPC is required.
 
-Of the 612 words, 607 implement 401 checked field assignments. Five raw
+Of the 652 words, 647 implement 441 checked field assignments. Five raw
 word stores in initialization and three clears carry only a byte-range
 guarantee. Both the captured slot and field value are assumed correct.
 The record checker verifies the packed member position and masks. A wide
 write must preserve the high bytes until its second half executes.
 
-Run `python -I tests/check_linked_frames.py` for the [post-link checks](https://github.com/SrMessiSOL/rootbit/blob/27729072c96d06056333979b4ab5086fbafdba0d/scale/LINKED_FRAMES.md).
+Run `python -I tests/check_linked_frames.py` for the [post-link checks](https://github.com/SrMessiSOL/rootbit/blob/3ed77a4f0522340bcf66072a08bec64a241be913/scale/LINKED_FRAMES.md).
 They replay the exact build options on 18 linked profiles, including the
 109 keeper stores and the 71 external and paired observation stores.
-Both economic variants contain 430 sites, including 420 typed words
-in 284 assignments. The tag 8 transfer, clear and resize constitute
+Both economic variants contain 470 sites, including 460 typed words
+in 324 assignments. The tag 8 transfer, clear and resize constitute
 one terminal site. Each digest must match the corresponding replay.
 CI also checks that sharing results in a smaller executable. A
 shared site appearing in different profiles does not add a source-level

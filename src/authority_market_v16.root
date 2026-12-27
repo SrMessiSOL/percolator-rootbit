@@ -1,0 +1,38 @@
+program authority_market
+checked integers
+include "extended_records.inc"
+include "market_header.inc"
+include "fee_slot.inc"
+include "authority_record.inc"
+input tag:u8 replacement:pubkey
+account admin signer
+account incoming
+account market mut owned prefix ...MarketHeader
+require tag == 32 else 24
+let index:u64 = 0
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+require market.mode <= 2 else 33
+require index < load32(market, 498) else 24
+include "authority_profile.inc"
+require is_zero(market, 16, 32) == 0 else 25
+require market.admin == admin.key else 25
+market.admin = replacement
+require is_zero(market, 16, 32) == 0 else 24
+require incoming.is_signer == 1 else 44
+require market.admin == incoming.key else 25
+let next_0:u64 = load64(market, 16)
+let next_1:u64 = load64(market, 24)
+let next_2:u64 = load64(market, 32)
+let next_3:u64 = load64(market, 40)
+let rotate_cold:u64 = key_matches(market, slot_base + 368, admin)
+let rotate_insurance:u64 = key_matches(market, slot_base + 24, admin)
+let rotate_operator:u64 = key_matches(market, slot_base + 56, admin)
+let rotate_backing:u64 = key_matches(market, slot_base + 88, admin)
+let rotate_oracle:u64 = key_matches(market, slot_base + 120, admin)
+include "authority_write.inc"
+accept

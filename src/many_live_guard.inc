@@ -1,5 +1,5 @@
 # Fresh matched portfolios. Fees have already moved into insurance.
-require portfolio.bitmap == 7 else 17
+require portfolio.bitmap == dense else 17
 require portfolio.certified_bitmap == portfolio.bitmap else 34
 require portfolio.valid == 1 else 34
 require portfolio.equity == i128(portfolio.capital) else 34
@@ -9,8 +9,9 @@ require is_zero(portfolio, 212, 128) == 1 else 34
 require is_zero(portfolio, 9053, 256) == 1 else 34
 require is_zero(portfolio, 9309, 102) == 1 else 34
 require load64(portfolio, 9036) == 0 else 34
-for spare in 0..13
-    let offset:u64 = 788 + spare * 144
+let unused:u64 = 16 - width
+for spare in 0..unused limit 13
+    let offset:u64 = 356 + (width + spare) * 144
     require is_zero(portfolio, offset, 30) == 1 else 34
     require load64(portfolio, offset + 30) == 1000000000000000 else 34
     require is_zero(portfolio, offset + 38, 106) == 1 else 34
@@ -21,7 +22,7 @@ done
 require market.positive == 0 else 17
 require load64(market, 1029) == 0 else 34
 require is_zero(market, 957, 16) == 1 else 34
-require load64(market, 941) == 6 else 34
+require load64(market, 941) == 2 * width else 34
 require load64(market, 949) >= 2 else 34
 require market.last_slot == market.current else 34
 require market.good_slot <= now else 34
@@ -53,22 +54,20 @@ view config = market.config[0] as Engine
     require config.max_h >= segment_limit else 17
     let expiry:u64 = now + config.max_h
 endview
-require u64(other) < slots else 24
-require u64(third) < slots else 24
+require highest < slots else 24
 var idle_budget:u128 = 0
+var unmatched:u64 = requested_mask
 for idle in 0..slots limit 14
-    if idle != selected
-        if idle != u64(other)
-            if idle != u64(third)
-                view inactive = tail(market)[idle] as TradeSlot
-                    require is_zero(inactive.oi_long..residual) == 1 else 34
-                    require is_zero(inactive.spent) == 1 else 34
-                    idle_budget = idle_budget + inactive.budget_long + inactive.budget_short
-                endview
-            end
-        end
+    if unmatched % 2 == 0
+        view inactive = tail(market)[idle] as TradeSlot
+            require is_zero(inactive.oi_long..residual) == 1 else 34
+            require is_zero(inactive.spent) == 1 else 34
+            idle_budget = idle_budget + inactive.budget_long + inactive.budget_short
+        endview
     end
+    unmatched = unmatched / 2
 done
+require unmatched == 0 else 24
 # Stage 0 marks the losing portfolio. Stage 1 marks the opposite
 # portfolio using this backing. Stage 2 revisits the certified debtor.
 var stage:u8 = 0
@@ -78,8 +77,8 @@ if market.backing == 0
     require revision == 0 else 34
     require now - market.current == 1 else 17
 else
-    require risk == 3 else 17
-    require revision == 6 else 17
+    require risk == width else 17
+    require revision == 2 * width else 17
     require now == market.current else 17
     stage = 1
     if load128(portfolio, 196) > 0

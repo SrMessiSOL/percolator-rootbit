@@ -8,13 +8,24 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import check_recover_exit as exits
-from budget_compat import assess
+from budget_compat import Plan, assess, compare_limits
 from check_settlement import Transcript, close, environment, opening
 
 RUST = "e23f93739ca143f4482ff35ff6bb780e508c24a1176e1a2dd35ce415eb0e895e"
 LIMITS = (1_400_000, 1_100_000)
 # First initial count with a generic failure at the signed limit.
 BOUNDARIES = {1_400_000: (10, 13), 1_100_000: (8, 11)}
+
+# Independent Rust measurements for the ceiling and exact rechecks. Each
+# digest covers the complete frame, including the newly signed wire bytes.
+PROPOSALS = {11: 1_290_053, 12: 1_400_000}
+RECHECKS = {
+    (11, 1_400_000): (1_172_775, "73aff0aa0d4a30a390fb05298cb28752418e69cab9b5b65fd39673737b452cb8"),
+    (11, 1_290_053): (1_172_775, "d05d13cf3806de542d8cf4aef0bc03b3408c5c025df69e413822d72d3c0a3ab7"),
+    (12, 1_400_000): (1_295_916, "997a9b55a9a6b0898fc8574f51529a7a7a5d6922c0b8c578cb6756df76d48b46"),
+    (13, 1_400_000): (1_400_000, "ba5b64b23e94ee3e9118cb930882a4f991162188f525b3166f5bcb1fb9ffcec0"),
+    (14, 1_400_000): (1_400_000, "2a013a078ec9d2854bec2cb4ce605071c550cfd1b01f2d123cd204297181abd0"),
+}
 
 
 def repeated(index):
@@ -55,6 +66,74 @@ def same(v, left, right):
     assert all(left[k] == right[k] for k in left if k != v.PAYER)
 
 
+def preflight(v, suite, disagreements):
+    """Exercise the paired planner only after validating the signed transcript."""
+    assert len(disagreements) == 18
+    plans, checked = Counter(), Counter()
+    for n, name, initial, state, ops, slot, rust, candidate in disagreements:
+        original = v.Transaction.from_bytes(rust[2])
+
+        def wire(limit):
+            # Keep the same application instructions and blockhash. These
+            # transactions require only the deterministic fixture payer.
+            tx = v.Transaction.new_signed_with_payer(
+                [v.set_compute_unit_limit(limit), *ops], v.PAYER, [v.payer],
+                original.message.recent_blockhash)
+            assert (bytes(tx) == rust[2]) == (limit == initial)
+            return bytes(tx)
+
+        assert wire(initial) == candidate[2]
+        attempts = []
+
+        def left(limit):
+            if limit == initial:
+                return metered(rust)
+            assert name == "payouts" and initial < limit <= v.LIMIT
+            attempts.append(limit)
+            units, digest = RECHECKS[n, limit]
+            if v.original is not None:
+                receipt = v.execute(v.original, state, ops, [], slot, limit=limit)
+            else:
+                # Reconstruct the frozen success or rollback with its new
+                # signature. The independent digest must match every byte.
+                after, err, _, fee, inner, _ = candidate if n in PROPOSALS else rust
+                receipt = after, err, wire(limit), fee, inner, units
+            assert receipt[2] == wire(limit) and receipt[3] == rust[3]
+            assert receipt[-1] == units and (receipt[1] is None) == (n in PROPOSALS)
+            assert sha256(encode(frame(state, receipt))).hexdigest() == digest
+            checked[n, limit] += 1
+            return metered(receipt)
+
+        def right(limit):
+            if limit == initial:
+                return metered(candidate)
+            receipt = v.execute(suite.image, state, ops, [], slot, limit=limit)
+            assert receipt[2] == wire(limit) and receipt[3] == candidate[3]
+            assert receipt[1] is None and receipt[0] == candidate[0]
+            assert transfers(v, receipt) == transfers(v, candidate)
+            return metered(receipt)
+
+        retries = []
+        expected = Plan("different") if name == "reductions" else Plan("blocked")
+        if name == "payouts" and initial < v.LIMIT:
+            retries.append(v.LIMIT)
+            if n in PROPOSALS:
+                expected = Plan("rebuild", PROPOSALS[n])
+                retries.append(PROPOSALS[n])
+        if suite.image == v.original:
+            for limit in retries:
+                left(limit)
+            continue
+        assert not assess(metered(rust), metered(candidate), initial).strict
+        plan = compare_limits(left, right, limit=initial)
+        assert plan == expected and attempts == retries, (n, name, initial, plan, attempts)
+        plans[plan.action] += 1
+    assert set(checked) == RECHECKS.keys() and sum(checked.values()) == 6
+    if suite.image != v.original:
+        assert plans == {"different": 12, "blocked": 4, "rebuild": 2}
+        print("Separate paired preflight", dict(plans), "new signed limits", PROPOSALS)
+
+
 def budget(v, suite):
     """Compare full receipts online, or reconstruct the pinned Rust frames offline."""
     assert v.LIMIT == LIMITS[0]
@@ -63,6 +142,7 @@ def budget(v, suite):
     digest = sha256()
     counts = Counter()
     maxima = Counter()
+    disagreements = []
     first = exits.force(v, 0, 51_239, hint=2**64 - 1)
     finish = exits.force(v, 0, 2**128 - 1, swap=True)
     payouts = [close(v), close(v, True)]
@@ -98,6 +178,8 @@ def budget(v, suite):
             expected = ({**state, v.PAYER: after[v.PAYER]}, full_meter_abort(index), wire, fee, inner[:count], limit)
             if reference is not None:
                 assert reference == expected, (n, name, limit, reference[1], reference[-1])
+            assert not signers
+            disagreements.append((n, name, limit, state, ops, slot, expected, result))
         else:
             expected = result
             if reference is not None:
@@ -161,6 +243,7 @@ def budget(v, suite):
             if suite.compare:
                 print("Maximum signed CU delta (Rootbit minus Rust)", maxima[limit, "delta", name])
     assert digest.hexdigest() == RUST
+    preflight(v, suite, disagreements)
 
 
 def main():

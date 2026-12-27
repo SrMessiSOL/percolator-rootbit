@@ -1,0 +1,1 @@
+record AuthoritySlot header:opaque24 insurance_0:u64 insurance_1:u64 insurance_2:u64 insurance_3:u64 operator_0:u64 operator_1:u64 operator_2:u64 operator_3:u64 backing_0:u64 backing_1:u64 backing_2:u64 backing_3:u64 oracle_0:u64 oracle_1:u64 oracle_2:u64 oracle_3:u64 feeds:opaque216 cold_0:u64 cold_1:u64 cold_2:u64 cold_3:u64 rest:opaque1397
