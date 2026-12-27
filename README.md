@@ -3,19 +3,20 @@
 ## Active port from Lean
 
 [Lean Core](lean_core/README.md) is the active reference. The new Rootbit
-program implements **16 of the pinned Core's 23 selectors (69.57%)**
+program implements **17 of the pinned Core's 23 selectors (73.91%)**
 in the tested domain, plus a [partial direct trade](lean_core/TRADE.md).
-Counting every selector with a successful signed execution gives
-**17/23 (73.91%)**. These are dispatch counts. The latest additions
-include [oracle updates and portfolio refresh](lean_core/PRICE_REFRESH.md)
-with up to eight ordered markets in the same executable. Trade still
-requires a settled single market. Liquidation remains pending.
+Counting the partial route gives **18/23 (78.26%)** with a successful
+signed replay. This counts selectors, not engineering effort or formal
+equivalence. The latest additions cover [liquidation and recovery](lean_core/LIQUIDATION.md)
+across up to eight markets, dynamic [refresh](lean_core/PRICE_REFRESH.md)
+and closing a settled trade with a nonzero matcher. Takeover and trading
+with a matcher remain separate operations.
 
-The 728 matching signed local comparisons check
-account bytes, error codes, fees, return data, application logs, SPL transfers
-and rollback against the original Core ELF. A separate set of 36 rejections
-still differs on the exact error code. Another four trade scenarios
-succeed on Lean while Rootbit rejects them. An independent account model
+In 819 signed local transactions, 780 strict matches cover account
+bytes, error codes, fees, return data, application logs, SPL transfers
+and rollback against the original Core ELF. A separate set of 36
+rejections still differs on the exact error code. Another three trading
+histories succeed on Lean while Rootbit rejects them. An independent account model
 and [conservation checks](lean_core/MARKET.md) supplement these fixtures.
 This is an experimental subset. No Lean proof transfers to Rootbit.
 
@@ -105,7 +106,7 @@ The [runtime market experiment](reports/DYNAMIC_MARKET.md) initializes
 Its original opening trade is restricted to one slot. See the report for exact
 compiler and ELF revisions, cost comparisons and outstanding differences.
 
-[Transfer rules](reports/TRANSFER_PROFILES.md) · [Write checks](reports/WRITE_INVARIANTS.md) · [Market](reports/INIT_MARKET.md) · [Portfolio](reports/INIT.md) · [Opening trade](reports/FIRST_FILL.md)
+[Transfer rules](reports/TRANSFER_PROFILES.md) Â· [Write checks](reports/WRITE_INVARIANTS.md) Â· [Market](reports/INIT_MARKET.md) Â· [Portfolio](reports/INIT.md) Â· [Opening trade](reports/FIRST_FILL.md)
 
 ## Original baseline
 

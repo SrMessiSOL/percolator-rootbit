@@ -34,10 +34,11 @@ from position_cases import active_cases, position_cases
 from price_cases import price_cases
 from refresh_cases import linked_cases, refresh_cases
 from trade_cases import trade_cases, trade_limits
+from liquidation_cases import liquidation_cases
 
 
 LEAN_SHA = "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf"
-ROOTBIT_SHA = "260d5eb2def9d400793348f3527eb0fab3c6178cd3347ad7e6ed0c986657d466"
+ROOTBIT_SHA = "47d12da535f950179a75f434bf8bea96380bc9104fdb37d610467120732bd536"
 DEPOSIT = 10**8
 SLOT = 500_000_000
 
@@ -45,12 +46,12 @@ SLOT = 500_000_000
 def compile_core():
     files = [(2, "create_market.root"), (4, "update_oracle.root"), (5, "new_portfolio.root"), (6, "deposit_collateral.root"),
              (7, "withdraw_collateral.root"), (8, "deposit_pot.root"), (9, "withdraw_pot.root"),
-             (10, "refresh.root"), (11, "trade.root"),
+             (10, "refresh.root"), (11, "trade.root"), (12, "liquidate.root"),
              (13, "clear_position.root"), (14, "start_wind_down.root"), (16, "resolve_market.root"),
              (17, "claim_resolved.root"), (21, "withdraw_pot.root"), (22, "set_matcher.root"),
              (24, "deposit_pot.root"), (25, "withdraw_pot.root")]
     expected_handlers = {(2,), (4,), (5,), (6,), (7,), (8, 24), (9, 21, 25),
-                         (10,), (11,), (13,), (14,), (16,), (17,), (22,)}
+                         (10,), (11,), (12,), (13,), (14,), (16,), (17,), (22,)}
     routes = [(tag, (HERE / name).read_text(encoding="utf-8")) for tag, name in files]
     errors = {
         "instruction": "InvalidInstructionData",
@@ -117,30 +118,32 @@ def compile_core():
         (7,): {"portfolio": [1, 1] + [8] * 5, "m": [4] + [8] * 7 + [1] + [8] * 5},
         (10,): {"portfolio": [1, 1, 8, 1] + [8] * 9},
         (11,): {"bid": [1, 8, 1] + [8] * 6, "ask": [1, 8, 1] + [8] * 6},
+        (12,): {"portfolio": [1, 1, 8, 1] + [8] * 4 + [1] + [8] * 5},
         (13,): {"portfolio": [1, 8, 1] + [8] * 7},
         (17,): {"portfolio": [1, 1, 8, 8, 8]},
     }
     # The offset is the byte position in the first of eight 96-byte
-    # records. A chosen place outside these induction loops still needs
-    # a checked load. Keep its position explicit in the expected trace.
+    # records. Non-loop positions require a separate predicate or remainder
+    # witness below, or the physical checked access.
     trade_offsets = [136, 144, 137, 184, 192, 200, 208, 216, 224]
     record_offsets = {
         ((7,), "portfolio"): [136, 137, 192, 184, 208, 216, 224],
         ((10,), "portfolio"): [136, 136, 144] + [None] * 7 + [208, 216, 224],
+        ((12,), "portfolio"): [136, 136, 144] + [None] * 8 + [208, 216, 224],
         ((11,), "bid"): trade_offsets,
         ((11,), "ask"): trade_offsets,
         ((13,), "portfolio"): [136, 144] + [None] * 8,
     }
     writes = {(5,): [("portfolio", "clear", 72)], (10,): [("portfolio", "word", 136)] * 7,
               (11,): [("bid", "word", 184)] * 9 + [("ask", "word", 184)] * 9,
+              (12,): [("portfolio", "word", 136)] * 8,
               (13,): [("portfolio", "word", 136)] * 6, (17,): [("portfolio", "word", 136)]}
     for tags, handler in handlers.items():
         groups = handler["group_passes"]
-        assert len(groups) == int(tags == (10,))
-        if groups:
-            group, = groups
+        assert len(groups) == {(10,): 1, (12,): 2}.get(tags, 0)
+        for pass_index, group in enumerate(groups):
             assert tuple(group[k] for k in ("account", "capacity", "size", "stride", "validate")) == (
-                "market", 253, 456, 10792, True)
+                "market", 253, 456, 10792, pass_index == 0)
         lookups = handler["lookups"]
         assert len(lookups) == int(tags == (7,))
         if lookups:
@@ -154,6 +157,15 @@ def compile_core():
             account = load["account"]
             entries = observed.setdefault(account, [])
             kind = "prefix" if tags == (7,) and account == "m" else "guarded"
+            if (tags == (10,) and 3 <= len(entries) <= 9
+                    or tags == (12,) and 3 <= len(entries) <= 8):
+                kind = "selected"
+                proof = load["selection"]
+                at = len(entries)-3
+                offset = ([137, 184, 192, 200, 224] + ([208, 224] if tags == (10,) else [137]))[at]
+                assert proof["origin"] == ("guard" if at < 5 else "remainder")
+                assert tuple(proof[k] for k in ("count", "stride", "offset", "extent")) == (
+                    8, 96, offset, 904), (tags, load)
             offsets = record_offsets.get((tags, account))
             if offsets is not None:
                 offset = offsets[len(entries)]
@@ -169,7 +181,7 @@ def compile_core():
         assert sites == writes.get(tags, []), (tags, sites)
     assert report["elf_sha256"] == ROOTBIT_SHA, (len(image), report["elf_sha256"])
     print(f"Rootbit {len(image)} bytes, SHA256 {ROOTBIT_SHA}, one lookup, "
-          "one owned pass, 33 dynamic write sites and 71 scalar read sites checked")
+          "three owned passes, 41 dynamic write sites and 85 scalar read sites checked")
     return image
 
 
@@ -379,19 +391,41 @@ def main():
     exact, = (case for case in collateral if case[0] == "collateral exact margin")
     histories.extend(active_cases(exact, ctx, other, program, DEPOSIT, SLOT))
     histories.extend(position_cases(dex, ctx, pfl, program, DEPOSIT, SLOT))
-    histories.extend(price_cases(dex, ctx, owner, other, program, DEPOSIT, SLOT))
-    histories.extend(refresh_cases(dex, ctx, pfl, owner, other, program, DEPOSIT, SLOT))
-    histories.extend(trade_cases(dex, ctx, pfl, owner, other, program, DEPOSIT, SLOT))
-    opening, = (case for case in histories if case[0] == "trade open")
-    histories.extend(linked_cases(opening, SLOT))
-    for name, calls, fail, state in histories:
-        observations = replay(name, calls, fail, state, program, wallets, payer, pfl, images)
-        if fail is None:
-            commits += 1
-            print(name, *observations)
-        else:
-            rejects += 1
-    assert (commits, rejects) == (330, 398), (commits, rejects)
+    args = (dex, ctx, pfl, owner, other, program, DEPOSIT, SLOT)
+    trades = list(trade_cases(*args))
+    opening, = (case for case in trades if case[0] == "trade open")
+    suites = [
+        ("Markets and portfolios", list(histories)),
+        ("Oracle", price_cases(dex, ctx, owner, other, program, DEPOSIT, SLOT)),
+        ("Refresh", refresh_cases(*args)),
+        ("Direct trade subset", trades),
+        ("Linked histories", linked_cases(opening, SLOT)),
+        ("Liquidation and recovery", liquidation_cases(*args)),
+    ]
+    histories = []
+    rows = []
+    for label, suite in suites:
+        costs = []
+        for name, calls, fail, state in suite:
+            histories.append((name, calls, fail, state))
+            observations = replay(name, calls, fail, state, program, wallets, payer, pfl, images)
+            if fail is None:
+                commits += 1
+                print(name, *observations)
+                costs.append(observations)
+            else:
+                rejects += 1
+        assert costs, label
+        rows.append((label, len(costs), sum(a < b for a, b in costs),
+                     sum(a for a, _ in costs), sum(b for _, b in costs)))
+    assert (commits, rejects) == (360, 420), (commits, rejects)
+    print("\n## Signed successful histories\n")
+    print("| Workload | Cases | Rootbit lower | Rootbit CU | Lean CU |")
+    print("|---|---:|---:|---:|---:|")
+    totals = tuple(map(sum, zip(*(row[1:] for row in rows))))
+    for row in rows + [("All accepted", *totals)]:
+        print("| " + " | ".join(map(str, row)) + " |")
+    print()
     print(f"{commits} commits, {rejects} rollbacks against the independent acceptance/state model")
     print("Lean Core 54c7ebe matched outcomes, accounts, fees, return data and errors in this sample")
     print("Exact application logs and SPL transfer instructions matched, including rollback traces")

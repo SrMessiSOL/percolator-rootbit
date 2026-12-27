@@ -468,10 +468,9 @@ if quantity > 0
     end
     if braw == 0
         if bslot == 0
-            require is_zero(bid, 72, 32) == 1 else 201
             bid.first_word = 0
             bid.first_id = 0
-            bid.first_key = bid.matcher
+            bid.first_key = zero_key()
             for bj in 0..6
                 store64(tail(bid), bj * 8, 0)
             done
@@ -530,10 +529,9 @@ if quantity > 0
     end
     if araw == 0
         if aslot == 0
-            require is_zero(ask, 72, 32) == 1 else 201
             ask.first_word = 0
             ask.first_id = 0
-            ask.first_key = ask.matcher
+            ask.first_key = zero_key()
             for aj in 0..6
                 store64(tail(ask), aj * 8, 0)
             done

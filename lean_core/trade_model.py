@@ -154,8 +154,6 @@ def trade(call, state, pid, signed, writable, slot):
                 p[at:at+96] = pack("<BB6xQ32s6Q", 1, side, number, bytes(market), abs(units),
                                    word(m, 296+side*8), 0, upkeep, initial, locked)
             else:
-                if at == 136 and any(p[72:104]):
-                    return None
                 p[at:at+96] = bytes(96)
         else:
             if (word(p, at+72), word(p, at+80)) != (upkeep, initial):

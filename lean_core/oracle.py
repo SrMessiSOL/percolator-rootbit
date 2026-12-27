@@ -87,6 +87,9 @@ def expected(calls, start, pid, slot, created=None):
         elif tag == 11:
             from trade_model import trade
             transition = trade(call, state, pid, signed, writable, slot)
+        elif tag == 12:
+            from liquidation_model import liquidate
+            transition = liquidate(call, state, pid, writable, slot)
         elif tag == 16:
             transition = market_model.resolve(call, state, pid, writable, slot)
         elif tag in (13, 17):

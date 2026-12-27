@@ -94,15 +94,23 @@ The checker also requires the induction proof for six refresh reads
 and all eighteen direct trade reads. Each proof is bound to its expected
 field offset in a 904-byte portfolio. The first refresh scan reads
 offset 136. The market search reads 136 and 144. The final sums read
-208, 216 and 224. The seven reads through selected place numbers keep
-their guards. The complete image has 33 reads with induction proofs,
-14 market prefix reads and 24 guarded reads.
+208, 216 and 224. Five selected reads use the checked index of the
+first matching market. Two reads in the lock pass use the remainder of
+the saved order modulo eight. In each case the verifier checks the
+establishing instruction on the linked path, the unchanged private slot
+and the complete field extent. The seven sites do not need a second
+dynamic length check. The key comparison and stores retain their own
+guards. The [liquidation](LIQUIDATION.md) path adds six induction reads,
+six selected reads and two guarded reads. Across the complete image
+there are 39 induction reads, 13 selected reads, 14 market prefix reads
+and 19 other guarded reads.
 
-| New route | Scalar reads | Dynamic writes | Group |
+| Route | Scalar reads | Dynamic writes | Group |
 |---|---:|---:|---|
 | 4 | 0 | 0 | None |
 | 10 | 13 | 7 | One validated writable pass, 456-byte records |
 | 11 | 18 | 18 | Single market only |
+| 12 | 14 | 8 | Two ordered passes over the same writable markets |
 
 The verifier checks the compiled sites against this inventory, including
 the 136-byte portfolio header for refresh and the two 184-byte prefixes

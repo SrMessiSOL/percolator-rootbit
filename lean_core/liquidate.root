@@ -1,0 +1,355 @@
+program liquidate
+checked integers
+input tag:u8
+account exchange owned magic:u32 tail:opaque76
+account portfolio mut owned prefix magic:u32 pad:u32 exchange:pubkey roles:opaque64 capital:u64 locked:u64 mm:u64 im:u64
+account books remaining group 253 market owned magic:u32 status:u8 flags:u8 front:u16 mid:u64 dex:pubkey parties:opaque160 im:u64 mm:u64 terms:opaque32 minimum:u64 age:u64 config:u64 mark:u64 last:u64 premium:u64 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 lent:u64 buffer:u64 tail:opaque56
+require exchange.lamports != 0 else 31
+require exchange.magic == 1480934480 else 100
+require portfolio.lamports != 0 else 31
+require data_len(portfolio) == 904 else 32
+require portfolio.magic == 1330398800 else 100
+require tag == 12 else 30
+require portfolio.exchange == exchange.key else 127
+let most:u64 = 18446744073709551615
+var active:u64 = 0
+for h in 0..8
+    if load8(portfolio, 136 + h * 96) != 0
+        active = active + 1
+    end
+done
+require len(books) == active else 122
+var previous:u64 = 0
+var order:u64 = 0
+var factor:u64 = 1
+var free:u64 = portfolio.capital
+var debt:u64 = 0
+let now:u64 = clock_slot()
+for j in 0..len(books)
+    require market.lamports != 0 else 31
+    require market.magic == 1347701581 else 100
+    require market.dex == exchange.key else 32
+    require market.mid > previous else 110
+    previous = market.mid
+    var place:u64 = 8
+    for i in 0..8
+        if load8(portfolio, 136 + i * 96) != 0
+            if load64(portfolio, 144 + i * 96) == market.mid
+                if place == 8
+                    place = i
+                end
+            end
+        end
+    done
+    require place < 8 else 125
+    # Save the original market order, three bits per place, to pay debts.
+    order = order + place * factor
+    factor = factor * 8
+    let offset:u64 = place * 96
+    let base:u64 = 136 + offset
+    require key_matches(portfolio, base + 16, market) == 1 else 110
+    let side:u64 = load8(portfolio, base + 1)
+    let units:u64 = load64(portfolio, base + 48)
+    let entry:u64 = load64(portfolio, base + 56)
+    var unpaid:u64 = load64(portfolio, base + 64)
+    var cash:u64 = load64(portfolio, base + 88)
+    var index:u64 = market.short_k
+    var contracts:u64 = market.short_oi
+    var raw:u64 = market.short_raw
+    if side == 1
+        index = market.long_k
+        contracts = market.long_oi
+        raw = market.long_raw
+    end
+    if side == 0
+        index = entry
+    end
+
+    # Settle against unpaid gains and this place's own lock.
+    var pool:u64 = market.pool
+    var insurance:u64 = market.insurance
+    var gains:u64 = market.gains
+    var lent:u64 = market.lent
+    var loss:u64 = 0
+    if index >= entry
+        var ceiling:u64 = most - gains
+        if unpaid > gains
+            ceiling = most - unpaid
+        end
+        let win:u128 = u128(units) * u128(index - entry) / 10000000000
+        if win < u128(ceiling)
+            ceiling = u64(win)
+        end
+        gains = gains + ceiling
+        unpaid = unpaid + ceiling
+    else
+        let lost:u128 = (u128(units) * u128(entry - index) + 9999999999) / 10000000000
+        loss = most
+        if lost < u128(most)
+            loss = u64(lost)
+        end
+        var net:u64 = loss
+        if unpaid < net
+            net = unpaid
+        end
+        require gains >= net else 34
+        unpaid = unpaid - net
+        gains = gains - net
+        loss = loss - net
+        var used:u64 = loss
+        if cash < used
+            used = cash
+        end
+        cash = cash - used
+        loss = loss - used
+        var repaid:u64 = used
+        if lent < repaid
+            repaid = lent
+        end
+        require insurance <= most - repaid else 34
+        require pool <= most - (used - repaid) else 34
+        insurance = insurance + repaid
+        lent = lent - repaid
+        pool = pool + (used - repaid)
+    end
+
+    # Effective units, then independent upward rounding of notional and margins.
+    var exposure:u64 = units
+    var extra:u64 = 0
+    if raw > contracts
+        exposure = u64((u128(units) * u128(contracts) + u128(raw - 1)) / u128(raw))
+        if exposure > 0
+            extra = (exposure - 1) / 2000000 + 1
+        end
+    end
+    let value:u128 = (u128(exposure) * u128(market.mark) + 999999) / 1000000
+    require value <= u128(most) else 34
+    let maintenance:u128 = (value * u128(market.mm) + 9999) / 10000 + u128(extra)
+    let initial:u128 = (value * u128(market.im) + 9999) / 10000 + u128(extra)
+    require maintenance <= u128(most) else 34
+    require initial <= u128(most) else 34
+    var mm:u64 = 0
+    var im:u64 = 0
+    if units > 0
+        mm = u64(maintenance)
+        im = u64(initial)
+        if mm < market.minimum
+            mm = market.minimum
+        end
+        if im < market.minimum
+            im = market.minimum
+        end
+    end
+    var lock:u64 = mm
+    if cash < lock
+        lock = cash
+    end
+
+    # Pay gains, lending insurance only for a complete payment.
+    var insured:u64 = most
+    if insurance <= most - lent
+        insured = insurance + lent
+    end
+    let allowed:u128 = u128(insured) * u128(market.front) / 10000
+    require allowed <= u128(most) else 34
+    var credit:u64 = 0
+    if allowed > u128(lent)
+        credit = u64(allowed) - lent
+        if credit > insurance
+            credit = insurance
+        end
+    end
+    require pool <= most - credit else 34
+    var paid:u64 = 0
+    if market.status == 0
+        if gains <= pool + credit
+            paid = unpaid
+        else
+            var others:u64 = 0
+            if gains > unpaid
+                others = gains - unpaid
+            end
+            if pool > others
+                paid = pool - others
+            end
+        end
+    end
+    var direct:u64 = paid
+    if pool < direct
+        direct = pool
+    end
+    let loan:u64 = paid - direct
+    require insurance >= loan else 34
+    require gains >= paid else 34
+    require paid <= unpaid else 34
+    pool = pool - direct
+    insurance = insurance - loan
+    lent = lent + loan
+    gains = gains - paid
+    unpaid = unpaid - paid
+    require free <= most - (cash - lock) else 34
+    free = free + (cash - lock)
+    require free <= most - paid else 34
+    free = free + paid
+    if debt <= most - loss
+        debt = debt + loss
+    else
+        debt = most
+    end
+
+    market.pool = pool
+    market.insurance = insurance
+    market.gains = gains
+    market.lent = lent
+    # The index of every nonflat place can be reconstructed from its
+    # unchanged side and market. Stage its debt there until the next pass.
+    if side != 0
+        index = loss
+    end
+    var clear:u64 = 0
+    if side == 0
+        if units == 0
+            if unpaid == 0
+                clear = 1
+            end
+        end
+    end
+    if clear == 1
+        for z in 0..12
+            store64(tail(portfolio), offset + z * 8, 0)
+        done
+    else
+        store64(tail(portfolio), offset + 56, index)
+        store64(tail(portfolio), offset + 64, unpaid)
+        store64(tail(portfolio), offset + 72, mm)
+        store64(tail(portfolio), offset + 80, im)
+        store64(tail(portfolio), offset + 88, lock)
+    end
+done
+
+require free < debt else 116
+for k in 0..len(books)
+    let slot:u64 = (order % 8) * 96
+    order = order / 8
+    let direction:u64 = load8(portfolio, 137 + slot)
+    if direction != 0
+        let due:u64 = load64(portfolio, 192 + slot)
+        var received:u64 = due
+        if free < received
+            received = free
+        end
+        free = free - received
+        var repay:u64 = received
+        if market.lent < repay
+            repay = market.lent
+        end
+        require market.insurance <= most - repay else 34
+        require market.pool <= most - (received - repay) else 34
+        market.insurance = market.insurance + repay
+        market.pool = market.pool + (received - repay)
+        market.lent = market.lent - repay
+        if due == received
+            var current:u64 = market.short_k
+            if direction == 1
+                current = market.long_k
+            end
+            store64(tail(portfolio), slot + 56, current)
+        else
+            if market.status != 1
+                require market.status == 0 else 106
+                require market.mark != 0 else 106
+                if now > market.last
+                    require now - market.last <= market.age else 106
+                end
+            end
+            var cover:u64 = due - received
+            if market.buffer < cover
+                cover = market.buffer
+            end
+            market.buffer = market.buffer - cover
+            var back:u64 = cover
+            if market.lent < back
+                back = market.lent
+            end
+            require market.insurance <= most - back else 34
+            require market.pool <= most - (cover - back) else 34
+            market.insurance = market.insurance + back
+            market.pool = market.pool + (cover - back)
+            market.lent = market.lent - back
+
+            let size:u64 = load64(portfolio, 184 + slot)
+            var own:u64 = market.short_oi
+            var basis:u64 = market.short_raw
+            var opposite:u64 = market.long_oi
+            var other_basis:u64 = market.long_raw
+            if direction == 1
+                own = market.long_oi
+                basis = market.long_raw
+                opposite = market.short_oi
+                other_basis = market.short_raw
+            end
+            var closed:u64 = size
+            if basis > own
+                closed = u64(u128(size) * u128(own) / u128(basis))
+            end
+            require closed <= own else 34
+            require size <= basis else 34
+            require market.legs > 0 else 34
+            market.legs = market.legs - 1
+            let left:u64 = own - closed
+            let outstanding:u64 = basis - size
+            if market.buffer == 0
+                market.status = 1
+            end
+            if own != 0
+                # Lean's cut test uses a wrapping 64-bit product.
+                let threshold:u64 = u64((u128(left) * 1000) % 18446744073709551616)
+                if threshold < outstanding
+                    market.status = 1
+                end
+                if left != 0
+                    if threshold < other_basis
+                        market.status = 1
+                    end
+                end
+            end
+            if market.status == 0
+                require closed <= opposite else 34
+                opposite = opposite - closed
+            end
+            if direction == 1
+                market.long_oi = left
+                market.long_raw = outstanding
+                market.short_oi = opposite
+            else
+                market.short_oi = left
+                market.short_raw = outstanding
+                market.long_oi = opposite
+            end
+            for e in 0..12
+                store64(tail(portfolio), slot + e * 8, 0)
+            done
+        end
+    end
+done
+# Lean sums the three stored words in every place, even when inactive.
+var locks:u64 = 0
+var margins:u64 = 0
+var initials:u64 = 0
+for x in 0..8
+    let pos:u64 = x * 96
+    let fee:u64 = load64(portfolio, 208 + pos)
+    let requirement:u64 = load64(portfolio, 216 + pos)
+    let total:u64 = load64(portfolio, 224 + pos)
+    require locks <= most - total else 34
+    require margins <= most - fee else 34
+    require initials <= most - requirement else 34
+    locks = locks + total
+    margins = margins + fee
+    initials = initials + requirement
+done
+portfolio.capital = 0
+portfolio.locked = locks
+portfolio.mm = margins
+portfolio.im = initials
+accept

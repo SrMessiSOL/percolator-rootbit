@@ -140,6 +140,16 @@ def trade_cases(dex, market, bid, buyer, seller, pid, balance, now):
                 updates=[(bid, 152, bytes(dex))])
     yield trial("duplicate leg", [open_pair], 0, positions=(1000, 0),
                 updates=[(bid, 232, leg(market))])
+    # Retain the exact former exclusion as a strict comparison.
+    yield trial("nonzero matcher", [open_pair], positions=(-1000, 1000), status=1,
+                updates=[(bid, 72, 1)])
+    matchers = [(bid, 72, bytes(range(32))), (ask, 72, bytes(reversed(range(32))))]
+    for i, j in ((0, 0), (0, 7), (7, 0)):
+        yield trial(f"matched close {i} {j}", [open_pair], positions=(-1000, 1000),
+                    places=(i, j), updates=matchers)
+    yield trial("matched close and reopen", [open_pair, close, order(-21)], updates=matchers)
+    yield trial("matched close and rollback", [open_pair, close, order(1000, 1100000)], 2,
+                updates=matchers)
 
 
 def trade_limits(images, wallets, program, balance, now):
@@ -172,7 +182,6 @@ def trade_limits(images, wallets, program, balance, now):
         ("second market", both, {**original, other: extra}, InstructionErrorFieldless.InvalidArgument),
         ("pending settlement", close, edit(positioned, market, 312, 2**62+10**10), InstructionErrorCustom(201)),
         ("side cut", close, edit(positioned, market, 328, 999), InstructionErrorCustom(201)),
-        ("nonzero matcher", close, edit(positioned, bid, 72, 1), InstructionErrorCustom(201)),
     ]
     for name, call, initial, error in cases:
         accounts = [AccountMeta(k, k in call.signed, k in call.writable) for k in call.keys]

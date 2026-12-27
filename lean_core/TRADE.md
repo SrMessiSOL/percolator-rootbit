@@ -41,6 +41,15 @@ downward rounding, the exact capacity boundary and both overflow paths.
 
 ## Supported domain
 
+Closing an existing pair must clear the complete 96-byte position on
+both sides even when the portfolio matcher is nonzero. Preserve the
+two matchers byte for byte. A subsequent fill may reuse the first
+position and store the actual market key. A late bad price must undo
+the clear and every earlier write in that transaction. Compare a
+first-position close against a later-position close with distinct
+matcher values in the same transaction. Use a typed zero key for the
+fixed key field and keep the bounded word clear for later records.
+
 [trade.root](trade.root) implements the six-account profile of selector 11.
 Two portfolios each have eight possible slots. Each can hold at most one
 active position here, in the passed market. A bounded scan validates the
@@ -63,7 +72,7 @@ capital plus locks and fees. The program uses separate long and short
 quantities and a closed-form premium calculation. As in the pinned ELF,
 a successful direct trade emits no application log or CPI.
 
-[Signed fixtures](trade_cases.py) include 65 commits and 41 rejections
+[Signed fixtures](trade_cases.py) include 70 commits and 42 rejections
 compared strictly against the Lean ELF. These include all eight physical
 positions on both sides, opening then closing in a single transaction,
 reversals, exact caps, both premium signs, late rejection after successful
@@ -72,14 +81,17 @@ combined image in the [runner](check.py) for actual CU.
 
 ## Deliberately uncovered cases
 
-Four additional histories must succeed on Lean and roll back on this
+Three additional histories must succeed on Lean and roll back on this
 partial implementation. They stay outside the matching sample.
 
 * Two passed markets with two valid orders trigger InvalidArgument.
-* A changed settlement index, a prior side cut and a nonzero matcher
-  while closing the first position each trigger Custom(201). The last
-  case needs a general way to write a zero public key. This version
-  copies the matcher only after validating that all 32 bytes are zero.
+* A changed settlement index and a prior side cut trigger Custom(201).
+
+The former nonzero-matcher exclusion now participates in the strict
+suite. The fixed key clear writes four zero words directly. The previous
+approach required a zero-filled matcher to supply the value. The signed
+controls include two nonzero matchers, the first and last places, reuse
+after a close and rollback of a close after a late bad price.
 
 Custom(201) is a local unsupported-state guard. It also excludes flat
 gain records, dirty inactive margin words, out-of-profile fee or margin
