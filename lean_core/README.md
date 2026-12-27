@@ -37,9 +37,10 @@ Compare the full resulting account state with a separate model of the
 published acceptance and effect predicates. Include signed negative cases,
 nonzero existing records and a later failure after successful writes.
 
-The [market contract](MARKET.md) describes the additional five selectors,
-their data lengths and the independent model. Only the three deposit
-operations perform a CPI. Every successful operation emits the five words
+The [market contract](MARKET.md) describes five more selectors, their data
+lengths and the independent model. The [payout contract](PAYOUT.md) adds
+three withdrawals from market balances. Each of the three deposits and
+three payouts performs one CPI. Every successful operation emits the five words
 specified by the pinned implementation. A failed CPI suppresses that
 operation's event while retaining the diagnostic from SPL.
 
@@ -94,8 +95,9 @@ python -I lean_core/check.py --lean-elf lean_core/fixtures/core-54c7ebe.elf
 
 To read a separate public copy, run `python -I lean_core/fetch_reference.py /path/to/percolator.so` and pass it to the same checker.
 
-[The runner](check.py) compiles one Rootbit executable and validates the
-linked dynamic clear at offset 72. It sends each signed transaction
+[The runner](check.py) compiles the main Rootbit executable and a separate
+restricted profile. It validates the linked dynamic clear at offset 72 in
+each image. It sends each signed transaction
 unchanged to two fresh LiteSVM banks using the same program ID and slot.
 [The independent model](oracle.py) predicts acceptance, failure index
 and complete state. Its wind-down rule adds unbounded integers. The
@@ -112,14 +114,14 @@ between the Lean entries. Operation 5 uses 109 and operation 22 uses 1.
 
 ## Measured scope
 
-The eight-selector Rootbit executable occupies 21,800 bytes, SHA-256
-`33d64988cec657516f3d8a6189fc66d1571379d7e75fddf20d39569c79186e65`.
+The 11-selector Rootbit executable occupies 26,528 bytes, SHA-256
+`f9baa0f653242f1dd14ab596b7f984de8dda1d8c823435cb6643990d8d76d258`.
 The runner checks the digest and reports the actual length and hash if it
 changes. Compare with the exact compiler pin before updating this guard.
 The reference contains all 23 selectors, so the sizes do not establish a
-compiler advantage. Of 217 signed transactions, 201 match on the tested observables
-including error codes (50 commits and 151 rollbacks). The remaining
-[16 rejections](MARKET.md#tracked-error-differences) disagree on the first
+compiler advantage. Of 332 signed transactions, 304 match on the tested observables
+including error codes (78 commits and 226 rollbacks). The remaining
+[28 rejections](MARKET.md#tracked-error-differences) disagree on the first
 error even though both restore all state. The checker pins those differences
 separately. These CU observations cover individual fixtures.
 
@@ -127,16 +129,22 @@ separately. These CU observations cover individual fixtures.
 |---|---:|---:|
 | Initialize a dirty preallocated portfolio | 550 | 1,177 |
 | System allocation then initialization | 700 | 1,327 |
-| Start wind-down one slot beyond the limit | 414 | 388 |
-| Set a matcher on an existing portfolio | 432 | 472 |
-| Initialize, assign, revoke in one transaction | 1,414 | 2,121 |
-| Create a market in a dirty account | 1,001 | 770 |
-| Deposit collateral | 1,640 | 1,926 |
-| Deposit insurance | 1,651 | 1,931 |
-| Deposit buffer | 1,655 | 1,945 |
-| Resolve with all beneficiary keys and no gains | 523 | 538 |
-| Create and fund both market pots | 4,311 | 4,644 |
-| Fund all three ledgers and resolve | 5,469 | 6,340 |
+| Start wind-down one slot beyond the limit | 415 | 388 |
+| Set a matcher on an existing portfolio | 434 | 472 |
+| Initialize, assign, revoke in one transaction | 1,418 | 2,121 |
+| Create a market in a dirty account | 997 | 770 |
+| Deposit collateral | 1,637 | 1,926 |
+| Deposit insurance | 1,648 | 1,931 |
+| Deposit buffer | 1,654 | 1,945 |
+| Withdraw insurance | 1,734 | 2,046 |
+| Claim rewards, explicit amount | 1,740 | 2,058 |
+| Claim all rewards | 1,743 | 2,057 |
+| Withdraw buffer | 1,742 | 2,060 |
+| Resolve with all beneficiary keys and no gains | 524 | 538 |
+| Create and fund both market pots | 4,303 | 4,644 |
+| Fund all three ledgers and resolve | 5,463 | 6,340 |
+| Create, fund and withdraw both pots | 7,779 | 8,750 |
+| Resolve and claim all rewards | 2,255 | 2,595 |
 
 Relative to the three-selector pilot, this sample adds a larger dispatcher
 and event logging, including the clock read for portfolio operations.
@@ -147,6 +155,8 @@ transactions. VM diagnostics such as compute counters remain outside the
 event comparison.
 
 The tests do not establish equality for arbitrary invalid inputs, resource
-exhaustion, unsupported token layouts or the remaining 15 selectors. The
+exhaustion, unsupported token layouts or the remaining 12 selectors.
+The [separate collateral profile](PAYOUT.md#collateral-boundary) demonstrates
+one accepted Lean withdrawal outside its supported domain. The
 linked check addresses the portfolio tail clear. The mathematical checks
 cover selected model transitions. No Lean theorem transfers to the port.

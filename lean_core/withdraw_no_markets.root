@@ -1,0 +1,35 @@
+program withdraw_no_markets
+checked integers
+input tag:u8 amount:u64
+account dex owned magic:u32 vault_bump:u8 decimals:u8 reserved:u16 quote:pubkey vault_address:pubkey serial:u64
+account portfolio mut owned magic:u32 reserved:u32 exchange:pubkey trader:pubkey matcher:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64 positions:opaque768
+account owner signer
+account destination mut
+account mint
+account vault mut
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+require tag == 7 else 30
+require dex.lamports != 0 else 31
+require dex.magic == 1480934480 else 100
+require portfolio.lamports != 0 else 31
+require portfolio.magic == 1330398800 else 100
+require portfolio.exchange == dex.key else 127
+require portfolio.trader == owner.key else 111
+require dex.quote == mint.key else 112
+require dex.vault_address == vault.key else 113
+require destination.lamports != 0 else 31
+require vault.lamports != 0 else 31
+require amount > 0 else 103
+for i in 0..8
+    if load8(portfolio, 136 + i * 96) != 0
+        require load8(portfolio, 137 + i * 96) == 0 else 122
+    end
+done
+require amount <= portfolio.capital else 108
+let left:u64 = portfolio.capital - amount
+require portfolio.locked <= 18446744073709551615 - left else 34
+require left + portfolio.locked >= portfolio.initial else 107
+portfolio.capital = left
+invoke(spl,[write(vault),read(mint),write(destination),sign_with(vault, ["dvlt", dex.key, explicit_bump(dex.vault_bump)])],[u8(12),u64(amount),u8(dex.decimals)])
+log64(tag, amount, 0, 0, 0)
+accept

@@ -7,12 +7,13 @@ from solders.account import Account
 from solders.pubkey import Pubkey
 
 from oracle import Call
+from market_model import derive_vault
 
 TOKEN = Pubkey.from_string("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
 U64 = 2**64 - 1
 
 
-def market_cases(dex, portfolio, owner, other, market, pid, balance, slot):
+def market_cases(dex, portfolio, owner, other, market, pid, balance, slot, *, no_markets=False):
     mint = Pubkey.new_unique()
     source = Pubkey.new_unique()
     vault, bump = Pubkey.find_program_address([b"dvlt", bytes(dex)], pid)
@@ -39,6 +40,12 @@ def market_cases(dex, portfolio, owner, other, market, pid, balance, slot):
             source: token(owner, 200),
             vault: token(vault, 50),
         }
+
+    if no_markets:
+        payout = Call(pack("<BQ", 7, 10), (dex, portfolio, owner, source, mint, vault, TOKEN),
+                      (owner,), (portfolio, source, vault))
+        yield from collateral_cases(payout, other, initialized, account)
+        return
 
     def terms(im=1000, mm=600, liq=40, trade=7, move=100, oi=500, age=100, minimum=1,
               funding=0, front=0, reward=owner, insurance=owner, provider=other, rent=owner):
@@ -162,16 +169,144 @@ def market_cases(dex, portfolio, owner, other, market, pid, balance, slot):
     yield "token rollback after creation", [terms(), pay(8), pay(24, 181)], 2, initialized()
     yield "deposit rollback after resolve", [pay(8), resolve, pay(24)], 2, live()
 
+    def payout_state(tag, held=27, beneficiary=owner, tokens=50, status=0):
+        key, field = {9: (112, "insurance"), 21: (80, "rewards"), 25: (144, "buffer")}[tag]
+        state = live(status=status, **{field: held})
+        data = bytearray(state[market].data)
+        # Give the other pots real, different beneficiaries.
+        data[80:176] = bytes(other) * 3
+        data[key:key+32] = bytes(beneficiary)
+        state[market] = account(data)
+        state[vault] = token(vault, tokens)
+        return state
+
+    def withdrawal(tag, amount=10, signer=owner):
+        return Call(pack("<BQ", tag, amount), (dex, market, signer, source, mint, vault, TOKEN),
+                    (signer,), (market, source, vault))
+
+    for tag in (9, 21, 25):
+        call = withdrawal(tag)
+        state = payout_state(tag)
+        yield f"payout {tag}", [call], None, state
+        yield f"payout {tag} full", [withdrawal(tag, 27)], None, payout_state(tag, status=2)
+        yield f"payout {tag} zero", [withdrawal(tag, 0)], None if tag == 21 else 0, state
+        yield f"payout {tag} zero on empty", [withdrawal(tag, 0)], 0, payout_state(tag, held=0)
+        yield f"payout {tag} third-party destination", [withdrawal(tag, signer=other)], None, (
+            payout_state(tag, beneficiary=other, status=1))
+        yield f"payout {tag} ledger limit", [call], None, payout_state(tag, held=U64)
+        biggest = payout_state(tag, held=U64, tokens=U64)
+        biggest[source] = token(owner, 0)
+        yield f"payout {tag} maximum transfer", [withdrawal(tag, U64)], None, biggest
+        yield f"payout {tag} repeated", [call, call, withdrawal(tag, 7)], None, state
+        yield f"payout {tag} after depletion", [call, call, call], 2, state
+        yield f"payout {tag} failed CPI", [call], 0, payout_state(tag, tokens=9)
+        yield f"payout {tag} second CPI fails", [call, call], 1, payout_state(tag, tokens=19)
+        yield f"payout {tag} wrong signer", [withdrawal(tag, signer=other)], 0, state
+        yield f"payout {tag} no beneficiary", [call], 0, payout_state(tag, beneficiary=zero)
+        corrupted = bytes(owner)[:31] + bytes([bytes(owner)[31] ^ 1])
+        yield f"payout {tag} beneficiary last byte", [call], 0, payout_state(tag, beneficiary=corrupted)
+        for extra in (b"x", bytes(range(64))):
+            yield f"payout {tag} suffix {len(extra)}", [replace(call, data=call.data + extra)], None, state
+        for label, bad in (
+            ("unsigned", replace(call, signed=())),
+            ("too much", withdrawal(tag, 28)),
+            ("read-only market", replace(call, writable=(source, vault))),
+            ("short data", replace(call, data=call.data[:-1])),
+            ("truncated roles", replace(call, keys=call.keys[:-1])),
+            ("extra role", replace(call, keys=call.keys + (other,))),
+            ("outer alias", replace(call, keys=call.keys[:3] + (vault,) + call.keys[4:])),
+            ("wrong mint", replace(call, keys=call.keys[:4] + (other, vault, TOKEN))),
+            ("wrong vault", replace(call, keys=call.keys[:5] + (other, TOKEN),
+                                    writable=(market, source, other))),
+            ("foreign program", replace(call, keys=call.keys[:-1] + (other,))),
+        ):
+            yield f"payout {tag} {label}", [bad], 0, state
+        for missing in (source, vault):
+            short = dict(state)
+            del short[missing]
+            yield f"payout {tag} absent role {call.keys.index(missing)}", [call], 0, short
+        for target, offset in ((dex, 0), (market, 0), (market, 47)):
+            data = bytearray(state[target].data)
+            data[offset] ^= 1
+            yield f"payout {tag} corrupt {call.keys.index(target)} byte {offset}", [call], 0, {
+                **state, target: account(data)}
+        for invalid in (False, True):
+            wrong = next(b for b in range(256) if b != bump and
+                         (derive_vault(dex, b, pid) is None) == invalid)
+            book = state[dex].data
+            yield f"payout {tag} {'invalid' if invalid else 'different'} PDA", [call], 0, {
+                **state, dex: account(book[:4] + bytes([wrong]) + book[5:])}
+
+    # The stored bump is authoritative, even when another bump is canonical.
+    second, key = next((b, k) for b in range(256) if b != bump
+                       and (k := derive_vault(dex, b, pid)) is not None)
+    state = payout_state(9)
+    record = bytearray(state[dex].data)
+    record[4], record[40:72] = second, bytes(key)
+    state[dex] = account(record)
+    state[key] = token(key, 50)
+    del state[vault]
+    alt = replace(withdrawal(9), keys=(dex, market, owner, source, mint, key, TOKEN),
+                  writable=(market, source, key))
+    yield "payout stored noncanonical bump", [alt], None, state
+
+    yield "create fund reclaim", [terms(), pay(8), pay(24), withdrawal(9, 20),
+                                  withdrawal(25, 20, other)], None, initialized()
+    yield "rollback both pot directions", [terms(), pay(8), withdrawal(9, 20),
+                                          withdrawal(9, 1)], 3, initialized()
+    yield "resolve then claim all", [resolve, withdrawal(21, 0)], None, payout_state(21, status=1)
+
+
+def collateral_cases(call, other, initialized, account):
+    dex, portfolio, owner, *_ = call.keys
+
+    def before(capital=40, locked=8, initial=38, active=0, side=0, place=7):
+        state = initialized()
+        data = bytearray(state[portfolio].data)
+        data[104:136] = pack("<4Q", capital, locked, 9, initial)
+        for index in range(8):
+            base = 136 + 96 * index
+            data[base+2:base+96] = b"\xad" * 94
+            if index == place:
+                data[base:base+2] = bytes([active, side])
+        state[portfolio] = account(data)
+        return state
+
+    yield "collateral exact margin", [call], None, before()
+    yield "collateral below margin", [call], 0, before(initial=39)
+    yield "collateral free depleted", [call], None, before(capital=10, initial=8)
+    yield "collateral insufficient free", [call], 0, before(capital=9, initial=0)
+    yield "collateral aggregate maximum", [call], None, before(capital=U64, locked=10, initial=U64)
+    yield "collateral aggregate overflow", [call], 0, before(capital=U64, locked=11)
+    yield "collateral second debit fails", [call, call], 1, before()
+    yield "collateral zero", [replace(call, data=pack("<BQ", 7, 0))], 0, before(active=1, side=2)
+    yield "collateral suffix", [replace(call, data=call.data + b"x")], None, before()
+    yield "collateral missing owner signature", [replace(call, signed=())], 0, before()
+    yield "collateral wrong owner", [replace(call, signed=(other,), keys=(
+        dex, portfolio, other, *call.keys[3:]))], 0, before()
+    for i in range(8):
+        yield f"active leg {i} missing market", [call], 0, before(active=1, side=1 + i % 2, place=i)
+        yield f"inactive leg {i}", [call], None, before(active=0, side=2, place=i)
+        yield f"flat leg {i}", [call], None, before(active=1, side=0, place=i)
+    yield "stale nonstandard leg before debt", [call], 0, before(capital=0, active=2, side=3)
+    new = Call(b"\x05", (dex, portfolio, owner), (portfolio, owner), (portfolio,))
+    fund = replace(call, data=pack("<BQ", 6, 10))
+    state = before(active=1, side=2)
+    state[portfolio] = account(bytes(4) + state[portfolio].data[4:])
+    yield "initialize fund withdraw", [new, fund, call], None, state
+    yield "initialize fund rollback", [new, fund, call, call], 3, state
+
 
 def error_gaps(histories):
     """Keep intentionally distinct preflight errors outside strict matches."""
     for name, calls, _, state in histories:
-        if name in {"deposit 6", "deposit 8", "deposit 24"}:
+        if name in {"deposit 6", "deposit 8", "deposit 24", "payout 9", "payout 21", "payout 25"}:
             call, = calls
-            for role, index in (("source", 3), ("vault", 5)):
+            payout = name.startswith("payout")
+            for role, index in (("destination" if payout else "source", 3), ("vault", 5)):
                 writes = tuple(k for k in call.writable if k != call.keys[index])
                 yield "readonly", f"{name} readonly {role}", [replace(call, writable=writes)], state
-            absent = (1,)
+            absent = (0, 1) if payout else (1,)
         elif name in {"create dirty market", "initialize dirty"}:
             absent = (0, 1)
         elif name in {"distribute mask 7", "one slot stale", "preserve every position"}:

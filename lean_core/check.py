@@ -1,9 +1,10 @@
-"""Replay eight Lean Core operations in signed, isolated LiteSVM banks."""
+"""Replay Lean Core operations in signed, isolated LiteSVM banks."""
 
 import argparse
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+from struct import pack, pack_into
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -32,16 +33,25 @@ from invariants import check_invariants
 
 
 LEAN_SHA = "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf"
-ROOTBIT_SHA = "33d64988cec657516f3d8a6189fc66d1571379d7e75fddf20d39569c79186e65"
+ROOTBIT_SHA = "f9baa0f653242f1dd14ab596b7f984de8dda1d8c823435cb6643990d8d76d258"
+NO_MARKETS_SHA = "d18c68a9ea8b0a93364e3b772887a0908dd4ef6c17d7e3dcd4a07a5e7c36ee2f"
 DEPOSIT = 10**8
 SLOT = 500_000_000
 
 
-def compile_core():
-    routes = [(tag, (HERE / name).read_text(encoding="utf-8")) for tag, name in
-              [(2, "create_market.root"), (5, "new_portfolio.root"), (6, "deposit_collateral.root"),
-               (8, "deposit_pot.root"), (14, "start_wind_down.root"), (16, "resolve_market.root"),
-               (22, "set_matcher.root"), (24, "deposit_pot.root")]]
+def compile_core(*, no_markets=False):
+    if no_markets:
+        files = [(5, "new_portfolio.root"), (6, "deposit_collateral.root"), (7, "withdraw_no_markets.root")]
+        expected_handlers = {(5,), (6,), (7,)}
+        digest = NO_MARKETS_SHA
+    else:
+        files = [(2, "create_market.root"), (5, "new_portfolio.root"), (6, "deposit_collateral.root"),
+                 (8, "deposit_pot.root"), (9, "withdraw_pot.root"), (14, "start_wind_down.root"),
+                 (16, "resolve_market.root"), (21, "withdraw_pot.root"), (22, "set_matcher.root"),
+                 (24, "deposit_pot.root"), (25, "withdraw_pot.root")]
+        expected_handlers = {(2,), (5,), (6,), (8, 24), (9, 21, 25), (14,), (16,), (22,)}
+        digest = ROOTBIT_SHA
+    routes = [(tag, (HERE / name).read_text(encoding="utf-8")) for tag, name in files]
     errors = {
         "instruction": "InvalidInstructionData",
         "target.spl": "IncorrectProgramId",
@@ -73,19 +83,30 @@ def compile_core():
         "alias.context.portfolio": 1,
         "alias.context.authority": 1,
     }
-    deposits = {source for tag, source in routes if tag in (6, 8, 24)}
+    if no_markets:
+        errors = {k: v for k, v in errors.items() if not k.startswith("alias.")}
+    token_calls = {source for tag, source in routes if tag in (6, 7, 8, 9, 21, 24, 25)}
     options = dict(decode_first=True, typed_ranges=True, register_alloc=True, errors=errors,
-                   trailing_inputs=deposits)
+                   trailing_inputs=token_calls)
     image = bundle(routes, **options)
-    report = check_bundle(routes, image, **options)
+    report = check_bundle(routes, image, reads=True, **options)
     handlers = {tuple(handler["selectors"]): handler for handler in report["handlers"]}
-    assert set(handlers) == {(2,), (5,), (6,), (8, 24), (14,), (16,), (22,)}
+    assert set(handlers) == expected_handlers
+    guarded = {(6,): [("dex", 4), ("dex", 1)]}
+    if no_markets:
+        guarded[7,] = [("portfolio", 1), ("portfolio", 1)]
+    else:
+        guarded[8, 24] = guarded[6,]
+    for tags, handler in handlers.items():
+        loads = handler["scalar_reads"]
+        assert [(r["account"], r["width"]) for r in loads] == guarded.get(tags, [])
+        assert all(r["kind"] == "guarded" for r in loads)
     assert all(not handler["sites"] for tags, handler in handlers.items() if tags != (5,))
     init = handlers[5,]
     clear, = init["sites"]
     assert (clear["kind"], clear["account"], clear["header"]) == ("clear", "portfolio", 72)
-    assert report["elf_sha256"] == ROOTBIT_SHA, (len(image), report["elf_sha256"])
-    print(f"Rootbit {len(image)} bytes, SHA256 {ROOTBIT_SHA}, linked tail clear checked")
+    assert report["elf_sha256"] == digest, (len(image), report["elf_sha256"])
+    print(f"Rootbit {len(image)} bytes, SHA256 {digest}, linked tail clear and four scalar read sites checked")
     return image
 
 
@@ -275,6 +296,59 @@ def replay(name, calls, failure, initial, pid, wallets, payer, pfl, images, *, g
     return rootbit[3], lean[3]
 
 
+def active_market_boundary(case, market, pid, wallets, payer, images):
+    """Witness a successful Lean withdrawal outside the restricted executable."""
+    name, (call,), _, initial = case
+    assert name == "collateral exact margin"
+    dex, portfolio, owner, dest, mint, vault, token = call.keys
+    # A settled long in the final place. No cut, 1000 units at a unit
+    # price. The two margins are exactly 38 and 8 at 380 and 80 bps.
+    body = bytearray(456)
+    pack_into("<4s4xQ32s", body, 0, b"MKTP", 1, bytes(dex))
+    pack_into("<2Q", body, 208, 380, 80)
+    pack_into("<5Q", body, 256, 1, 100, 0, 1_000_000, SLOT)
+    pack_into("<7Q", body, 304, 2**62, 2**62, 1000, 0, 1000, 0, 1)
+    data = bytearray(initial[portfolio].data)
+    pack_into("<Q", data, 120, 8)
+    pack_into("<BB6xQ32s6Q", data, 808, 1, 1, 1, bytes(market), 1000, 2**62, 0, 8, 38, 8)
+    before = {**initial, market: Account(DEPOSIT, bytes(body), pid),
+              portfolio: Account(DEPOSIT, bytes(data), pid)}
+    after = dict(before)
+    for key, offset, value in ((portfolio, 104, 30), (vault, 64, 40), (dest, 64, 210)):
+        rec = before[key]
+        after[key] = Account(rec.lamports, rec.data[:offset] + pack("<Q", value) + rec.data[offset+8:],
+                             rec.owner)
+    ix = Instruction(pid, call.data, [AccountMeta(k, k in call.signed, k in call.writable)
+                                      for k in call.keys + (market,)])
+    tx = None
+    for restricted, image in zip((True, False), images, strict=True):
+        vm = LiteSVM()
+        vm.warp_to_slot(SLOT)
+        vm.add_program(pid, image)
+        vm.airdrop(payer, 10**9)
+        for key, record in before.items():
+            vm.set_account(key, record)
+        if tx is None:
+            tx = Transaction.new_signed_with_payer([ix], payer, [wallets[payer], wallets[owner]],
+                                                   vm.latest_blockhash())
+        result = vm.send_transaction(tx)
+        if restricted:
+            assert isinstance(result, FailedTransactionMetadata)
+            assert result.err() == TransactionErrorInstructionError(0, InstructionErrorFieldless.InvalidArgument)
+            assert not any(result.meta().inner_instructions())
+        else:
+            assert not isinstance(result, FailedTransactionMetadata), result
+            assert "Program log: 0x7, 0xa, 0x0, 0x0, 0x0" in result.logs()
+            transfer, = result.inner_instructions()[0]
+            inner = transfer.instruction()
+            assert tx.message.account_keys[inner.program_id_index] == token
+            assert tuple(tx.message.account_keys[i] for i in inner.accounts) == (vault, mint, dest, vault)
+            assert bytes(inner.data) == pack("<BQB", 12, 10, 6)
+        for key, expected_record in (before if restricted else after).items():
+            assert vm.get_account(key) == expected_record
+    print("Excluded boundary: one trailing market permits withdrawal in Lean only.")
+
+
 def main():
     if not __debug__:
         raise RuntimeError("assertions required")
@@ -297,17 +371,30 @@ def main():
             print(name, *observations)
         else:
             rejects += 1
-    assert (commits, rejects) == (50, 151), (commits, rejects)
+    assert (commits, rejects) == (78, 226), (commits, rejects)
     print(f"{commits} commits, {rejects} rollbacks against the independent acceptance/state model")
     print("Lean Core 54c7ebe matched outcomes, accounts, fees, return data and errors in this sample")
     print("Exact application logs and SPL transfer instructions matched, including rollback traces")
     gaps = list(error_gaps(histories))
-    assert sorted(row[0] for row in gaps) == ["absent"] * 10 + ["readonly"] * 6
+    assert sorted(row[0] for row in gaps) == ["absent"] * 16 + ["readonly"] * 12
     for gap, name, calls, state in gaps:
         replay(name, calls, 0, state, program, wallets, payer, pfl, images, gap=gap)
-    print("Separate differences: six read-only transfer accounts reject with Rootbit Custom(4) "
-          "versus Lean PrivilegeEscalation. Ten absent fixed records reject with Rootbit "
+    print("Separate differences: 12 read-only transfer accounts reject with Rootbit Custom(4) "
+          "versus Lean PrivilegeEscalation. 16 absent fixed records reject with Rootbit "
           "InvalidAccountData versus Lean IllegalOwner. No CPI transfer, event or account change.")
+
+    print("Separate collateral experiment, seven accounts only. Excluded from selector coverage.")
+    restricted = [compile_core(no_markets=True), images[1]]
+    histories = list(market_cases(dex, pfl, owner, other, ctx, program, DEPOSIT, SLOT, no_markets=True))
+    commits = 0
+    for name, calls, fail, state in histories:
+        observations = replay(name, calls, fail, state, program, wallets, payer, pfl, restricted)
+        if fail is None:
+            commits += 1
+            print(name, *observations)
+    assert (commits, len(histories) - commits) == (21, 17)
+    print("No trailing markets only: 21 commits and 17 rollbacks matched.")
+    active_market_boundary(histories[0], ctx, program, wallets, payer, restricted)
 
 
 if __name__ == "__main__":

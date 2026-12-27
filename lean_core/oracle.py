@@ -82,6 +82,8 @@ def expected(calls, start, pid, slot, created=None):
             transition = market_model.resolve(call, state, pid, writable, slot)
         elif tag in (6, 8, 24):
             transition = market_model.deposit(call, state, pid, signed, writable, transfers, logs, index)
+        elif tag in (7, 9, 21, 25):
+            transition = market_model.payout(call, state, pid, signed, writable, transfers, logs, index)
         else:
             effect = allowed_effect(call, state, pid, signed, writable, slot)
             transition = None

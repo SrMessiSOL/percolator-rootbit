@@ -1,0 +1,55 @@
+program withdraw_pot
+checked integers
+input tag:u8 asked:u64
+account dex owned magic:u32 vault_bump:u8 decimals:u8 reserved:u16 quote:pubkey vault_address:pubkey serial:u64
+account market mut owned magic:u32 prefix_bytes:opaque12 exchange:pubkey oracle:pubkey reward_key:pubkey insurance_key:pubkey buffer_key:pubkey terms:opaque192 insurance:u64 profits:opaque16 buffer:u64 rewards:u64 tail:opaque48
+account authority signer
+account destination mut
+account mint
+account vault mut
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+require dex.lamports != 0 else 31
+require dex.magic == 1480934480 else 100
+require market.lamports != 0 else 31
+require market.magic == 1347701581 else 100
+require market.exchange == dex.key else 127
+var amount:u64 = asked
+var held:u64 = 0
+if tag == 9
+    require market.insurance_key == authority.key else 102
+    require is_zero(market, 112, 32) == 0 else 102
+    held = market.insurance
+else
+    if tag == 25
+        require market.buffer_key == authority.key else 102
+        require is_zero(market, 144, 32) == 0 else 102
+        held = market.buffer
+    else
+        require tag == 21 else 30
+        require market.reward_key == authority.key else 102
+        require is_zero(market, 80, 32) == 0 else 102
+        held = market.rewards
+        if asked == 0
+            amount = held
+        end
+    end
+end
+require dex.quote == mint.key else 112
+require dex.vault_address == vault.key else 113
+require destination.lamports != 0 else 31
+require vault.lamports != 0 else 31
+require amount > 0 else 103
+require amount <= held else 108
+let left:u64 = held - amount
+if tag == 9
+    market.insurance = left
+else
+    if tag == 25
+        market.buffer = left
+    else
+        market.rewards = left
+    end
+end
+invoke(spl,[write(vault),read(mint),write(destination),sign_with(vault, ["dvlt", dex.key, explicit_bump(dex.vault_bump)])],[u8(12),u64(amount),u8(dex.decimals)])
+log64(tag, amount, 0, 0, 0)
+accept

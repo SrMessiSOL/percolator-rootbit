@@ -43,7 +43,7 @@ at the same revision as the [replayed image](README.md#pinned-reference).
 | 8, 24 | [Insurance, buffer](deposit_pot.root) | [Deposit](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Impl/Deposit.lean) | >= 9 | DEX, market, payer, source, mint, vault, SPL |
 | 16 | [Resolution](resolve_market.root) | [Resolve](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Impl/Resolve.lean) and [HandOn](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Impl/HandOn.lean) | 1 | Market |
 
-The two pot operations share a handler. Fees and limits use integer arithmetic.
+The two pot deposits share a handler. Fees and limits use integer arithmetic.
 Creation stages recipient keys in the owned market before testing all 32 bytes
 for zero. The new keys stay invisible outside the invocation until validation
 succeeds. Negative cases check that late rejection restores the original dirty
@@ -71,6 +71,7 @@ from the DEX, market and mint. All three alias cases now agree on
 instruction data. A uniform exact-length dispatcher rejected valid payments.
 The two deposit handlers now permit extra bytes after the nine-byte prefix.
 Tests cover one and 64 extra bytes on each route, as well as short data.
+The [three payouts](PAYOUT.md) accept the same suffixes.
 The other five selectors still require their exact lengths. The pinned
 SPL target now returns `IncorrectProgramId` on substitution. Absent transfer
 sources and vaults return `AccountNotRentExempt` through the explicit
@@ -78,15 +79,15 @@ lamports check.
 
 ## Tracked error differences
 
-The [runner](check.py) has 201 strict matches and a distinct set of
-16 rejected transactions. All 16 check the exact error on each side,
+The [runner](check.py) has 304 strict matches and a distinct set of
+28 rejected transactions. All 28 check the exact error on each side,
 instruction index, account rollback, fees, return data, application logs
 and empty CPI transfers. A changed status makes the run fail.
 
 | Cases | Conditions | Rootbit | Lean Core |
 |---|---|---|---|
-| 6 | Each of the three deposit routes, once with a read-only source and once with a read-only vault | `Custom(4)` | `PrivilegeEscalation` |
-| 10 | Absent fixed record. Either the DEX or target at market or portfolio creation, the market at wind-down or resolution, the portfolio at matcher selection, or the target ledger on each of the three deposit routes | `InvalidAccountData` | `IllegalOwner` |
+| 12 | Each deposit and payout, once with a read-only user token account and once with a read-only vault | `Custom(4)` | `PrivilegeEscalation` |
+| 16 | Absent fixed record. DEX or target at market or portfolio creation or any payout, market at wind-down or resolution, portfolio at matcher selection, or target ledger on each deposit | `InvalidAccountData` | `IllegalOwner` |
 
 Rootbit checks writable privileges before forwarding the CPI. Preserve this
 guard even though Lean reaches the runtime privilege check. In the second
@@ -119,9 +120,8 @@ checks all 1,500 permitted price steps at the largest admitted fee, since
 each fee term is monotone. These properties apply to the model. Differential
 execution checks the actual binaries on the named cases.
 
-The fixtures cover initialized classical SPL Token accounts and one
-insufficient-funds failure. They do not model all token authorities,
-extensions or error combinations. Withdrawal still requires position
-freshness and margin checks across variable trailing markets, plus a
-vault PDA that acts as both source and signer in the same transfer.
-No withdrawal selector is included.
+The fixtures cover initialized classical SPL Token accounts and
+insufficient-funds failures. They do not model all token authorities,
+extensions or error combinations. [Payouts](PAYOUT.md) exercise a vault
+that acts as both source and signer. Full collateral withdrawal still
+requires position and margin checks across variable trailing markets.

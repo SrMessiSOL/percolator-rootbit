@@ -122,3 +122,57 @@ def deposit(call, accounts, pid, signed, writable, transfers, logs, index):
               source: updated(left, 64, debit - amount), vault: updated(right, 64, credit + amount)}
     assert word(writes[goal], offset) - held == word(writes[vault], 64) - credit == debit - word(writes[source], 64)
     return writes, (tag, amount, 0, 0, 0)
+
+
+def derive_vault(dex, bump, pid):
+    try:
+        return Pubkey.create_program_address([b"dvlt", bytes(dex), bytes([bump])], pid)
+    except Exception as exc:
+        # This solders version does not export the PubkeyError class.
+        if type(exc).__name__ != "PubkeyError":
+            raise
+        return None
+
+
+def payout(call, accounts, pid, signed, writable, transfers, logs, index):
+    """Pay a beneficiary or trader. Tag 7 is limited to the no-market profile."""
+    if len(call.keys) != 7 or len(call.data) < 9 or len(set(call.keys)) != 7:
+        return None
+    dex, ledger, signer, dest, mint, vault, token = call.keys
+    tag, asked = unpack_from("<BQ", call.data)
+    key, offset = {7: (40, 104), 9: (112, 368), 21: (80, 400), 25: (144, 392)}[tag]
+    size, marker, exchange = (904, b"PFLO", 8) if tag == 7 else (456, b"MKTP", 16)
+    if not (signer in signed and {ledger, dest, vault} <= writable and token == SPL
+            and valid(accounts[dex], pid, 80, b"PDEX")
+            and valid(accounts[ledger], pid, size, marker)):
+        return None
+    book, data = accounts[dex].data, accounts[ledger].data
+    beneficiary = data[key:key + 32]
+    held = word(data, offset)
+    amount = held if tag == 21 and asked == 0 else asked
+    if not (data[exchange:exchange+32] == bytes(dex) and (tag == 7 or any(beneficiary))
+            and beneficiary == bytes(signer)
+            and book[8:72] == bytes(mint) + bytes(vault)
+            and accounts[dest] and accounts[dest].lamports and accounts[vault]
+            and accounts[vault].lamports and 0 < amount <= held
+            and derive_vault(dex, book[4], pid) == vault):
+        return None
+    if tag == 7:
+        if any(data[i] and data[i+1] for i in range(136, len(data), 96)):
+            return None
+        if not word(data, 128) <= held - amount + word(data, 112) <= MAX:
+            return None
+    transfers.append((index, SPL, (vault, mint, dest, vault), pack("<BQB", 12, amount, book[5])))
+    left, right = accounts[vault].data, accounts[dest].data
+    assert all(accounts[k].owner == SPL for k in (dest, mint, vault))
+    assert left[:64] == bytes(mint) + bytes(vault) and right[:32] == bytes(mint)
+    assert left[108] == right[108] == 1 and accounts[mint].data[44:46] == bytes([book[5], 1])
+    debit, credit = word(left, 64), word(right, 64)
+    if debit < amount:
+        logs.append("Program log: Error: insufficient funds")
+        return None
+    assert credit + amount <= MAX
+    writes = {ledger: updated(data, offset, held - amount), vault: updated(left, 64, debit - amount),
+              dest: updated(right, 64, credit + amount)}
+    assert held - word(writes[ledger], offset) == debit - word(writes[vault], 64) == word(writes[dest], 64) - credit
+    return writes, (tag, amount, 0, 0, 0)
