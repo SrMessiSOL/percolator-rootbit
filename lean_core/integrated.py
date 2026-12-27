@@ -15,6 +15,7 @@ import matcher_book_cases
 import matcher_cases
 import takeover_cases
 import settlement_cases
+from economic_path import economic_path
 from scale.matrix import lean_close, lean_market, lean_trading
 
 HERE = Path(__file__).resolve().parent
@@ -164,7 +165,12 @@ def main():
     with redirect_stdout(out):
         check.run_sample([image, reference], strict=True, limits=trading)
     print("\n## Signed successful histories" + out.getvalue().split("## Signed successful histories")[-1])
-    print("All 23 Core selectors exercised. Counts include overlapping regression suites.")
+    receipts, covered = economic_path(image, reference)
+    assert covered == SELECTORS, sorted(SELECTORS - covered)
+    print("All 23 selectors succeeded in one continuous history with 81 commits and 3 rollbacks.")
+    print("Continuous history including failures, CU Rootbit and Lean",
+          sum(r[1] for r in receipts), sum(r[2] for r in receipts))
+    print("Counts include overlapping regression suites.")
     if args.output:
         with args.output.open("xb") as dest:
             dest.write(image)

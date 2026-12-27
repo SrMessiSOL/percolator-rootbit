@@ -1,0 +1,199 @@
+"""One persistent bank per ELF. Build the full economic state through public instructions."""
+from struct import pack, pack_into, unpack_from
+
+from check import (Account, AccountMeta, FailedTransactionMetadata, Instruction, Keypair,
+                   LiteSVM, Pubkey, SLOT, Transaction, create_account)
+from matcher_cases import IX, responder
+from scale.matrix.lean_init import TOKEN, SYSTEM, trace
+
+CAPITAL = 10_000
+RENT = 10**8
+
+
+def economic_path(image, lean):
+    # Disposable local keys. Never use these deterministic seeds on a network.
+    wallets = [Keypair.from_seed(bytes([i]) * 32) for i in range(121, 139)]
+    keys = [w.pubkey() for w in wallets]
+    (payer, dex, buyer, seller, bid, ask, oracle, mint, source, destination,
+     m1, m2, m3, context, matcher, program, refund, funder) = keys
+    markets = [m1, m2, m3]
+    vault, _ = Pubkey.find_program_address([b"dvlt", bytes(dex)], program)
+    watched = (set(keys) - {program, matcher}) | {vault}
+    banks = []
+    prices = [1_000_000] * 3
+    issued = 2 * CAPITAL
+    # The test begins with a quote mint, two external token balances and a
+    # responder. No DEX, vault, portfolio or market exists in either bank.
+    for binary in (lean, image):
+        vm = LiteSVM()
+        vm.warp_to_slot(SLOT)
+        vm.airdrop(payer, 10**9)
+        vm.airdrop(funder, 2 * 10**9)
+        vm.add_program(program, binary)
+        vm.add_program(matcher, responder(True))
+        vm.set_account(context, Account(RENT, bytes(160), matcher))
+        for key in (buyer, seller, oracle, refund):
+            vm.set_account(key, Account(RENT, b"", SYSTEM))
+        data = bytearray(82)
+        pack_into("<QBB", data, 36, issued, 6, 1)
+        vm.set_account(mint, Account(RENT, bytes(data), TOKEN))
+        for key, owner in ((source, buyer), (destination, seller)):
+            data = bytearray(165)
+            pack_into("<32s32sQ", data, 0, bytes(mint), bytes(owner), CAPITAL)
+            data[108] = 1
+            vm.set_account(key, Account(RENT, bytes(data), TOKEN))
+        banks.append(vm)
+
+    def states(vm):
+        return {k: vm.get_account(k) for k in watched}
+
+    def amount(vm, key, at):
+        return unpack_from("<Q", vm.get_account(key).data, at)[0]
+
+    def call(tag, roles, data=b"", signed=(), writable=()):
+        return Instruction(program, bytes([tag]) + data, [
+            AccountMeta(key, key in signed, key in writable) for key in roles])
+
+    def allocate(key, length):
+        return create_account(dict(from_pubkey=funder, to_pubkey=key, lamports=RENT, space=length, owner=program))
+
+    receipts = []
+    covered = set()
+
+    def submit(name, instructions, failure=None):
+        required = {a.pubkey for ix in instructions for a in ix.accounts if a.is_signer}
+        required.add(payer)
+        signed = [w for w in wallets if w.pubkey() in required]
+        tx = Transaction.new_signed_with_payer(instructions, payer, signed, banks[0].latest_blockhash())
+        assert len(bytes(tx)) <= 1232, (name, len(bytes(tx)))
+        rows = []
+        for vm in banks:
+            before = states(vm)
+            result = vm.send_transaction(tx)
+            failed = isinstance(result, FailedTransactionMetadata)
+            err = result.err() if failed else None
+            assert failed == (failure is not None), (name, err)
+            meta = result.meta() if failed else result
+            after = states(vm)
+            assert after[payer].lamports == before[payer].lamports - meta.fee()
+            if failed:
+                assert err.index == failure and after == {**before, payer: after[payer]}, (name, err)
+            tokens = sum(amount(vm, k, 64) for k in (source, destination, vault))
+            assert tokens == issued, (name, tokens)
+            logs = [s for s in meta.logs() if s.startswith("Program log:")]
+            rows.append((after, err, meta.fee(), logs, trace(tx, meta), meta.return_data(), meta.compute_units_consumed()))
+        assert rows[0][:-1] == rows[1][:-1], (name, rows[0][1], rows[1][1])
+        receipts.append((name, rows[1][-1], rows[0][-1]))
+        if failure is None:
+            covered.update(ix.data[0] for ix in instructions if ix.program_id == program)
+
+    submit("exchange", [allocate(dex, 80), call(0, [dex, funder, mint, vault, TOKEN, SYSTEM], b"\0",
+                                               [dex, funder], [dex, funder, vault])])
+    for market in markets:
+        terms = pack("<10Q", 380, 80, 1, 10, 10, 10**12, 100, 1, 0, 0)
+        submit("create market", [allocate(market, 456), call(2, [dex, market, mint, oracle],
+            terms + bytes(buyer) * 3 + bytes(refund), [market], [dex, market])])
+    for vm in banks:
+        vm.warp_to_slot(SLOT + 1)
+    submit("publish marks", [call(4, [m, oracle], pack("<Q", price), [oracle], [m])
+                             for m, price in zip(markets, prices, strict=True)])
+
+    def transfer(tag, account, user, token, value):
+        return call(tag, [dex, account, user, token, mint, vault, TOKEN], pack("<Q", value),
+                    [user], [account, token, vault])
+
+    portfolios = [(bid, buyer, source), (ask, seller, destination)]
+    for portfolio, owner, token in portfolios:
+        submit("open and deposit", [allocate(portfolio, 904), call(5, [dex, portfolio, owner],
+               signed=[portfolio, owner], writable=[portfolio]), transfer(6, portfolio, owner, token, 8000)])
+    submit("fund pots", [transfer(8, m1, buyer, source, 50), transfer(24, m1, buyer, source, 30)])
+    submit("set matcher", [call(22, [ask, seller, context], signed=[seller], writable=[ask])])
+    both = [bid, ask, *markets]
+    request = pack("<BBQQ", 0, 1, 1000, 1_000_000) * 3
+    matched = call(23, [dex, bid, buyer, ask, matcher, context, IX, *markets],
+                   request, [buyer], [*both, context])
+    submit("late failure after matcher", [matched, transfer(7, bid, buyer, source, CAPITAL)], 1)
+    submit("match three markets", [matched])
+    submit("refresh both owners", [call(10, [dex, p, *markets], writable=[p, *markets]) for p in (bid, ask)])
+    close = call(11, [dex, ask, bid, seller, buyer, *markets], pack("<BBQQ", 1, 1, 1000, 0) * 3,
+                 [buyer, seller], both)
+    submit("close positions", [close])
+    submit("reclaim pots", [transfer(9, m1, buyer, source, 50), transfer(25, m1, buyer, source, 30)])
+    submit("rewards", [transfer(21, m, buyer, source, 0) for m in markets])
+    for portfolio, owner, token in portfolios:
+        submit("redeem and close", [transfer(7, portfolio, owner, token, 7997),
+               call(19, [portfolio, owner], signed=[owner], writable=[portfolio, owner])])
+    for vm in banks:
+        vm.warp_to_slot(SLOT + 102)
+    for market in markets:
+        submit("resolve and refund", [call(14, [market], writable=[market]),
+               call(16, [market], writable=[market]), call(26, [market, refund], writable=[market, refund])])
+    for vm in banks:
+        assert all(vm.get_account(k) is None for k in (*markets, bid, ask))
+        assert vm.get_balance(refund) == 4 * RENT
+        assert amount(vm, vault, 64) == 0
+        assert amount(vm, source, 64) == CAPITAL + 3
+        assert amount(vm, destination, 64) == CAPITAL - 3
+    # A fourth market on the same DEX. A short position first loses its
+    # maintenance coverage, then goes into debt after a partial takeover.
+    new = [Keypair.from_seed(bytes([i]) * 32) for i in range(141, 145)]
+    wallets.extend(new)
+    market, long, short, taker = [w.pubkey() for w in new]
+    watched.update((market, long, short, taker))
+    terms = pack("<10Q", 380, 80, 1, 0, 10, 10**12, 100, 1, 0, 0)
+    submit("fourth market", [allocate(market, 456), call(2, [dex, market, mint, oracle],
+        terms + bytes(buyer) * 3 + bytes(refund), [market], [dex, market])])
+    actors = [(long, buyer, source), (short, seller, destination), (taker, oracle, source)]
+    for portfolio, owner, token in actors:
+        signer = seller if token == destination else buyer
+        submit("fund portfolio", [allocate(portfolio, 904), call(5, [dex, portfolio, owner],
+               signed=[portfolio, owner], writable=[portfolio]), transfer(6, portfolio, signer, token, 400)])
+
+    def tick(n):
+        for vm in banks:
+            vm.warp_to_slot(SLOT + 104 + n * 2)
+        submit(f"price {n}", [call(4, [market, oracle], pack("<Q", 1_000_000 + n * 1000), [oracle], [market])])
+
+    tick(0)
+    submit("open leveraged pair", [call(11, [dex, long, short, buyer, seller, market],
+           pack("<BBQQ", 0, 0, 10_000, 0), [buyer, seller], [long, short, market])])
+    for n in range(1, 34):
+        tick(n)
+
+    def walk(portfolio, op=10):
+        return call(op, [dex, portfolio, market], writable=[portfolio, market])
+
+    submit("refresh short", [walk(short)])
+    submit("reject dust", [call(15, [dex, short, taker, oracle, market], pack("<Q", 500),
+                                [oracle], [short, taker, market])], 0)
+    submit("take part", [call(15, [dex, short, taker, oracle, market], pack("<Q", 1000),
+                                [oracle], [short, taker, market])])
+    for n in range(34, 47):
+        tick(n)
+    submit("liquidate", [walk(short, 12)])
+    for vm in banks:
+        vm.warp_to_slot(SLOT + 300)
+        assert vm.get_account(market).data[4] == 1
+    for portfolio in (long, taker):
+        submit("settle and clear", [walk(portfolio), call(13, [market, portfolio], writable=[market, portfolio])])
+    submit("wrong claim slot rolls back resolution", [call(16, [market], writable=[market]),
+           call(17, [market, long], bytes([1]), writable=[market, long])], 1)
+    submit("resolve and claim", [call(16, [market], writable=[market]),
+                                 call(17, [market, long], b"\0", writable=[market, long])])
+    # 33 ticks cost the short 330. A further 13 cost the taker 13
+    # and the short 117. The latter can pay only its final 70.
+    payouts = (813, 0, 387)
+    for vm in banks:
+        assert tuple(amount(vm, p, 104) for p, _, _ in actors) == payouts
+    for (portfolio, owner, token), value in zip(actors, payouts, strict=True):
+        redeem = [transfer(7, portfolio, owner, token, value)] if value else []
+        submit("exit", [*redeem, call(19, [portfolio, owner], signed=[owner], writable=[portfolio, owner])])
+    submit("final market refund", [call(26, [market, refund], writable=[market, refund])])
+    for vm in banks:
+        assert all(vm.get_account(k) is None for k in (market, long, short, taker))
+        assert vm.get_balance(refund) == 5 * RENT
+        assert amount(vm, vault, 64) == 0
+        assert amount(vm, source, 64) == CAPITAL + 403
+        assert amount(vm, destination, 64) == CAPITAL - 403
+    assert len(receipts) == 84
+    return receipts, covered

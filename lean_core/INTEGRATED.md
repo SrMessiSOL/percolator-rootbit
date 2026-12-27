@@ -75,6 +75,22 @@ Rootbit tree under the same project license.
 
 ## Evidence and costs
 
+The [continuous history](economic_path.py) executes all 23 selectors
+successfully on the same DEX. Only the external mint, token balances,
+signers and test responder are seeded. Each executable keeps its bank
+from transaction 1 through 84. The test checks the application accounts,
+fees, logs, return data, inner calls and token conservation after every
+transaction. No protocol account is injected between transactions.
+
+The first three markets open through a matcher and close by direct trade.
+A fourth market on the same DEX exercises partial takeover, insolvency,
+liquidation, clearing and a recovery claim. The three final portfolio
+payouts are 813, 0 and 387 base units. They account for all 1,200 units
+deposited in this phase. The vault finishes empty. Three intended failures
+check rollback after a matcher call, rejection of a dust takeover and
+rollback of market resolution on a wrong claim slot. The 84 transactions
+include 81 commits and three rejections.
+
 | Signed comparison suite | Cases | Accepted | Rejected |
 |---|---:|---:|---:|
 | Original strict corpus | 830 | 386 | 444 |
