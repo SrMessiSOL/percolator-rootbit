@@ -1,0 +1,26 @@
+program quote
+checked integers
+input opcode:u8 count:u8 unused:u16 reserved:u32 nonce:u64
+account context mut owned prefix header:u64 seq:u64 price:u64 amount:u64 answers:opaque80 status:u64 amount_out:u64 price_out:u64 mode:u64
+account maker
+account instructions pinned "Sysvar1nstructions1111111111111111111111111"
+require opcode == 2 else 81
+require maker.is_writable == 0 else 82
+require maker.is_signer == 0 else 83
+require context.is_signer == 0 else 84
+require instructions.is_writable == 0 else 85
+require instructions.is_signer == 0 else 86
+require wire_len() == 16 + u64(count) * 48 else 87
+context.header = context.status
+context.seq = nonce
+if context.mode == 1
+    context.seq = 7
+end
+if context.mode == 2
+    require context.mode == 0 else 89
+end
+if count > 0
+    context.price = context.price_out
+    context.amount = context.amount_out
+end
+accept

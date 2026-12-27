@@ -44,7 +44,7 @@ DEPOSIT = 10**8
 SLOT = 500_000_000
 
 
-def compile_core():
+def plan():
     files = [(2, "create_market.root"), (4, "update_oracle.root"), (5, "new_portfolio.root"), (6, "deposit_collateral.root"),
              (7, "withdraw_collateral.root"), (8, "deposit_pot.root"), (9, "withdraw_pot.root"),
              (10, "refresh.root"), (11, "trade_empty.root"), (11, "trade.root"),
@@ -111,6 +111,11 @@ def compile_core():
     suffixes = {source for tag, source in routes if tag in (6, 7, 8, 9, 11, 21, 24, 25)}
     options = dict(decode_first=True, typed_ranges=True, record_bounds=True,
                    register_alloc=True, errors=errors, trailing_inputs=suffixes)
+    return routes, options, expected_handlers
+
+
+def compile_core():
+    routes, options, expected_handlers = plan()
     image = bundle(routes, **options)
     report = check_bundle(routes, image, reads=True, **options)
     # Distinguish the three linked entry bodies sharing selector 11 by
@@ -375,7 +380,7 @@ def replay(name, calls, failure, initial, pid, wallets, payer, pfl, images, *, g
         receipts.append((meta.fee(), err, meta.return_data(), meta.compute_units_consumed()))
     rootbit, lean = receipts
     if gap is not None:
-        # The compiler refuses to forward a read-only account as writable.
+        # The frozen compiler profile rejects a read-only account at entry.
         # Lean reaches the VM's CPI checks instead. Assert both exact statuses.
         # An absent fixed record also fails the length check before ownership.
         root_status, lean_status = {
@@ -398,6 +403,10 @@ def main():
     args = parser.parse_args()
     check_invariants()
     images = [compile_core(), reference(args.lean_elf)]
+    run_sample(images)
+
+
+def run_sample(images, *, strict=False, limits=trade_limits):
     wallets = {k.pubkey(): k for k in (Keypair() for _ in range(6))}
     payer, dex, pfl, owner, other, ctx = wallets
     program = Pubkey.new_unique()
@@ -460,11 +469,15 @@ def main():
     print(f"{commits} commits, {rejects} rollbacks against the independent acceptance/state model")
     print("Lean Core 54c7ebe matched outcomes, accounts, fees, return data and errors in this sample")
     print("Exact application logs and SPL transfer instructions matched, including rollback traces")
-    trade_limits(images, wallets, program, DEPOSIT, SLOT)
+    limits(images, wallets, program, DEPOSIT, SLOT)
     gaps = list(error_gaps(histories))
     assert sorted(row[0] for row in gaps) == ["absent"] * 22 + ["readonly"] * 14
     for gap, name, calls, state in gaps:
-        replay(name, calls, 0, state, program, wallets, payer, pfl, images, gap=gap)
+        probe = None if strict else gap
+        replay(name, calls, 0, state, program, wallets, payer, pfl, images, gap=probe)
+    if strict:
+        print("22 absent records and 14 read-only accounts match the Lean error and rollback.")
+        return
     print("Separate differences: 14 read-only transfer accounts reject with Rootbit Custom(4) "
           "versus Lean PrivilegeEscalation. 22 absent fixed records reject with Rootbit "
           "InvalidAccountData versus Lean IllegalOwner. No CPI transfer, event or account change.")

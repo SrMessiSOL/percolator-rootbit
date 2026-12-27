@@ -1,0 +1,563 @@
+program takeover
+checked integers
+input tag:u8
+account dex owned marker:u32 unused:opaque76
+account loser mut owned prefix marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64
+account taker mut owned prefix marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64
+account owner signer
+account takeover_books remaining group 16 market owned marker:u32 status:u8 pad:u8 lending:u16 number:u64 exchange:pubkey authorities:opaque160 im_bps:u64 mm_bps:u64 fee:u64 terms:opaque24 minimum:u64 age:u64 funding:u64 mark:u64 last:u64 premium:u64 long_index:u64 short_index:u64 longs:u64 shorts:u64 long_basis:u64 short_basis:u64 active:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 rest:opaque64
+require tag == 15 else 50
+require dex.marker == 1480934480 else 32
+require data_len(loser) == 904 else 32
+require loser.marker == 1330398800 else 32
+require data_len(taker) == 904 else 32
+require taker.marker == 1330398800 else 32
+require loser.exchange == dex.key else 32
+require taker.exchange == dex.key else 32
+require taker.holder == owner.key else 51
+let most:u64 = 18446744073709551615
+let now:u64 = clock_slot()
+# Count both tables before matching markets. Each nonzero digit is a
+# free slot plus one, in insertion order. Eight digits fit in 32 bits.
+var left_x:u64 = 0
+var left_y:u64 = 0
+var vacant:u64 = 0
+var weight:u64 = 1
+for h in 0..8
+    if load8(loser, 136 + h * 96) != 0
+        left_x = left_x + 1
+    end
+    if load8(taker, 136 + h * 96) != 0
+        left_y = left_y + 1
+    else
+        vacant = vacant + weight * (h + 1)
+        weight = weight * 16
+    end
+done
+var previous:u64 = 0
+var requests:u64 = 0
+# Each four-bit digit is one of eight places or the absent sentinel.
+var xplaces:u64 = 0
+var yplaces:u64 = 0
+var factor:u64 = 1
+var young:u64 = 1
+var gains:u64 = 0
+var credit:u64 = 0
+# Read-only pass over every supplied market, including zero requests.
+for j in 0..len(takeover_books)
+    require market.marker == 1347701581 else 32
+    require market.exchange == dex.key else 32
+    require market.number > previous else 35
+    previous = market.number
+    let request:u64 = wire64(1 + j * 8)
+    if request != 0
+        requests = requests + 1
+    end
+    var fresh:u64 = 1
+    if market.mark == 0
+        fresh = 0
+    end
+    if now > market.last
+        if now - market.last > market.age
+            fresh = 0
+        end
+    end
+    var px:u64 = 8
+    var py:u64 = 8
+    for i in 0..8
+        if load8(taker, 136 + i * 96) != 0
+            if load64(taker, 144 + i * 96) == market.number
+                require py == 8 else 32
+                require key_matches(taker, 152 + i * 96, market) == 1 else 35
+                py = i
+                left_y = left_y - 1
+            end
+        end
+        if load8(loser, 136 + i * 96) != 0
+            if load64(loser, 144 + i * 96) == market.number
+                require px == 8 else 32
+                require key_matches(loser, 152 + i * 96, market) == 1 else 35
+                px = i
+                left_x = left_x - 1
+            end
+        end
+    done
+    xplaces = xplaces + factor * px
+    yplaces = yplaces + factor * py
+    if j < 15
+        factor = factor * 16
+    end
+    var gy:u64 = 0
+    var gx:u64 = 0
+    # The taker is checked before the loser. Recompute margin from the
+    # rounded-up exposure. A side cut adds a further rounding allowance.
+    for z in 0..2
+        var direction:u64 = 0
+        var units:u64 = 0
+        var entry:u64 = 0
+        var unpaid:u64 = 0
+        var mm:u64 = 0
+        var im:u64 = 0
+        var locked:u64 = 0
+        var free:u64 = 0
+        if z == 0
+            if py < 8
+                let ty:u64 = 136 + py * 96
+                direction = load8(taker, ty + 1)
+                units = load64(taker, ty + 48)
+                entry = load64(taker, ty + 56)
+                unpaid = load64(taker, ty + 64)
+                mm = load64(taker, ty + 72)
+                im = load64(taker, ty + 80)
+                locked = load64(taker, ty + 88)
+                free = taker.cash
+            end
+            gy = unpaid
+            if units != 0
+                if market.status == 0
+                    if fresh == 0
+                        young = 0
+                    end
+                end
+            end
+        else
+            if px < 8
+                let tx:u64 = 136 + px * 96
+                direction = load8(loser, tx + 1)
+                units = load64(loser, tx + 48)
+                entry = load64(loser, tx + 56)
+                unpaid = load64(loser, tx + 64)
+                mm = load64(loser, tx + 72)
+                im = load64(loser, tx + 80)
+                locked = load64(loser, tx + 88)
+                free = loser.cash
+            end
+            gx = unpaid
+        end
+        if units == 0
+            require mm == 0 else 32
+            require im == 0 else 32
+        else
+            var counter:u64 = market.short_index
+            var basis:u64 = market.short_basis
+            var oi:u64 = market.shorts
+            if direction == 1
+                counter = market.long_index
+                basis = market.long_basis
+                oi = market.longs
+            else
+                require direction == 2 else 32
+            end
+            require units <= basis else 32
+            var contracts:u64 = units
+            var extra:u64 = 0
+            if basis > oi
+                contracts = u64((u128(units) * u128(oi) + u128(basis - 1)) / u128(basis))
+                if contracts != 0
+                    extra = (contracts - 1) / 2000000 + 1
+                end
+            end
+            let value:u128 = (u128(contracts) * u128(market.mark) + 999999) / 1000000
+            require value <= u128(most) else 34
+            let maintenance:u128 = (value * u128(market.mm_bps) + 9999) / 10000 + u128(extra)
+            let initial:u128 = (value * u128(market.im_bps) + 9999) / 10000 + u128(extra)
+            require maintenance <= u128(most) else 34
+            require initial <= u128(most) else 34
+            require entry == counter else 32
+            var upkeep:u64 = u64(maintenance)
+            var opening:u64 = u64(initial)
+            if upkeep < market.minimum
+                upkeep = market.minimum
+            end
+            if opening < market.minimum
+                opening = market.minimum
+            end
+            require mm == upkeep else 32
+            require im == opening else 32
+        end
+        require locked <= mm else 32
+        if free != 0
+            require locked == mm else 32
+        end
+    done
+    # Eligible lending, no immediately payable gain, young loser gains
+    # and discounted taker credit. The selected book has unchanged funds.
+    var insured:u64 = most
+    if market.insurance <= most - market.fronted
+        insured = market.insurance + market.fronted
+    end
+    let allowed:u128 = u128(insured) * u128(market.lending) / 10000
+    require allowed <= u128(most) else 34
+    var funds:u64 = market.pool
+    if allowed > u128(market.fronted)
+        var loan:u64 = u64(allowed) - market.fronted
+        if loan > market.insurance
+            loan = market.insurance
+        end
+        require loan <= most - funds else 34
+        funds = funds + loan
+    end
+    if market.status == 0
+        if market.gains <= funds
+            require gx == 0 else 32
+            require gy == 0 else 32
+        else
+            if market.pool > 0
+                require gx <= market.gains - market.pool else 32
+                require gy <= market.gains - market.pool else 32
+            end
+            if gy > 0
+                let usable:u64 = u64(u128(gy) * u128(funds) / u128(market.gains))
+                if usable > most - credit
+                    credit = most
+                else
+                    credit = credit + usable
+                end
+            end
+        end
+        if fresh != 0
+            if gx > most - gains
+                gains = most
+            else
+                gains = gains + gx
+            end
+        end
+    end
+done
+require left_y == 0 else 35
+require left_x == 0 else 35
+# Run requested fills in order. Checking the count at the end preserves
+# the priority of a later position or margin failure.
+for b in 0..len(takeover_books)
+    let amount:u64 = wire64(1 + b * 8)
+    let xslot:u64 = xplaces % 16
+    var yslot:u64 = yplaces % 16
+    xplaces = xplaces / 16
+    yplaces = yplaces / 16
+    if amount > 0
+        var xside:u64 = 0
+        var xraw:u64 = 0
+        var xgain:u64 = 0
+        var xmm:u64 = 0
+        var xim:u64 = 0
+        var xlock:u64 = 0
+        var yside:u64 = 0
+        var yraw:u64 = 0
+        var ygain:u64 = 0
+        var ymm:u64 = 0
+        var yim:u64 = 0
+        var ylock:u64 = 0
+        if xslot < 8
+            let xat:u64 = 136 + xslot * 96
+            xside = load8(loser, xat + 1)
+            xraw = load64(loser, xat + 48)
+            xgain = load64(loser, xat + 64)
+            xmm = load64(loser, xat + 72)
+            xim = load64(loser, xat + 80)
+            xlock = load64(loser, xat + 88)
+        end
+        if yslot < 8
+            let yat:u64 = 136 + yslot * 96
+            yside = load8(taker, yat + 1)
+            yraw = load64(taker, yat + 48)
+            ygain = load64(taker, yat + 64)
+            ymm = load64(taker, yat + 72)
+            yim = load64(taker, yat + 80)
+            ylock = load64(taker, yat + 88)
+        end
+        require market.status == 0 else 32
+        require young == 1 else 106
+        require market.mark > 0 else 106
+        if now > market.last
+            require now - market.last <= market.age else 106
+        end
+        require loser.cash <= most - loser.locked else 34
+        require loser.cash <= most - xlock else 34
+        require xlock < xmm else 116
+        # upToDate implies loser.cash == 0 on a short lock. Compare
+        # widened sums: saturation cannot affect a strict u64 bound.
+        let floor:u64 = u64(u128(xmm) * 3 / 5)
+        if u128(loser.locked) + u128(gains) >= u128(loser.mm)
+            require u128(xlock) + u128(xgain) < u128(floor) else 116
+        end
+        if yraw != 0
+            require yside == xside else 103
+        end
+        require xslot < 8 else 35
+        if yslot == 8
+            require vacant > 0 else 35
+            yslot = vacant % 16 - 1
+            vacant = vacant / 16
+            # Never overwrite dormant claims or cached collateral.
+            require is_zero(taker, 200 + yslot * 96, 32) == 1 else 34
+        end
+        require yslot < 8 else 35
+        var total:u64 = market.shorts
+        var raw:u64 = market.short_basis
+        var index:u64 = market.short_index
+        if xside == 1
+            total = market.longs
+            raw = market.long_basis
+            index = market.long_index
+        end
+        var held:u64 = xraw
+        var rounding:u64 = 6
+        if raw > total
+            held = u64(u128(xraw) * u128(total) / u128(raw))
+            rounding = rounding + 2 * (market.mark / 1000000)
+        end
+        require held > 0 else 103
+        # shareUp twice: money -> notional -> contracts. Each conversion
+        # saturates independently. Check enoughFor even on a whole fill.
+        let shortage:u64 = xmm - xlock
+        require shortage <= most - rounding else 34
+        var smallest:u64 = 1
+        var needed:u64 = held
+        if market.mm_bps > market.fee
+            var enough:u64 = 0
+            for k in 0..3
+                var budget:u64 = rounding
+                var rate:u64 = market.mm_bps - market.fee
+                if k == 0
+                    budget = market.minimum
+                    rate = market.mm_bps
+                end
+                if k == 2
+                    budget = budget + shortage
+                end
+                var worth:u128 = (u128(budget) * 10000 + u128(rate - 1)) / u128(rate)
+                if worth > u128(most)
+                    worth = u128(most)
+                end
+                let piece:u128 = (worth * 1000000 + u128(market.mark - 1)) / u128(market.mark)
+                var part:u64 = most
+                if piece < u128(most)
+                    part = u64(piece)
+                end
+                if k == 2
+                    enough = part
+                else
+                    if part > smallest
+                        smallest = part
+                    end
+                end
+            done
+            if enough < smallest
+                enough = smallest
+            end
+            if held > enough
+                if held - enough > smallest
+                    needed = enough
+                end
+            end
+        else
+            smallest = most
+        end
+        var quantity:u64 = needed
+        if amount < needed
+            require amount >= smallest else 103
+            require (held - amount) / 2 >= smallest else 103
+            quantity = amount
+        end
+        # Take units rounded up and grant units rounded down, using
+        # the original basis for both. A whole fill leaves no dust.
+        var removed:u64 = quantity
+        var granted:u64 = quantity
+        if raw != total
+            granted = u64(u128(quantity) * u128(raw) / u128(total))
+            removed = u64((u128(quantity) * u128(raw) + u128(total - 1)) / u128(total))
+        end
+        if quantity == held
+            removed = xraw
+        end
+        let notional:u128 = u128(quantity) * u128(market.mark) / 1000000
+        require notional <= u128(most) else 34
+        let cost:u128 = notional * u128(market.fee) / 10000
+        require cost <= u128(most) else 34
+        var fee:u64 = u64(u128(xlock) * u128(removed) / u128(xraw))
+        if cost < u128(fee)
+            fee = u64(cost)
+        end
+        require xgain <= most - ygain else 34
+        require removed <= xraw else 34
+        require granted <= most - yraw else 34
+        require granted <= most - (raw - removed) else 34
+        let basis_after:u64 = raw - removed + granted
+        require basis_after <= 10000000000000000 else 114
+        var maxoi:u64 = market.longs
+        if market.shorts > maxoi
+            maxoi = market.shorts
+        end
+        require (u128(maxoi) * u128(market.mark) + 999999) / 1000000 <= u128(most) else 34
+        require market.active > 0 else 34
+        var count:u64 = market.active - 1
+        if yraw > 0
+            require count > 0 else 34
+            count = count - 1
+        end
+        xraw = xraw - removed
+        yraw = yraw + granted
+        if xside == 1
+            market.long_basis = basis_after
+        else
+            market.short_basis = basis_after
+        end
+        # Pay the fee once. Up-to-date entries and no payable gains
+        # imply no other settlement flows and unchanged pool balances.
+        var money:u64 = xlock - fee
+        var tmm:u64 = 0
+        var tim:u64 = 0
+        var tlock:u64 = 0
+        var lmm:u64 = 0
+        var lim:u64 = 0
+        var llock:u64 = 0
+        for p in 0..2
+            var size:u64 = xraw
+            if p != 0
+                size = yraw
+                require taker.cash <= most - ylock else 34
+                require taker.cash + ylock <= most - fee else 34
+                money = taker.cash + ylock + fee
+            end
+            var next_mm:u64 = 0
+            var next_im:u64 = 0
+            if size > 0
+                require count < most else 34
+                count = count + 1
+                var exposure:u64 = size
+                var adjustment:u64 = 0
+                if basis_after > total
+                    exposure = u64((u128(size) * u128(total) + u128(basis_after - 1)) / u128(basis_after))
+                    if exposure > 0
+                        adjustment = (exposure - 1) / 2000000 + 1
+                    end
+                end
+                let gross:u128 = (u128(exposure) * u128(market.mark) + 999999) / 1000000
+                require gross <= u128(most) else 34
+                let keep:u128 = (gross * u128(market.mm_bps) + 9999) / 10000 + u128(adjustment)
+                let start:u128 = (gross * u128(market.im_bps) + 9999) / 10000 + u128(adjustment)
+                require keep <= u128(most) else 34
+                require start <= u128(most) else 34
+                next_mm = u64(keep)
+                next_im = u64(start)
+                if next_mm < market.minimum
+                    next_mm = market.minimum
+                end
+                if next_im < market.minimum
+                    next_im = market.minimum
+                end
+            end
+            var kept:u64 = next_mm
+            if money < kept
+                kept = money
+            end
+            if p == 0
+                loser.cash = money - kept
+                lmm = next_mm
+                lim = next_im
+                llock = kept
+            else
+                taker.cash = money - kept
+                tmm = next_mm
+                tim = next_im
+                tlock = kept
+            end
+        done
+        market.active = count
+        # Preserve other positions' header contributions. Reject corrupt
+        # headers that could otherwise wrap during subtraction.
+        require loser.locked >= xlock else 32
+        require loser.mm >= xmm else 32
+        require loser.im >= xim else 32
+        require taker.locked >= ylock else 32
+        require taker.mm >= ymm else 32
+        require taker.im >= yim else 32
+        require llock <= most - (loser.locked - xlock) else 34
+        require lmm <= most - (loser.mm - xmm) else 34
+        require lim <= most - (loser.im - xim) else 34
+        require tlock <= most - (taker.locked - ylock) else 34
+        require tmm <= most - (taker.mm - ymm) else 34
+        require tim <= most - (taker.im - yim) else 34
+        let all_lock:u64 = taker.locked - ylock + tlock
+        let all_mm:u64 = taker.mm - ymm + tmm
+        let all_im:u64 = taker.im - yim + tim
+        require taker.cash <= most - all_lock else 34
+        require all_lock == all_mm else 107
+        require u128(taker.cash + all_lock) + u128(credit) >= u128(all_im) else 107
+        let ox:u64 = xslot * 96
+        let oy:u64 = yslot * 96
+        let head:u64 = 1 + 256 * xside
+        var erase:u64 = 0
+        var xhead:u64 = head
+        var xindex:u64 = index
+        if xraw == 0
+            xhead = 1
+            xindex = 0
+            if xgain == 0
+                erase = 1
+            end
+        end
+        if erase == 1
+            for e in 0..12
+                store64(tail(loser), ox + e * 8, 0)
+            done
+        else
+            store64(tail(loser), ox, xhead)
+            store64(tail(loser), ox + 48, xraw)
+            store64(tail(loser), ox + 56, xindex)
+            store64(tail(loser), ox + 72, lmm)
+            store64(tail(loser), ox + 80, lim)
+            store64(tail(loser), ox + 88, llock)
+        end
+        store64(tail(taker), oy, head)
+        store64(tail(taker), oy + 8, market.number)
+        store64(tail(taker), oy + 16, key_word(market, 0))
+        store64(tail(taker), oy + 24, key_word(market, 1))
+        store64(tail(taker), oy + 32, key_word(market, 2))
+        store64(tail(taker), oy + 40, key_word(market, 3))
+        store64(tail(taker), oy + 48, yraw)
+        store64(tail(taker), oy + 56, index)
+        store64(tail(taker), oy + 64, ygain)
+        store64(tail(taker), oy + 72, tmm)
+        store64(tail(taker), oy + 80, tim)
+        store64(tail(taker), oy + 88, tlock)
+    end
+done
+require requests == 1 else 35
+require wire_len() == 1 + 8 * len(takeover_books) else 50
+# Recompute from all eight physical slots after insertion or erasure.
+var locked0:u64 = 0
+var mm0:u64 = 0
+var im0:u64 = 0
+for r0 in 0..8
+    let lock0:u64 = load64(loser, 224 + r0 * 96)
+    let maint0:u64 = load64(loser, 208 + r0 * 96)
+    let open0:u64 = load64(loser, 216 + r0 * 96)
+    require lock0 <= most - locked0 else 34
+    require maint0 <= most - mm0 else 34
+    require open0 <= most - im0 else 34
+    locked0 = locked0 + lock0
+    mm0 = mm0 + maint0
+    im0 = im0 + open0
+done
+loser.locked = locked0
+loser.mm = mm0
+loser.im = im0
+var locked1:u64 = 0
+var mm1:u64 = 0
+var im1:u64 = 0
+for r1 in 0..8
+    let lock1:u64 = load64(taker, 224 + r1 * 96)
+    let maint1:u64 = load64(taker, 208 + r1 * 96)
+    let open1:u64 = load64(taker, 216 + r1 * 96)
+    require lock1 <= most - locked1 else 34
+    require maint1 <= most - mm1 else 34
+    require open1 <= most - im1 else 34
+    locked1 = locked1 + lock1
+    mm1 = mm1 + maint1
+    im1 = im1 + open1
+done
+taker.locked = locked1
+taker.mm = mm1
+taker.im = im1
+accept

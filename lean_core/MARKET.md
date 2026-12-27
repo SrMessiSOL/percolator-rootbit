@@ -1,5 +1,8 @@
 # Lean Core market rules and capital accounting
 
+The comparison totals and error differences below describe `check.py`.
+See the [current integrated results](INTEGRATED.md) for the new ELF.
+
 ## Contract before implementation
 
 Obtain the exact instruction layouts, error order, account rights and events
