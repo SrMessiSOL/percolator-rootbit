@@ -1,4 +1,4 @@
-# Counted fresh matched exposures. One observation per stored instrument.
+# Counted fresh matched exposures, including a single idle substitution.
 program many_live
 checked integers
 # Per-leg price and size limits keep margin products at most 2 * 10^13.
@@ -57,7 +57,8 @@ include "observation_target.inc"
 var supported:u128 = 0
 include "many_live_guard.inc"
 var first_instrument:u64 = 0
-var pending:u64 = requested_mask
+var stored_mask:u64 = 0
+var marked:u64 = 0
 var first_q:u64 = 0
 var first_mark:u64 = 0
 var first_value:u64 = 0
@@ -76,7 +77,6 @@ for j in 0..width limit 14
     include "many_live_leg.inc"
     include "many_live_credit.inc"
 done
-require pending == 0 else 34
 include "many_live_finish.inc"
 market.current = now
 market.last_slot = now

@@ -58,7 +58,7 @@ def check(name, recipe, expected):
         raise ValueError(f"review linked inventory for {name}")
     if closures != ([[8]] if name in economic else []):
         raise ValueError("review linked closures")
-    if name in economic and totals[2] != 324:
+    if name in economic and totals[2] != 325:
         raise ValueError("review typed economic assignments")
     return len(image)
 
@@ -80,8 +80,8 @@ if __name__ == "__main__":
     check("peer exit", check_economic.peer_exit.recipe, (38, 38))
     check("forced exit", check_economic.recover_exit.recipe, (10, 10))
     check("fee policies", check_economic.fees.recipe, (4, 4))
-    plain = check("without outlining", lambda: check_economic.recipe(outline=False), (470, 460))
-    compact = check("economic", check_economic.recipe, (470, 460))
+    plain = check("without outlining", lambda: check_economic.recipe(outline=False), (471, 461))
+    compact = check("economic", check_economic.recipe, (471, 461))
     if compact >= plain:
         raise ValueError("economic bundle failed to shrink")
     print("ELF bytes with and without outlining", compact, plain)

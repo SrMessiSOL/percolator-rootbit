@@ -55,19 +55,6 @@ view config = market.config[0] as Engine
     let expiry:u64 = now + config.max_h
 endview
 require highest < slots else 24
-var idle_budget:u128 = 0
-var unmatched:u64 = requested_mask
-for idle in 0..slots limit 14
-    if unmatched % 2 == 0
-        view inactive = tail(market)[idle] as TradeSlot
-            require is_zero(inactive.oi_long..residual) == 1 else 34
-            require is_zero(inactive.spent) == 1 else 34
-            idle_budget = idle_budget + inactive.budget_long + inactive.budget_short
-        endview
-    end
-    unmatched = unmatched / 2
-done
-require unmatched == 0 else 24
 # Stage 0 marks the losing portfolio. Stage 1 marks the opposite
 # portfolio using this backing. Stage 2 revisits the certified debtor.
 var stage:u8 = 0

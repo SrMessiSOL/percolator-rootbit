@@ -100,23 +100,31 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
             # Only a mark known at the start of the one-slot interval
             # with a residual price gap can generate funding.
             let step:u64 = move_limit * 100
-            require gap >= step else 17
-            lag = gap - step
-            gap = step
-            if losing_side == 0
-                price = price + lag
-            else
-                price = price - lag
+            if gap > step
+                lag = gap - step
+                gap = step
+                if losing_side == 0
+                    price = price + lag
+                else
+                    price = price - lag
+                end
             end
             if book.last_mark != now
                 require book.last_mark + 1 == now else 17
-                let numerator:u64 = price * rate_limit
-                require lag * 1000000000 >= numerator else 17
+                # Truncate the positive premium to ppb before applying
+                # the cap. Either sign can be smaller than the cap.
+                var rate_ppb:u64 = lag * 1000000000 / price
+                if rate_ppb > rate_limit
+                    rate_ppb = rate_limit
+                end
+                let numerator:u64 = price * rate_ppb
                 carry = numerator / 1000000000
                 if losing_side == 0
                     carry = (numerator + 999999999) / 1000000000
                 end
-                funding_epoch = funding_epoch + 1
+                if rate_ppb != 0
+                    funding_epoch = funding_epoch + 1
+                end
             end
         end
         let movement:i128 = i128(gap) * 1000000000000000

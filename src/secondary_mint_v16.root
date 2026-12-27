@@ -1,0 +1,44 @@
+program secondary_mint
+checked integers
+include "extended_records.inc"
+input tag:u8 primary_key:pubkey secondary_key:pubkey
+include "policy_market.inc"
+account primary_mint
+account secondary_mint
+require tag == 60 else 24
+require primary_key != secondary_key else 27
+# On first installation the unset secondary key is exactly the zero key.
+if is_zero(market, 80, 32) == 1
+    require primary_key != market.secondary else 27
+    require secondary_key != market.secondary else 27
+end
+require primary_key == primary_mint.key else 70
+require secondary_key == secondary_mint.key else 70
+require owned_by_key(primary_mint, "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA") == 1 else 27
+require data_len(primary_mint) == 82 else 27
+require load32(primary_mint, 0) <= 1 else 27
+require load8(primary_mint, 45) == 1 else 27
+require load32(primary_mint, 46) <= 1 else 27
+require owned_by_key(secondary_mint, "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA") == 1 else 27
+require data_len(secondary_mint) == 82 else 27
+require load32(secondary_mint, 0) <= 1 else 27
+require load8(secondary_mint, 45) == 1 else 27
+require load32(secondary_mint, 46) <= 1 else 27
+require load8(primary_mint, 44) == load8(secondary_mint, 44) else 27
+include "market_checks.inc"
+include "wrapper_checks.inc"
+include "engine_prefix.inc"
+include "capacity.inc"
+include "extended_config.inc"
+include "market_capacity.inc"
+include "policy_authority.inc"
+require market.vault == 0 else 17
+require market.total == 0 else 17
+require market.insurance == 0 else 17
+# Any replacement would require at least one more account.
+require market.mint == primary_key else 71
+if is_zero(market, 80, 32) == 0
+    require market.secondary == secondary_key else 71
+end
+market.secondary = secondary_key
+accept

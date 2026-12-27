@@ -9,7 +9,8 @@ import check_mixed_flows as mixed
 from check_multi_live import BASE, STEP, UNIT, equal, pair
 from check_settlement import environment, opening, Transcript
 
-RUST = "39c4f472ee196cd92f5f603d89951fd7529910944cd87c8c7a30a08c8bb1c9ad"
+INITIAL = "39c4f472ee196cd92f5f603d89951fd7529910944cd87c8c7a30a08c8bb1c9ad"
+RUST = "191ea75175df808e870f4a4579c5ab5a5e292b5a29bf854754ba14b6959b0c60"
 # Physical asset order, signed target sizes, published prices, move bps,
 # funding cap in ppb, individual publication slots and peer as debtor.
 CASES = (
@@ -23,6 +24,18 @@ CASES = (
     ((4, 13), (100_000_000, -350_000_000), (1_200_000, 1_500_000), 10000, 0, (1, 1), False),
     ((13, 4), (-100_000_981, -351_107_515), (989_900, 1_610_371), 101, 9911, (1, 0), False),
     ((1, 2), (150_000_000, -340_000_000), (1_016_700, 1_657_416), 167, 2345, (1, 0), True),
+)
+# Below, at and above the premium clamp. The second column is the
+# expected number of liquidation instructions after the mixed refresh.
+GAPS = (
+    (((0, 1), (5_000_000, -490_000_000), (1_005_000, 1_010_001), 100, 10000, (1, 0), False), 2),
+    (((1, 0), (-5_000_001, -489_000_202), (991_124, 1_010_009), 100, 10000, (1, 0), True), 2),
+    (((13, 4), (8_000_090, -480_000_911), (1_000_010, 1_055_011), 550, 10000, (1, 0), False), 2),
+    (((4, 13), (180_000_000, 310_000_000), (939_994, 1_060_005), 600, 10000, (0, 0), False), 1),
+    (((2, 1), (180_000_003, 310_000_971), (939_991, 1_046_100), 600, 10000, (0, 0), True), 1),
+    (((0, 1), (-290_005_113, -194_341_119), (1_060_003, 939_999), 600, 10000, (0, 0), False), 1),
+    (((0, 1), (20_000_000, -460_000_000), (1_005_000, 1_100_011), 1000, 10000, (1, 0), False), 2),
+    (((2, 1), (-20_000_000, -460_000_000), (995_000, 1_100_010), 1000, 10000, (1, 0), True), 2),
 )
 
 
@@ -88,7 +101,10 @@ def reduction(v, before, after, key, case, j):
 def histories(v, suite):
     marks.v = v
     both = [v.signer, v.peer]
-    for n, case in enumerate(CASES):
+    original = [(case, 1 + int(i >= 5)) for i, case in enumerate(CASES)]
+    for n, (case, rounds) in enumerate((*original, *GAPS)):
+        if n == len(original):
+            assert suite.digest.hexdigest() == INITIAL
         indices, sizes, prices, move, cap, published, peer = case
         key = v.peer_portfolio if peer else v.portfolio
         slots = max(indices) + 1
@@ -114,7 +130,7 @@ def histories(v, suite):
         current = run("refresh", start, [update])
         mixed.verify(v, start, current, case)
         sequence = [update]
-        for j in range(1 + int(n >= 5)):
+        for j in range(rounds):
             next_state = run(("liquidate", j), current, [reverse])
             reduction(v, current, next_state, key, case, j)
             equal(v, next_state, run(("hint order", j), current, [update]))

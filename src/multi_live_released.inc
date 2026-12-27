@@ -56,8 +56,10 @@ if active_index == 1
     view closed_price = tail(market)[previous] as CrankAsset
         require closed_price.mark == closed_price.target else 34
         require closed_price.target == closed_price.raw else 17
-        require closed_price.last_mark == now else 17
-        require closed_price.good_slot == now else 34
+        if closed_price.last_mark != now
+            require closed_price.last_mark + 1 == now else 17
+        end
+        require closed_price.good_slot == closed_price.last_mark else 34
         require is_zero(closed_price.flags) == 1 else 34
     endview
     view closed_credit = tail(market)[previous] as ActiveCredit

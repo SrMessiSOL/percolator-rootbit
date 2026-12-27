@@ -26,6 +26,14 @@ RECHECKS = {
     (13, 1_400_000): (1_400_000, "ba5b64b23e94ee3e9118cb930882a4f991162188f525b3166f5bcb1fb9ffcec0"),
     (14, 1_400_000): (1_400_000, "2a013a078ec9d2854bec2cb4ce605071c550cfd1b01f2d123cd204297181abd0"),
 }
+# Independent Rust frames at the observed transition and one CU below.
+# The lower limit still reaches both token invocations before rollback.
+EDGES = {
+    (11, 1_172_775): "4e2d20181198bf5d98fbc1899156afd38b7576746a0aae06a07f1dbf8d91f506",
+    (11, 1_172_774): "01c08a40adb68f14c0529a0bb7cdc5a732584524934001ee27911e5a06b05ba1",
+    (12, 1_295_916): "ef211da222e4c02cdbdd651023c819e4ee86d921a0f2ee931fa4f1e042fa7af7",
+    (12, 1_295_915): "55f4f1777a65657263211d02b6ee998d0e3820e71f8e3013a3b4b1ca7e578f81",
+}
 
 
 def repeated(index):
@@ -69,7 +77,7 @@ def same(v, left, right):
 def preflight(v, suite, disagreements):
     """Exercise the paired planner only after validating the signed transcript."""
     assert len(disagreements) == 18
-    plans, checked = Counter(), Counter()
+    plans, checked, edges = Counter(), Counter(), Counter()
     for n, name, initial, state, ops, slot, rust, candidate in disagreements:
         original = v.Transaction.from_bytes(rust[2])
 
@@ -123,12 +131,42 @@ def preflight(v, suite, disagreements):
         if suite.image == v.original:
             for limit in retries:
                 left(limit)
+        else:
+            assert not assess(metered(rust), metered(candidate), initial).strict
+            plan = compare_limits(left, right, limit=initial)
+            assert plan == expected and attempts == retries, (n, name, initial, plan, attempts)
+            plans[plan.action] += 1
+
+        if expected.action != "rebuild":
             continue
-        assert not assess(metered(rust), metered(candidate), initial).strict
-        plan = compare_limits(left, right, limit=initial)
-        assert plan == expected and attempts == retries, (n, name, initial, plan, attempts)
-        plans[plan.action] += 1
+        # Test a local transition independently of the proposal's headroom.
+        # A full meter can accompany either success or a generic abort.
+        threshold = RECHECKS[n, v.LIMIT][0]
+        assert initial < threshold - 1 < threshold < expected.limit
+        for limit in (threshold, threshold - 1):
+            succeeds = limit == threshold
+            error = None if succeeds else full_meter_abort(2)
+            if v.original is not None:
+                receipt = v.execute(v.original, state, ops, [], slot, limit=limit)
+            else:
+                after = candidate[0] if succeeds else rust[0]
+                receipt = after, error, wire(limit), rust[3], candidate[4], limit
+            assert receipt[2] == wire(limit) and receipt[3] == rust[3]
+            assert receipt[1] == error and receipt[-1] == limit
+            assert sha256(encode(frame(state, receipt))).hexdigest() == EDGES[n, limit]
+            if succeeds:
+                assert len(receipt[4]) == 2
+                calls = receipt[4]
+            else:
+                assert receipt[0] == rust[0] and receipt[4] == calls
+            if suite.image != v.original:
+                verdict = assess(metered(receipt), right(limit), limit)
+                assert verdict.strict == succeeds and verdict.candidate_meter is None
+                assert verdict.reference_meter == (None if succeeds else "ProgramFailedToComplete")
+            edges[n, limit] += 1
     assert set(checked) == RECHECKS.keys() and sum(checked.values()) == 6
+    assert edges == Counter(EDGES.keys())
+    print("Adjacent payout limits, Rust commits at", {n: RECHECKS[n, v.LIMIT][0] for n in PROPOSALS})
     if suite.image != v.original:
         assert plans == {"different": 12, "blocked": 4, "rebuild": 2}
         print("Separate paired preflight", dict(plans), "new signed limits", PROPOSALS)

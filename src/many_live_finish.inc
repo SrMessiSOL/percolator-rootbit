@@ -1,3 +1,46 @@
+require marked + 1 >= width else 17
+var idle_budget:u128 = 0
+for idle in 0..slots limit 14
+    if stored_mask % 2 == 0
+        view inactive = tail(market)[idle] as TradeSlot
+            require is_zero(inactive.oi_long..residual) == 1 else 34
+            require is_zero(inactive.spent) == 1 else 34
+            idle_budget = idle_budget + inactive.budget_long + inactive.budget_short
+        endview
+        if requested_mask % 2 == 1
+            # An observed idle book must still be at its manual opening mark.
+            view mut manual = tail(market)[idle] as CrankAsset
+                require manual.id == idle + 1 else 34
+                require manual.retired == 0 else 34
+                require manual.life == 2 else 17
+                require manual.mode == 0 else 17
+                require is_zero(manual.flags) == 1 else 34
+                require manual.target == 1000000 else 17
+                require manual.mark == manual.target else 34
+                require manual.raw == manual.target else 34
+                require manual.effective == manual.target else 34
+                require manual.funding_price == manual.target else 34
+                require manual.asset_slot == market.current else 34
+                require manual.a_long == 1000000000000000 else 34
+                require manual.a_short == manual.a_long else 34
+                require is_zero(manual.k_long..history) == 1 else 34
+                if idle == 0
+                    view mirror = market.settings[0] as Wrapper
+                        require mirror.oracle_mode == manual.mode else 34
+                        require mirror.target == manual.target else 34
+                        require mirror.mark == manual.mark else 34
+                        require mirror.last_mark == manual.last_mark else 34
+                    endview
+                end
+                manual.asset_slot = now
+            endview
+        end
+    end
+    stored_mask = stored_mask / 2
+    requested_mask = requested_mask / 2
+done
+require stored_mask == 0 else 34
+require requested_mask == 0 else 24
 require idle_budget + assigned == market.budget else 34
 if stage == 2
     require portfolio.worst == u128(gross) else 34
@@ -25,8 +68,8 @@ if stage == 0
     view mut losses = portfolio.history[0] as ActiveLedger
         losses.crystallized = u128(liability)
     endview
-    store64(market.epochs, 0, risk + width)
-    store64(portfolio.epochs, 16, risk + width)
+    store64(market.epochs, 0, risk + marked)
+    store64(portfolio.epochs, 16, risk + marked)
     if u128(maintenance) > portfolio.capital
         portfolio.deficit = u128(maintenance) - portfolio.capital
     end

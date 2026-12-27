@@ -69,13 +69,47 @@ The pinned Rust digest for 104 commits and 25 rollbacks is
 Another 90 local rejection controls check the ledger, funding revision,
 leg, book and reset state independently of the receipt count.
 
+## Further contract for price gaps
+
+Let each mark move independently by up to its allowed step. A mark
+already inside the band should advance fully without a residual gap.
+A known premium below the funding cap should use its own rate. A
+nonzero rate can advance the funding epoch even if its price payment
+rounds to zero. Check the exact cap boundary and both signs against
+the pinned engine. Preserve the existing physical leg and credit
+updates, and keep every rounding operation in checked Rootbit.
+
+Eight additional histories start from the same public setup. Five
+require successive reductions. The other three exercise a single
+reduction. The updated digest of 191 commits and 46 rollbacks is
+`191ea75175df808e870f4a4579c5ab5a5e292b5a29bf854754ba14b6959b0c60`.
+The original ten histories retain their own digest as a required prefix.
+There are now 168 local rollback controls. A mark from the opening slot
+already inside the band initially failed the candidate check. Both old
+and current readings now use the actual move inside the band. Only a
+nonzero truncated rate advances the epoch.
+
+At a price of 1,100,000 the funding rate hits the 10,000 ppb cap at
+a residual gap of 11. A gap of 10 instead yields 9,090 ppb before
+rounding the signed price change. The short receives 5,060 or 4,140
+atoms respectively at a quantity of 460,000,000. A gap of one at
+1,010,000 yields 990 ppb with a zero price payment. Its epoch still
+advances once. Each live price is bounded by 2,000,000 and each gap
+by 1,000,000, so multiplying by the rate cap or scaling a gap by
+one billion fits in a checked u64.
+
+With compact arithmetic, this extension increased the standalone
+handler from 188,416 to 188,848 bytes in plain mode and 166,312 to
+166,672 bytes in optimized mode. Both keep 52 dynamic assignments
+with 82 checked member words.
+
 ## Limits
 
 This lane uses the same observation slot, two authenticated marks,
 100% initial and maintenance rates, zero liquidation fees and quantities
 within the original profile. Both signs of funding can be present on
 the partial path. Continuing after a full reset requires the original
-first gain to have reached its target with a current-slot mark, with
+first gain to have reached its target with a current or prior-slot mark, with
 no funding on the leg that closed. The other leg may retain an adverse
 gap and prior funding. A closed book still behind its target can advance
 its price again during a later observation. Its additional price and

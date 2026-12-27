@@ -41,18 +41,20 @@ view mut credit = tail(market)[instrument] as ActiveCredit
     require credit.long_expiry == long_epoch * expiry else 34
     require credit.short_expiry == short_epoch * expiry else 34
     if stage == 0
-        if losing_side == 0
-            credit.long_fresh = funded
-            credit.long_backing = funded
-            credit.long_epoch = 1
-            credit.long_expiry = expiry
-            credit.long_state = 1
-        else
-            credit.short_fresh = funded
-            credit.short_backing = funded
-            credit.short_epoch = 1
-            credit.short_expiry = expiry
-            credit.short_state = 1
+        if observed == 1
+            if losing_side == 0
+                credit.long_fresh = funded
+                credit.long_backing = funded
+                credit.long_epoch = 1
+                credit.long_expiry = expiry
+                credit.long_state = 1
+            else
+                credit.short_fresh = funded
+                credit.short_backing = funded
+                credit.short_epoch = 1
+                credit.short_expiry = expiry
+                credit.short_state = 1
+            end
         end
     end
     if stage == 1

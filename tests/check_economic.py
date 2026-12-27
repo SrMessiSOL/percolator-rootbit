@@ -22,6 +22,7 @@ import check_mixed_flows as mixed
 import check_mixed_followup as followup
 import check_multi_live as multi
 import check_next_tags as next_tags
+import check_extra_tag as extra_tag
 import check_variable_legs as variable
 import check_observations as observations
 import check_peer_exit as peer_exit
@@ -31,8 +32,8 @@ import check_settlement as settlement
 import check_trade_errors as positions
 from check_settlement import environment, opening, source, Transcript
 
-IMAGE = "9e2096f6d4fd937333e953cdb3bbed77c982c7dbc242242078554826889e15ac"
-UNSHARED = "62f0700ef433b28cb15799691edda40a49055cc915f687748a05844b50f30145"
+IMAGE = "89dacb4608474fa60f6a656ea8496f8e653a71d72231e429f878f83d0191bbb4"
+UNSHARED = "c2fe5f5065c03726d09d4a372f0d7a20ed308d294f431aa29a0d6c81748b8e37"
 BRIDGE = "c853002155c4076e29f4a7daf31ad30da11554c7739bb9ba89f57ce158226fcf"
 CLAIMS = "f045762be856d69ad98097c87db7ec6f00a8b9543f43e85f12d49976bfa072fc"
 LOSSES = "18209fc8660701f3caddee18e9e395bdeb384725f7aa44adff1c62bae4643fa9"
@@ -48,7 +49,7 @@ def recipe(*, outline=True):
     # ledger being accepted as an unexamined suffix on a deposit.
     # Share only code outside the retained dynamic write intervals.
     options.update(long_dispatch=True, wire_variants=True, allow_extra_accounts=False, outline=outline,
-                   repeats=outline, match_by_content=outline, compact_math=True,
+                   repeats=outline, match_by_content=outline, compact_math=True, register_alloc=True,
                    counted_inputs={handler("many_live"): ("count", "hints", 3, 3)},
                    handler_errors={})
     errors = options["errors"]
@@ -80,7 +81,7 @@ def recipe(*, outline=True):
             continue
         if tag == 5 and body == handler("pair_crank"):
             body = handler("multi_live")
-            add(tag, handler("many_live"), extra["errors"])
+            add(tag, handler("many_live"), {**extra["errors"], "custom.82": 22})
         if tag == 5 and body == handler("active_crank"):
             body = handler("cycle_active")
             add(tag, body, {**extra["errors"], "custom.52": "NotEnoughAccountKeys"})
@@ -97,9 +98,12 @@ def recipe(*, outline=True):
         for tag, body in entries:
             add(tag, body, extra["errors"])
     add(8, handler("close_portfolio"), {"signer.closer": 6})
+    entries, extra = extra_tag.recipe()
+    for tag, body in entries:
+        add(tag, body, extra["errors"])
     assert sorted(tag for tag, _ in routes) == [
         0, 1, 3, 4, 5, 5, 5, 5, 5, 6, 8, 9, 9, 19, 24, 30, 32, 34, 37, 38, 39, 40,
-        43, 44, 45, 49, 51, 54, 55, 58, 59, 62, 63, 64, 65,
+        43, 44, 45, 49, 51, 54, 55, 58, 59, 60, 62, 63, 64, 65,
     ]
     return routes, options
 
@@ -220,6 +224,7 @@ def main():
         ("three observations", (many.histories,), many.RUST),
         ("four to fourteen observations", (variable.histories,), variable.RUST),
         ("market and asset authority", (next_tags.histories,), next_tags.RUST),
+        ("secondary mint", (extra_tag.histories,), extra_tag.RUST),
         ("peer exits", (peer_exit.exits,), peer_exit.RUST),
         ("forced exits and recovery barriers", (recover_exit.exits,), recover_exit.RUST),
         ("fee policies", (fees.policies,), fees.RUST),
@@ -245,7 +250,7 @@ def main():
             totals[1] += suite.counts["rollback"]
         assert totals == [commits, rollbacks]
 
-    replay(public, 1509, 812)
+    replay(public, 1800, 956)
     if suite.compare:
         for outcome in ("commit", "rollback"):
             print("CU for public histories", outcome,

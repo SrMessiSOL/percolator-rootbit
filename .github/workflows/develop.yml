@@ -1,7 +1,7 @@
 name: V16 reference regressions
 on:
   push:
-    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence, experiment/v16-market-lifecycle, experiment/v16-active-crank, experiment/v16-economic-cycle, experiment/v16-compact-cycle, experiment/v16-margin-flows, experiment/v16-variable-books]
+    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence, experiment/v16-market-lifecycle, experiment/v16-active-crank, experiment/v16-economic-cycle, experiment/v16-compact-cycle, experiment/v16-margin-flows, experiment/v16-variable-books, experiment/v16-register-profile]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 3ed77a4f0522340bcf66072a08bec64a241be913
+          ref: 79cc74e3c95326629f2ccaab8fb77df39a5722ed
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 3ed77a4f0522340bcf66072a08bec64a241be913
+          ref: 79cc74e3c95326629f2ccaab8fb77df39a5722ed
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -138,6 +138,34 @@ jobs:
         run: python -I port/tests/check_claims.py
       - name: Check the exact linked images and all relocated write sites
         run: python -I port/tests/check_linked_frames.py
+  frozen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a1b6d29b9ccb6ec99f9f58528735625cee2a0f95
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 79cc74e3c95326629f2ccaab8fb77df39a5722ed
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/litesvm.lock
+      - name: Compare register allocation on identical 30-tag source and signed histories
+        run: python -I port/tests/check_register_baseline.py frozen
   economic:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -151,7 +179,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 3ed77a4f0522340bcf66072a08bec64a241be913
+          ref: 79cc74e3c95326629f2ccaab8fb77df39a5722ed
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -167,6 +195,10 @@ jobs:
         run: python -I port/tests/check_economic.py --no-outline
       - name: Check the compact image from empty accounts through payouts and recovery
         run: python -I port/tests/check_economic.py --emit "$RUNNER_TEMP/percolator-cycle.so"
+      - name: Profile the executable and deploy it through loader-v3 in LiteSVM
+        run: |
+          python -I rootbit/tools/profile_elf.py "$RUNNER_TEMP/percolator-cycle.so"
+          python -I port/tests/check_local_deploy.py "$RUNNER_TEMP/percolator-cycle.so"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: percolator-cycle

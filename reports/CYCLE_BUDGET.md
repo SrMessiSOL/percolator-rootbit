@@ -45,8 +45,9 @@ receipt equality and reports signed CU deltas.
 The earlier 2,262,296-byte Rootbit control reached at most 146,651 CU for the
 atomic reductions and 72,663 CU for the atomic payouts in this sweep.
 The [30-tag image](ECONOMIC_CYCLE.md) reaches at most 132,934 CU for
-the atomic reductions and 58,515 CU for the atomic payouts. Rootbit
-stayed within both budgets on every row.
+the atomic reductions and 58,515 CU for the atomic payouts. The 31-tag
+image with register allocation peaks at 127,171 and 57,303 CU respectively.
+Rootbit stayed within both budgets on every row.
 
 Both programs roll back the atomic reduction transaction apart from
 the fee. Rootbit reaches the duplicate reduction and reports the protocol
@@ -101,6 +102,14 @@ Keep the same snapshot, blockhash, signers, instructions, fee and ordered
 token transfers. Only the signed compute limit and its signature may
 change. Run this diagnostic locally without submitting any transaction.
 
+For the two rebuildable payouts, use the reference transaction's measured
+consumption as a hypothesis for a sufficient limit. Re-sign the same
+application calls at that limit and one CU below it. Check whether the two
+adjacent budgets bracket a transition on the frozen snapshot. Preserve the
+planner's proposals, all original outcomes and the separate receipt digest.
+These probes must remain outside the comparison totals and must never
+infer a general minimum from a single history.
+
 ## Preflight results
 
 The [paired comparator](../tests/budget_compat.py) returns `different`
@@ -131,3 +140,33 @@ each full receipt digest. Rootbit executes six rechecks including the
 second ceiling test for 12 positions. Signature bytes are compared with
 the exact expected serialization of the original application calls
 under each budget. The two corrected messages are simulations only.
+
+## Adjacent signed limits
+
+For each rebuildable payout, two extra simulations per image probe the
+reference consumption measured at the ceiling and one CU below it.
+These probes run after the paired planner. They leave its 10% margin,
+its cap and all 18 original disagreements unchanged.
+
+| Initial positions | Rust rollback at CU | Rust commit at CU | Planner proposal | Proposal above observed commit |
+|---:|---:|---:|---:|---:|
+| 11 | 1,172,774 | 1,172,775 | 1,290,053 | 117,278 |
+| 12 | 1,295,915 | 1,295,916 | 1,400,000 | 104,084 |
+
+Rust consumes the entire limit at both adjacent values. At the higher
+value both images commit with identical signed bytes, fees, tracked
+accounts and two token invocations. At the lower value Rootbit still
+commits. Rust returns `ProgramFailedToComplete` at instruction 2 and
+rolls back both payments, retaining only the 5,000-lamport fee. The
+failed trace already contains both token calls. The original failure
+at 1,100,000 CU contains just the first call. A trace of both calls is
+therefore insufficient evidence of payment.
+
+The four reference frame digests are frozen separately from the sweep
+and the planner. Offline reconstruction uses the original rollback
+accounts, the successful pair of token calls and a fresh signature for
+each limit. Rootbit runs at each exact limit without a pinned CU cost.
+These adjacent transitions describe the pinned runtime and snapshots.
+They establish a local lower boundary for each observed success. They
+neither prove monotonic behavior at other budgets nor classify the
+generic failure as confirmed exhaustion.

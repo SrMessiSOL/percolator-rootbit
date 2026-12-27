@@ -1,7 +1,7 @@
 # Percolator on Rootbit
 
 The [coverage inventory](reports/COVERAGE.md) counts 9 of 50 V16 instruction
-tags in the guarded profile, 12 in the position build and **30 in one
+tags in the guarded profile, 12 in the position build and **31 in one
 [experimental economic program](reports/ECONOMIC_CYCLE.md)**. This
 counts dispatch coverage only.
 The [CU policy](reports/CU_EQUIVALENCE.md) keeps eight historical differences
@@ -15,15 +15,19 @@ the [pinned compiler and local VM](reports/ECONOMIC_CYCLE.md#reproduce).
 One image handles up to 14 simultaneous positions, revaluation and
 selected liquidation with [three to fourteen marks](reports/VARIABLE_LEGS.md),
 [successive liquidations with mixed gains, losses and funding](reports/MIXED_FOLLOWUP.md) on two legs,
-two [authority rotations](reports/NEXT_TAGS.md),
+two [authority rotations](reports/NEXT_TAGS.md), [secondary mint setup](reports/EXTRA_TAG.md),
 asset shutdown, settlement, [owner-signed portfolio retirement](reports/PORTFOLIO_CLOSE.md)
-and entry into recovery. The 30-tag image shrinks from 2,850,368 to
-1,714,456 bytes with all 470 dynamic sites checked.
-The suite matches 2,321 transactions against Rust receipts. Three
+and entry into recovery. The 31-tag image shrinks from 2,834,520 to
+1,695,576 bytes with all 471 dynamic sites checked.
+The suite matches 2,756 transactions against Rust receipts. Four
 separate differences cover partial observations and same-key rotations. A
 [budget sweep](reports/CYCLE_BUDGET.md) tracks 18 different outcomes across
 two limits, including the two original recovery cases. The guarded default
 stays unchanged.
+
+The [frozen compiler comparison](reports/ECONOMIC_CYCLE.md#register-allocation-on-frozen-source)
+uses the same 30 tags on both sides. The [loader test](reports/LOCAL_DEPLOY.md)
+checks an exact-capacity local deployment, activation and signed fees.
 
 The [keeper program](reports/OBSERVATIONS.md) dispatches zero, one and two
 observations on tag 5. A mark push, [active position refresh](reports/ACTIVE.md)

@@ -8,8 +8,14 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
     for shift in 0..instrument limit 14
         stored_bit = stored_bit * 2
     done
-    require pending / stored_bit % 2 == 1 else 17
-    pending = pending - stored_bit
+    require stored_mask / stored_bit % 2 == 0 else 34
+    stored_mask = stored_mask + stored_bit
+    let observed:u64 = requested_mask / stored_bit % 2
+    if observed == 0
+        require stage == 0 else 17
+        require j != 0 else 82
+    end
+    marked = marked + observed
     if j == 0
         first_instrument = instrument
     end
@@ -64,7 +70,7 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
         require book.target > 0 else 34
         require book.target <= 2000000 else 17
         require book.target != 1000000 else 17
-        let price:u64 = book.target
+        var price:u64 = book.target
         var gap:u64 = 0
         var losing_side:u8 = 0
         if price > 1000000
@@ -74,6 +80,11 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
             gap = 1000000 - price
         end
         require gap <= 100 * move_limit else 17
+        # Unobserved positions use the committed price for margin.
+        if observed == 0
+            price = book.effective
+            gap = 0
+        end
         let movement:i128 = i128(gap) * 1000000000000000
         var next_k:i128 = movement
         if losing_side == 0
@@ -83,13 +94,15 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
             require book.effective == 1000000 else 17
             require book.k_long == 0 else 17
             require book.k_short == 0 else 17
-            book.raw = price
-            book.effective = price
-            book.funding_price = price
-            book.asset_slot = now
-            book.k_long = next_k
-            book.k_short = 0 - next_k
-            revision = revision + 2
+            if observed == 1
+                book.raw = price
+                book.effective = price
+                book.funding_price = price
+                book.asset_slot = now
+                book.k_long = next_k
+                book.k_short = 0 - next_k
+                revision = revision + 2
+            end
         else
             require book.effective == price else 17
             require book.k_long == next_k else 34
@@ -106,7 +119,9 @@ view mut exposure = portfolio.legs[j] as ActiveLeg
             require exposure.k == 0 - movement else 34
         else
             require exposure.k == 0 else 17
-            exposure.k = 0 - movement
+            if observed == 1
+                exposure.k = 0 - movement
+            end
         end
     end
 endview
@@ -115,7 +130,9 @@ let amount:u64 = quantity * gap
 let charge:u64 = (amount + 999999) / 1000000
 let gain:u64 = amount / 1000000
 let notional:u64 = (quantity * price + 999999) / 1000000
-require gain > 0 else 17
+if observed == 1
+    require gain > 0 else 17
+end
 opening_value = opening_value + quantity
 opening_im = opening_im + requirement(quantity, im_rate, im_min)
 opening_mm = opening_mm + requirement(quantity, mm_rate, mm_min)

@@ -4,7 +4,7 @@ The guarded build handles **9 of 50 tags (18%)**. The experimental
 `--positions --rust-transfers` build handles **12 of 50 (24%)**, including
 those nine. The [lifecycle build](../tests/check_lifecycle.py) adds the
 two settlement routes for 14 tags. The [economic program](ECONOMIC_CYCLE.md)
-links **30 of 50 tags (60%)** in one image. This measures dispatch
+links **31 of 50 tags (62%)** in one image. This measures dispatch
 coverage only. A tag can have a handler
 and still differ from Rust on valid inputs, errors or compute limits.
 
@@ -33,18 +33,19 @@ position all use tag 6.
 | [Live reduction and reset](PEER_EXIT.md) | 44 RebalanceReduce, 45 FinalizeResetSide |
 | [Fee policies](FEE_POLICIES.md) | 51 UpdateBackingFeePolicy, 55 UpdateTradeFeePolicy |
 | [Authority rotation](NEXT_TAGS.md) | 32 UpdateAuthority, 65 UpdateAssetAuthority |
+| [Secondary collateral setup](EXTRA_TAG.md) | 60 UpdateBaseUnitMints (four accounts, empty market) |
 
 The [combined keeper](OBSERVATIONS.md) uses tag 5 for an [active leg](ACTIVE.md),
 two flat observations and [liquidation or recovery](DISTRESS.md).
 [Positive payout](CLAIMS.md) extends tag 30. Count each tag once across profiles.
 The [single ELF](../tests/check_economic.py) keeps the single external feed
 and five-account reserve deposit restrictions. Five tag 5 layouts and
-two tag 9 layouts bring the number of handlers to 35. Revaluing and
+two tag 9 layouts bring the number of handlers to 36. Revaluing and
 liquidating [two live legs](MULTI_LIVE.md) and [repeated mixed refreshes](MIXED_FOLLOWUP.md)
 use an existing layout. A single [counted layout](VARIABLE_LEGS.md)
 handles three to fourteen observations in 19 to 52 bytes.
 
-## 20 tags without a handler
+## 19 tags without a handler
 
 | Area | Count | Rust tags |
 |---|---:|---|
@@ -52,7 +53,7 @@ handles three to fourteen observations in 19 to 52 bytes.
 | Portfolio and market closure and PnL | 3 | 13, 28, 46 |
 | Oracles and asset lifecycle | 3 | 35, 36, 69 |
 | Backing, insurance and recovery | 7 | 41, 42, 50, 52, 53, 56, 57 |
-| Authorities, fees and base currencies | 3 | 48, 60, 61 |
+| Authorities, fees and base currencies | 2 | 48, 61 |
 
 The owner-signed path uses Rootbit's terminal `close_owned` for the
 9,419-byte portfolio. Cleanup by a different market authority after

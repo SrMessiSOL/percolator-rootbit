@@ -46,7 +46,7 @@ EXPECTED = {
     "cycle_recovery_forfeit_v16": (24, 0),
     "cycle_recovery_crank_v16": (48, 0),
     "multi_live_v16": (82, 0),
-    "many_live_v16": (66, 0),
+    "many_live_v16": (67, 0),
     "peer_exit_reduce_v16": (36, 0),
     "peer_exit_reset_v16": (2, 0),
     "recover_exit_force_v16": (10, 0),
@@ -62,8 +62,8 @@ def main():
         if not ir.header(blob)[1] & (ir.ZERO_TAIL | ir.TAIL_STORE | ir.CLOSE_OWNED):
             continue
         for optimized in (False, True):
-            report = check_writes(text, optimize=optimized, compact_math=True)
-            image, _ = compile_program(blob, optimize=optimized, compact_math=True)
+            report = check_writes(text, optimize=optimized, compact_math=True, register_alloc=True)
+            image, _ = compile_program(blob, optimize=optimized, compact_math=True, register_alloc=True)
             if sha256(image).hexdigest() != report["elf_sha256"]:
                 raise ValueError(f"tracing changed {path.name}")
             kinds = Counter(site["kind"] for site in report["sites"])
@@ -80,7 +80,7 @@ def main():
             if counts != EXPECTED.get(path.stem):
                 raise ValueError(f"review write sites for {path.name} {kinds}")
             if counts[0]:
-                fields = check_records(text, optimize=optimized, compact_math=True)
+                fields = check_records(text, optimize=optimized, compact_math=True, register_alloc=True)
                 if fields["elf_sha256"] != report["elf_sha256"]:
                     raise ValueError("record and word builds differ")
                 members = [pc for field in fields["assignments"] for pc in field["pcs"]]

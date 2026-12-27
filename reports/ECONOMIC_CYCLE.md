@@ -28,10 +28,10 @@ all historical profiles and continue to check their original digests.
 
 ## Results
 
-The [recipe and replay](../tests/check_economic.py) build one 1,714,456-byte
+The [recipe and replay](../tests/check_economic.py) build one 1,695,576-byte
 sBPF ELF with SHA-256
-`9e2096f6d4fd937333e953cdb3bbed77c982c7dbc242242078554826889e15ac`.
-Its 35 layouts cover [30 of 50 numeric tags](COVERAGE.md). The five
+`89dacb4608474fa60f6a656ea8496f8e653a71d72231e429f878f83d0191bbb4`.
+Its 36 layouts cover [31 of 50 numeric tags](COVERAGE.md). The five
 Crank layouts and both insurance account lists share selectors.
 
 | Replay on this image | Committed | Reverted |
@@ -45,17 +45,18 @@ Crank layouts and both insurance account lists share selectors.
 | External feed and observation pairs | 46 | 146 |
 | [Two live legs and selected liquidation](MULTI_LIVE.md) | 90 | 30 |
 | [Mixed PnL and funding](MIXED_FLOWS.md) | 74 | 36 |
-| [Subsequent mixed liquidations](MIXED_FOLLOWUP.md) | 104 | 25 |
+| [Subsequent mixed liquidations](MIXED_FOLLOWUP.md) | 191 | 46 |
 | [Three marked positions](MANY_LIVE.md) | 90 | 24 |
-| [Four to fourteen marked positions](VARIABLE_LEGS.md) | 129 | 88 |
+| [Variable and partial observations](VARIABLE_LEGS.md) | 288 | 121 |
 | [Authority rotations](NEXT_TAGS.md) | 116 | 100 |
+| [Secondary mint](EXTRA_TAG.md) | 45 | 90 |
 | [Reduction and reset before peer exit](PEER_EXIT.md) | 129 | 61 |
 | [Forced closure and resolution barriers](RECOVERY_EXIT.md) | 92 | 72 |
 | [Backing and trading fees](FEE_POLICIES.md) | 39 | 36 |
 | [Owner-signed portfolio closure](PORTFOLIO_CLOSE.md) | 36 | 24 |
-| Matching receipts | 1,509 | 812 |
+| Matching receipts | 1,800 | 956 |
 
-These 2,321 matching observations include repeated setup, alternative continuations
+These 2,756 matching observations include repeated setup, alternative continuations
 from a common state and expected rejections. Manual setup and external
 feed setup run on the same image outside their historical digest counts.
 External feed bytes are independent inputs. Each table entry uses the
@@ -64,10 +65,11 @@ observations start with previously captured active-account fixtures.
 Malformed local state controls run separately. A failed transaction must
 leave every account unchanged except for the payer fee.
 
-Three additional signed cases differ. Rust commits a partial observation
-that leaves one open book untouched and two same-key authority updates.
-Rootbit rolls back with `Custom(14)` on the first and `Custom(2)` on the
-other two. Keep them outside the matching totals and the budget sweep.
+The original partial observation now agrees. Four additional signed cases
+differ. With four open positions, Rust accepts three hints or two idle
+substitutions. Rootbit rolls back with `Custom(21)`. Rust accepts two
+same-key authority updates where Rootbit returns `Custom(2)`. Keep these
+outside the matching totals and the budget sweep.
 
 **The budget sweep tracks 18 divergent outcomes separately.** The
 [266 observations](CYCLE_BUDGET.md) vary the number of open positions.
@@ -94,8 +96,8 @@ errors. A valid message must match the configured number of feeds.
 
 The first attempt at outlining split a guarded write. Rootbit now
 [retains entire write intervals](https://github.com/SrMessiSOL/rootbit/blob/9bafb05173b83a7618247e382cec01f61b54783b/scale/VERIFIED_OUTLINING.md)
-in each caller. The same checks verify [470 dynamic sites](WRITE_FRAMES.md)
-on each linked variant. Of these, 460 words implement 324 typed assignments.
+in each caller. The same checks verify [471 dynamic sites](WRITE_FRAMES.md)
+on each linked variant. Of these, 461 words implement 325 typed assignments.
 The [second pass](https://github.com/SrMessiSOL/rootbit/blob/27729072c96d06056333979b4ab5086fbafdba0d/scale/REPEATED_REGIONS.md)
 also shares arithmetic repeated within one handler. The standalone
 and linked verifiers recognize a [checked terminal transfer and clear](https://github.com/SrMessiSOL/rootbit/blob/27729072c96d06056333979b4ab5086fbafdba0d/scale/DYNAMIC_CLOSE.md).
@@ -105,11 +107,51 @@ and linked verifiers recognize a [checked terminal transfer and clear](https://g
 | [Previous 21 tags](https://github.com/SrMessiSOL/percolator-rootbit/commit/3592e5bdeaa5e26564d1d2360b771ca66ebe03a8) | 2,382,360 | 1,654,216 | 30.56% |
 | [Previous 27 tags](https://github.com/SrMessiSOL/percolator-rootbit/commit/cd417dfb4f10adcf539b368418c5f72ad6311c63) with original outlining | 3,178,048 | 2,233,832 | 29.71% |
 | [Previous 28 tags](https://github.com/SrMessiSOL/percolator-rootbit/commit/a3db26733cdcaf9e747a00ec63d32e7b5695d032) with both passes | 3,445,312 | 2,262,296 | 34.34% |
-| Current 30 tags with compact arithmetic and ranked sharing | 2,850,368 | 1,714,456 | 39.85% |
+| Previous 30 tags with compact arithmetic and ranked sharing | 2,850,368 | 1,714,456 | 39.85% |
+| Current 31 tags with register allocation | 2,834,520 | 1,695,576 | 40.18% |
+
+### Register allocation on frozen source
+
+The [frozen replay](../tests/check_register_baseline.py) uses the previous
+[30-tag checkout](https://github.com/SrMessiSOL/percolator-rootbit/tree/a1b6d29b9ccb6ec99f9f58528735625cee2a0f95).
+It changes only the [register policy](https://github.com/SrMessiSOL/rootbit/blob/79cc74e3c95326629f2ccaab8fb77df39a5722ed/scale/REGISTER_LIFETIMES.md).
+Run `python -I tests/check_register_baseline.py /path/to/frozen` with
+the pinned toolchain. Append `build` to include the live Rust control.
+CI pins both source and image digests independently of current coverage.
+
+| Identical 30-tag workload | Previous | Allocated |
+|---|---:|---:|
+| ELF bytes | 1,714,456 | 1,650,304 |
+| Direct stack load / store slots | 29,342 / 27,705 | 26,594 / 24,455 |
+| Bytes occupied by these instructions | 456,376 | 408,392 |
+| CU for 1,509 commits | 36,422,780 | 34,651,862 |
+| CU for 812 rollbacks | 5,988,197 | 5,816,489 |
+
+The image shrank by 3.74% and aggregate commit CU fell by 4.86%. Across
+3,218 live comparisons including controls, 3,110 used fewer CU and 108
+used the same amount. All other receipt fields agreed. The regression
+rejects a CU increase on any of these samples. Other programs require
+their own measurements. Rebased helper accesses through r1 are outside
+the direct stack counts.
+
+### Current 31 tags
+
+| Public histories | Without outlining (CU) | With outlining (CU) | Rust (CU) |
+|---|---:|---:|---:|
+| 1,800 commits | 43,860,758 | 44,129,142 | 304,664,077 |
+| 956 rollbacks | 7,141,816 | 7,229,483 | 76,490,079 |
+
+The compact build consumes less compute than Rust in 1,749 of these
+commits and 896 rollbacks. Sharing adds 0.61% commit CU compared with
+the unshared build on identical source. Both builds include the new
+allocator. The unshared digest is
+`c2fe5f5065c03726d09d4a372f0d7a20ed308d294f431aa29a0d6c81748b8e37`.
+The [deployment test](LOCAL_DEPLOY.md) exercises the actual loader in
+LiteSVM. The pinned Rust ELF still covers more tags and is smaller.
 
 ### Separating the compiler from the port
 
-The [Rootbit options](https://github.com/SrMessiSOL/rootbit/blob/3ed77a4f0522340bcf66072a08bec64a241be913/scale/COMPACT_FAMILIES.md)
+The [Rootbit options](https://github.com/SrMessiSOL/rootbit/blob/79cc74e3c95326629f2ccaab8fb77df39a5722ed/scale/COMPACT_FAMILIES.md)
 are independent of the protocol. To isolate their effect, use the exact
 28-tag checkout above and its outlined recipe with the current compiler.
 Change only the options below. For replay, use the corresponding image
@@ -129,7 +171,7 @@ invocations including controls preserved every non-compute receipt.
 No invocation consumed more CU in this sample. The combined change
 saves 30.01% of bytes and 23.51% of commit CU on unchanged source.
 
-### Current 30 tags
+### Previous 30 tags
 
 The wider mixed handler exceeded the existing per-body instruction limit
 with ordinary arithmetic. Use compact arithmetic in both controls. The
@@ -197,7 +239,9 @@ backing is rejected at mark publication before refreshing the position.
   in the same slot. The [post-reset cases](MIXED_FOLLOWUP.md) restrict
   funding and price movement on the closed leg. Three to fourteen
   observations support distinct margin rates and selected first
-  liquidation after losses. Sparse updates, repeated rounds on that
+  liquidation after losses. The first refresh permits one idle
+  substitution under the [documented restrictions](VARIABLE_LEGS.md).
+  General sparse updates, repeated rounds on that
   wider route and mixed three-leg refreshes remain open. The authenticated positive
   claim and market-wide debt recovery tests still use one instrument.
 - After full liquidation both owners can settle in either order.
@@ -212,12 +256,12 @@ backing is rejected at mark publication before refreshing the position.
   exercises a different path while the market is still live.
 - These tests establish finite comparisons under the selected compute
   budget. [Compute exhaustion](CU_EQUIVALENCE.md), all input combinations,
-  deployment feasibility and production readiness remain separate questions.
+  live deployment and production readiness remain separate questions.
 
 ## Reproduce
 
 Use Python 3.13 with assertions enabled. Set `ROOTBIT_HOME` to the absolute
-path of a Rootbit checkout at `3ed77a4f0522340bcf66072a08bec64a241be913`.
+path of a Rootbit checkout at `79cc74e3c95326629f2ccaab8fb77df39a5722ed`.
 Run from the port checkout. The export path must be new.
 
 ~~~sh
