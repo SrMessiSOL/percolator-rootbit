@@ -60,6 +60,20 @@ def create(call, accounts, pid, signed, writable, now):
     return {dex: updated(book, 72, serial + 1), market: data}, (2, now, serial, 0, 0)
 
 
+def distribute(data, pool, insurance, gains, buffer, rewards):
+    """Redistribute residual money only after the final claim or empty resolution."""
+    before = pool + insurance + buffer + rewards
+    if not gains:
+        insured, recipient = any(data[112:144]), any(data[80:112])
+        loose = buffer if not any(data[144:176]) else 0
+        buffer -= loose
+        insurance = (insurance + pool + (0 if recipient else loose)) if insured else 0
+        pool = 0
+        rewards = before - insurance - buffer
+    assert pool + insurance + buffer + rewards == before
+    return pool, insurance, buffer, rewards
+
+
 def resolve(call, accounts, pid, writable, now):
     if call.data != b"\x10" or len(call.keys) != 1:
         return None
@@ -70,18 +84,10 @@ def resolve(call, accounts, pid, writable, now):
     if data[4] != 1 or any(data[320:360]):
         return None
     pool, insurance, gains, _, buffer, rewards = unpack_from("<6Q", data, 360)
-    before = pool + insurance + buffer + rewards
     num = min(pool, gains)
-    if not gains:
-        insured, recipient = any(data[112:144]), any(data[80:112])
-        loose = buffer if not any(data[144:176]) else 0
-        buffer -= loose
-        insurance = (insurance + pool + (0 if recipient else loose)) if insured else 0
-        pool = 0
-        rewards = before - insurance - buffer
+    pool, insurance, buffer, rewards = distribute(data, pool, insurance, gains, buffer, rewards)
     if max(insurance, rewards) > MAX:
         return None
-    assert pool + insurance + buffer + rewards == before
     amounts = pack("<8Q", pool, insurance, gains, 0, buffer, rewards, num, gains)
     return {key: data[:4] + b"\x02" + data[5:360] + amounts + data[424:]}, (16, now, gains, 0, 0)
 
@@ -134,12 +140,14 @@ def derive_vault(dex, bump, pid):
         return None
 
 
-def payout(call, accounts, pid, signed, writable, transfers, logs, index):
-    """Pay a beneficiary or trader. Tag 7 is limited to the no-market profile."""
-    if len(call.keys) != 7 or len(call.data) < 9 or len(set(call.keys)) != 7:
+def payout(call, accounts, pid, signed, writable, transfers, logs, index, slot):
+    """Pay a beneficiary or trader after validating the affected positions."""
+    if len(call.keys) < 7 or len(call.data) < 9 or len(set(call.keys[:7])) != 7:
         return None
-    dex, ledger, signer, dest, mint, vault, token = call.keys
+    dex, ledger, signer, dest, mint, vault, token = call.keys[:7]
     tag, asked = unpack_from("<BQ", call.data)
+    if tag != 7 and len(call.keys) != 7:
+        return None
     key, offset = {7: (40, 104), 9: (112, 368), 21: (80, 400), 25: (144, 392)}[tag]
     size, marker, exchange = (904, b"PFLO", 8) if tag == 7 else (456, b"MKTP", 16)
     if not (signer in signed and {ledger, dest, vault} <= writable and token == SPL
@@ -158,7 +166,8 @@ def payout(call, accounts, pid, signed, writable, transfers, logs, index):
             and derive_vault(dex, book[4], pid) == vault):
         return None
     if tag == 7:
-        if any(data[i] and data[i+1] for i in range(136, len(data), 96)):
+        from position_model import ready
+        if not ready(data, call.keys[7:], call.keys[:7], accounts, pid, slot):
             return None
         if not word(data, 128) <= held - amount + word(data, 112) <= MAX:
             return None

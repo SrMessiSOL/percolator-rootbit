@@ -51,12 +51,30 @@ def check_invariants():
 
     locked, margin = Ints("locked margin")
     free = held - amount
-    prove("collateral with no open positions", [words(held, amount, locked, margin), 0 < amount,
+    prove("collateral after position readiness", [words(held, amount, locked, margin), 0 < amount,
           amount <= held, locked <= MAX - free, free + locked >= margin],
           And(words(free, free + locked), free + locked - margin >= 0,
               free + locked + amount == held + locked))
 
+    place, other, word = Ints("place other word")
+    start = 136 + place * 96
+    address = start + word * 8
+    neighbour = 136 + other * 96
+    prove("position word containment and separation",
+          [0 <= place, place < 8, 0 <= word, word < 12, 0 <= other, other < 8, place != other],
+          And(136 <= start, start <= address, address + 8 <= start + 96, start + 96 <= 904,
+              (address + 8 <= neighbour) | (neighbour + 96 <= address)))
+    prove("release lock", [words(held, locked, amount), amount <= locked, amount <= MAX - held],
+          And(words(held + amount, locked - amount), (held + amount) + (locked - amount) == held + locked))
+
     pool, insurance, buffer, rewards, gains = Ints("pool insurance buffer rewards gains")
+    gain, payment = Ints("gain payment")
+    # The ratio calculation supplies payment. A final claim applies the
+    # resolution allocation below to the reduced pool with zero gains.
+    prove("credit closed position", [words(held, pool, gains, gain, payment),
+          gain <= gains, payment <= pool, payment <= MAX - held],
+          And(words(held + payment, pool - payment, gains - gain),
+              (held + payment) + (pool - payment) == held + pool, (gains - gain == 0) == (gain == gains)))
     old_total = pool + insurance + buffer + rewards
     for insurer, provider, recipient in product((False, True), repeat=3):
         # Reconcile the branch-based allocation with Lean's HandOn formulas.
@@ -86,4 +104,5 @@ def check_invariants():
         five = 5 * move + (12 * move * move + 9999) // 10000
         assert 12 * move * move + 9999 <= MAX and 10000 * five + 9999 <= MAX
         assert five + 10000 + (10000 * five + 9999) // 10000 <= MAX
-    print("Model invariants: deposit, payout debit and settlement, eight resolutions, 1,500 market steps")
+    print("Model invariants: deposit, payout, collateral, position bounds, release and claim, "
+          "eight resolutions, 1,500 market steps")

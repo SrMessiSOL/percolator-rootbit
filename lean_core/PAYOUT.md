@@ -57,8 +57,8 @@ Solana rolls back the prior ledger write. The assumption that the vault
 enters without signer privilege excludes forged DEX states and some nested
 call contexts from the comparison.
 
-With the same compiler, replacing the earlier explicit validation reduced the
-11-selector image from 26,728 to 26,528 bytes. The figures below use one
+In the historical 11-selector build, replacing explicit validation reduced the
+image from 26,728 to 26,528 bytes. The figures below use one
 signed transaction paying ten units from each pot in isolation.
 
 | Selector | Earlier validation CU | Call-local CU | Lean CU |
@@ -81,35 +81,14 @@ apply to the mathematical model under those assumptions.
 
 [WithdrawCollateral](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Impl/WithdrawCollateral.lean)
 additionally requires [Position](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Impl/Position.lean)
-checks over trailing markets. Bound a separate experiment to exactly seven
-accounts. Check the portfolio owner and DEX, all eight places and aggregate
-initial margin. An active, non-flat leg in any place has no matching market in
-this profile and must reject as stale. Subtract only from capital and reject
-overflow in the sum of residual capital and locked maintenance margin, even
-when it would mathematically cover the required initial margin. Tag 7 stays
-outside full coverage until market lookup by key, freshness, settlement,
-rounded margins and per-leg locks are implemented and checked separately.
+checks over trailing markets. The [integrated handler](withdraw_collateral.root)
+now accepts these accounts and the [position tests](POSITIONS.md) run in
+the main executable. Seven accounts suffice when no position needs a
+lookup.
 
-The [seven-account experiment](withdraw_no_markets.root) shares a separate
-11,304-byte image with initialization and collateral deposits. Its SHA-256 is
-`d18c68a9ea8b0a93364e3b772887a0908dd4ef6c17d7e3dcd4a07a5e7c36ee2f`.
-The [runner](check.py) separately checks 21 commits and 17 rollbacks in
-that domain, including each position slot, inactive and flat sides, margin
-equality, aggregate overflow, and an initialization, deposit and withdrawal
-in one transaction. The exact-margin case costs 1,965 CU versus 2,343 in Lean.
-
-An additional signed counterexample supplies a matching eighth account for
-a settled long in the last slot. After the debit, 30 free and 8 locked
-exactly cover 38 initial margin. The Lean binary succeeds and the restricted
-profile rejects the extra account with `InvalidArgument`. The runner checks
-both outcomes separately and excludes this case from the matching counts.
-Rootbit needs checked lookup and typed reads of market accounts by key to
-generalize this operation. Forwarding a list of accounts alone cannot
-establish per-leg readiness.
-
-Both linked images must pass the compiler's scalar load checks and the
-portfolio tail-clear check. In the main image, each deposit handler has
-two checked DEX reads. In the restricted image, collateral deposits have
-two DEX reads and withdrawals have two looped portfolio reads. The runner
-checks the expected handler, width and account for all four physical read
-sites in each binary. Bounds alone do not establish margin correctness.
+The [earlier experiment](withdraw_no_markets.root) required exactly seven
+accounts. It rejected a matching eighth account for a settled long in the
+last place. Lean accepted that withdrawal because 30 free and 8 locked
+covered the 38 initial margin requirement. The new handler accepts the
+same case. The runner also repeats all 38 seven-account cases against the
+full executable. The earlier restricted image is historical only.

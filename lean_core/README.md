@@ -39,8 +39,9 @@ nonzero existing records and a later failure after successful writes.
 
 The [market contract](MARKET.md) describes five more selectors, their data
 lengths and the independent model. The [payout contract](PAYOUT.md) adds
-three withdrawals from market balances. Each of the three deposits and
-three payouts performs one CPI. Every successful operation emits the five words
+three withdrawals from market balances. The [position contract](POSITIONS.md)
+adds collateral withdrawals, position clearing and resolved claims.
+Each of the three deposits and four withdrawals performs one CPI. Every successful operation emits the five words
 specified by the pinned implementation. A failed CPI suppresses that
 operation's event while retaining the diagnostic from SPL.
 
@@ -95,9 +96,9 @@ python -I lean_core/check.py --lean-elf lean_core/fixtures/core-54c7ebe.elf
 
 To read a separate public copy, run `python -I lean_core/fetch_reference.py /path/to/percolator.so` and pass it to the same checker.
 
-[The runner](check.py) compiles the main Rootbit executable and a separate
-restricted profile. It validates the linked dynamic clear at offset 72 in
-each image. It sends each signed transaction
+[The runner](check.py) compiles a single Rootbit executable. It validates
+the [linked lookup, read and write sites](POSITIONS.md#linked-checks)
+before sending each signed transaction
 unchanged to two fresh LiteSVM banks using the same program ID and slot.
 [The independent model](oracle.py) predicts acceptance, failure index
 and complete state. Its wind-down rule adds unbounded integers. The
@@ -114,49 +115,58 @@ between the Lean entries. Operation 5 uses 109 and operation 22 uses 1.
 
 ## Measured scope
 
-The 11-selector Rootbit executable occupies 26,528 bytes, SHA-256
-`f9baa0f653242f1dd14ab596b7f984de8dda1d8c823435cb6643990d8d76d258`.
+The 14-selector Rootbit executable occupies 54,976 bytes, SHA-256
+`25f1179640629c921bc75c12cfec5e2e297a726f3dd2414eb4bfd147c1bf9bd5`.
 The runner checks the digest and reports the actual length and hash if it
 changes. Compare with the exact compiler pin before updating this guard.
 The reference contains all 23 selectors, so the sizes do not establish a
-compiler advantage. Of 332 signed transactions, 304 match on the tested observables
-including error codes (78 commits and 226 rollbacks). The remaining
-[28 rejections](MARKET.md#tracked-error-differences) disagree on the first
-error even though both restore all state. The checker pins those differences
-separately. These CU observations cover individual fixtures.
+compiler advantage. Of 506 signed transactions, 470 match on the tested observables
+including error codes (160 commits and 310 rollbacks). The remaining
+[36 rejections](MARKET.md#tracked-error-differences) disagree on the first
+error even though both restore all program and token state. Eight of these
+are new observations of the same two preflight differences on the new
+entries. The checker pins those differences separately. These CU
+observations cover individual fixtures.
 
 | Operation | Rootbit CU | Lean CU |
 |---|---:|---:|
 | Initialize a dirty preallocated portfolio | 550 | 1,177 |
 | System allocation then initialization | 700 | 1,327 |
-| Start wind-down one slot beyond the limit | 415 | 388 |
-| Set a matcher on an existing portfolio | 434 | 472 |
-| Initialize, assign, revoke in one transaction | 1,418 | 2,121 |
+| Start wind-down one slot beyond the limit | 417 | 388 |
+| Set a matcher on an existing portfolio | 437 | 472 |
+| Initialize, assign, revoke in one transaction | 1,424 | 2,121 |
 | Create a market in a dirty account | 997 | 770 |
 | Deposit collateral | 1,637 | 1,926 |
-| Deposit insurance | 1,648 | 1,931 |
-| Deposit buffer | 1,654 | 1,945 |
-| Withdraw insurance | 1,734 | 2,046 |
-| Claim rewards, explicit amount | 1,740 | 2,058 |
-| Claim all rewards | 1,743 | 2,057 |
-| Withdraw buffer | 1,742 | 2,060 |
-| Resolve with all beneficiary keys and no gains | 524 | 538 |
-| Create and fund both market pots | 4,303 | 4,644 |
-| Fund all three ledgers and resolve | 5,463 | 6,340 |
-| Create, fund and withdraw both pots | 7,779 | 8,750 |
-| Resolve and claim all rewards | 2,255 | 2,595 |
+| Deposit insurance | 1,649 | 1,931 |
+| Deposit buffer | 1,657 | 1,945 |
+| Withdraw insurance | 1,735 | 2,046 |
+| Claim rewards, explicit amount | 1,743 | 2,058 |
+| Claim all rewards | 1,746 | 2,057 |
+| Withdraw buffer | 1,745 | 2,060 |
+| Resolve with all beneficiary keys and no gains | 526 | 538 |
+| Create and fund both market pots | 4,307 | 4,644 |
+| Fund all three ledgers and resolve | 5,469 | 6,340 |
+| Create, fund and withdraw both pots | 7,787 | 8,750 |
+| Resolve and claim all rewards | 2,260 | 2,595 |
+| Withdraw collateral at the margin limit, no open places | 2,130 | 2,343 |
+| Withdraw with a settled long at place 7 | 2,868 | 2,710 |
+| Withdraw with eight positions, markets in reverse order | 8,290 | 6,215 |
+| Withdraw with one position and the match at record 20 | 3,438 | 3,831 |
+| Clear with a gain at place 7 | 1,088 | 762 |
+| Claim final gain with all beneficiary keys | 1,157 | 810 |
+| Clear, resolve and claim at place 7 | 2,730 | 2,089 |
+| Claim with a wide product | 2,151 | 945 |
 
-Relative to the three-selector pilot, this sample adds a larger dispatcher
-and event logging, including the clock read for portfolio operations.
-Wind-down and market creation cost more than Lean in these examples.
-Some resolution paths also cost more. The earlier event gap is closed on
-the tested histories, including earlier successful calls in reverted
-transactions. VM diagnostics such as compute counters remain outside the
-event comparison.
+The new image saves CU on the empty withdrawal and the twentieth-record
+fixture but costs more on the eight-position withdrawal, clearing and claim.
+A single average would conceal those differences. VM diagnostics such as
+compute counters remain outside the event comparison.
 
-The tests do not establish equality for arbitrary invalid inputs, resource
-exhaustion, unsupported token layouts or the remaining 12 selectors.
-The [separate collateral profile](PAYOUT.md#collateral-boundary) demonstrates
-one accepted Lean withdrawal outside its supported domain. The
-linked check addresses the portfolio tail clear. The mathematical checks
-cover selected model transitions. No Lean theorem transfers to the port.
+**Coverage is 14/23 (60.87%) by selector count.** Nine pending entries
+are DEX initialization (0), oracle update (4), refresh (10), trade (11),
+liquidation (12), takeover (15), portfolio closure (19), trade with matcher
+(23) and market closure (26). Selector counts do not weight difficulty or
+measure verified equivalence. The tests do not establish equality for
+arbitrary invalid inputs, resource exhaustion or unsupported token layouts.
+The mathematical checks cover selected model transitions. No Lean theorem
+transfers to the port.

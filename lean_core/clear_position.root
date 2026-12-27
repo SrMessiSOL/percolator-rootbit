@@ -1,0 +1,82 @@
+program clear_position
+checked integers
+input tag:u8
+account market mut owned magic:u32 status:u8 pad:opaque3 mid:u64 exchange:pubkey terms:opaque256 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 numerator:u64 denominator:u64 tail:opaque32
+account portfolio mut owned prefix magic:u32 reserved:u32 exchange:pubkey trader:pubkey matcher:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64
+require market.lamports != 0 else 31
+require market.magic == 1347701581 else 100
+require portfolio.lamports != 0 else 31
+require data_len(portfolio) == 904 else 32
+require portfolio.magic == 1330398800 else 100
+require tag == 13 else 30
+require market.status <= 1 else 101
+var offset:u64 = 768
+for j in 0..8
+    if load8(portfolio, 136 + j * 96) != 0
+        if load64(portfolio, 144 + j * 96) == market.mid
+            offset = j * 96
+            break
+        end
+    end
+done
+require offset < 768 else 125
+let base:u64 = 136 + offset
+require key_matches(portfolio, base + 16, market) == 1 else 110
+let side:u64 = load8(portfolio, base + 1)
+require side != 0 else 121
+let units:u64 = load64(portfolio, base + 48)
+let entry:u64 = load64(portfolio, base + 56)
+let gain:u64 = load64(portfolio, base + 64)
+let mm:u64 = load64(portfolio, base + 72)
+let im:u64 = load64(portfolio, base + 80)
+let locked:u64 = load64(portfolio, base + 88)
+var index:u64 = market.short_k
+var contracts:u64 = market.short_oi
+var basis:u64 = market.short_raw
+if side == 1
+    index = market.long_k
+    contracts = market.long_oi
+    basis = market.long_raw
+end
+require entry == index else 122
+var held:u64 = units
+if basis > contracts
+    held = u64(u128(units) * u128(contracts) / u128(basis))
+end
+if market.status == 0
+    require held == 0 else 118
+end
+require contracts >= held else 34
+require basis >= units else 34
+require market.legs > 0 else 34
+require portfolio.capital <= 18446744073709551615 - locked else 34
+require portfolio.locked >= locked else 34
+require portfolio.maintenance >= mm else 34
+require portfolio.initial >= im else 34
+if side == 1
+    market.long_oi = contracts - held
+    market.long_raw = basis - units
+else
+    market.short_oi = contracts - held
+    market.short_raw = basis - units
+end
+market.legs = market.legs - 1
+portfolio.capital = portfolio.capital + locked
+portfolio.locked = portfolio.locked - locked
+portfolio.maintenance = portfolio.maintenance - mm
+portfolio.initial = portfolio.initial - im
+if gain == 0
+    for k in 0..12
+        store64(tail(portfolio), offset + k * 8, 0)
+    done
+else
+    let tagword:u64 = load64(portfolio, base)
+    let flat:u64 = tagword - side * 256
+    store64(tail(portfolio), offset, flat)
+    store64(tail(portfolio), offset + 48, 0)
+    store64(tail(portfolio), offset + 72, 0)
+    store64(tail(portfolio), offset + 80, 0)
+    store64(tail(portfolio), offset + 88, 0)
+end
+log64(tag, clock_slot(), units, 0, 0)
+accept

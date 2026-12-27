@@ -79,15 +79,15 @@ lamports check.
 
 ## Tracked error differences
 
-The [runner](check.py) has 304 strict matches and a distinct set of
-28 rejected transactions. All 28 check the exact error on each side,
+The [runner](check.py) has 470 strict matches and a distinct set of
+36 rejected transactions. All 36 check the exact error on each side,
 instruction index, account rollback, fees, return data, application logs
 and empty CPI transfers. A changed status makes the run fail.
 
 | Cases | Conditions | Rootbit | Lean Core |
 |---|---|---|---|
-| 12 | Each deposit and payout, once with a read-only user token account and once with a read-only vault | `Custom(4)` | `PrivilegeEscalation` |
-| 16 | Absent fixed record. DEX or target at market or portfolio creation or any payout, market at wind-down or resolution, portfolio at matcher selection, or target ledger on each deposit | `InvalidAccountData` | `IllegalOwner` |
+| 14 | Each deposit and payout, once with a read-only user token account and once with a read-only vault | `Custom(4)` | `PrivilegeEscalation` |
+| 22 | Absent fixed record. DEX or target at market or portfolio creation or any payout, market at wind-down or resolution, portfolio at matcher selection, target ledger on each deposit, or either record at clear or claim | `InvalidAccountData` | `IllegalOwner` |
 
 Rootbit checks writable privileges before forwarding the CPI. Preserve this
 guard even though Lean reaches the runtime privilege check. In the second
@@ -123,5 +123,5 @@ execution checks the actual binaries on the named cases.
 The fixtures cover initialized classical SPL Token accounts and
 insufficient-funds failures. They do not model all token authorities,
 extensions or error combinations. [Payouts](PAYOUT.md) exercise a vault
-that acts as both source and signer. Full collateral withdrawal still
-requires position and margin checks across variable trailing markets.
+that acts as both source and signer. [Collateral withdrawal](POSITIONS.md)
+now checks each open position against a variable list of markets.

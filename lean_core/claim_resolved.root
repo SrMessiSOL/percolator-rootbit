@@ -1,0 +1,74 @@
+program claim_resolved
+checked integers
+input tag:u8 slot:u8
+account resolution mut owned magic:u32 status:u8 pad:opaque3 mid:u64 exchange:pubkey terms:opaque256 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 numerator:u64 denominator:u64 tail:opaque32
+account portfolio mut owned prefix magic:u32 reserved:u32 exchange:pubkey trader:pubkey matcher:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64
+require resolution.lamports != 0 else 31
+require resolution.magic == 1347701581 else 100
+require portfolio.lamports != 0 else 31
+require data_len(portfolio) == 904 else 32
+require portfolio.magic == 1330398800 else 100
+require tag == 17 else 30
+require slot < 8 else 35
+require resolution.status == 2 else 101
+require portfolio.exchange == resolution.exchange else 127
+let offset:u64 = u64(slot) * 96
+let base:u64 = 136 + offset
+require load8(portfolio, base) != 0 else 119
+require key_matches(portfolio, base + 16, resolution) == 1 else 110
+require load8(portfolio, base + 1) == 0 else 119
+require load64(portfolio, base + 48) == 0 else 119
+require load64(portfolio, base + 88) == 0 else 119
+let gain:u64 = load64(portfolio, base + 64)
+var pay:u64 = 0
+if resolution.denominator > 0
+    let share:u128 = u128(gain) * u128(resolution.numerator) / u128(resolution.denominator)
+    require share <= 18446744073709551615 else 34
+    pay = u64(share)
+end
+require pay <= resolution.pool else 108
+require gain <= resolution.gains else 34
+require pay <= 18446744073709551615 - portfolio.capital else 34
+let gains:u64 = resolution.gains - gain
+resolution.gains = gains
+resolution.pool = resolution.pool - pay
+portfolio.capital = portfolio.capital + pay
+if gains == 0
+    var insurance:u64 = resolution.insurance
+    var rewards:u64 = resolution.rewards
+    var buffer:u64 = resolution.buffer
+    if is_zero(resolution, 112, 32) == 0
+        require resolution.pool <= 18446744073709551615 - insurance else 34
+        insurance = insurance + resolution.pool
+        if is_zero(resolution, 144, 32) == 1
+            if is_zero(resolution, 80, 32) == 1
+                require buffer <= 18446744073709551615 - insurance else 34
+                insurance = insurance + buffer
+            else
+                require buffer <= 18446744073709551615 - rewards else 34
+                rewards = rewards + buffer
+            end
+            buffer = 0
+        end
+    else
+        require insurance <= 18446744073709551615 - rewards else 34
+        rewards = rewards + insurance
+        insurance = 0
+        require resolution.pool <= 18446744073709551615 - rewards else 34
+        rewards = rewards + resolution.pool
+        if is_zero(resolution, 144, 32) == 1
+            require buffer <= 18446744073709551615 - rewards else 34
+            rewards = rewards + buffer
+            buffer = 0
+        end
+    end
+    resolution.pool = 0
+    resolution.insurance = insurance
+    resolution.buffer = buffer
+    resolution.rewards = rewards
+end
+for j in 0..12
+    store64(tail(portfolio), offset + j * 8, 0)
+done
+log64(tag, clock_slot(), gain, 0, 0)
+accept

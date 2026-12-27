@@ -300,14 +300,15 @@ def collateral_cases(call, other, initialized, account):
 def error_gaps(histories):
     """Keep intentionally distinct preflight errors outside strict matches."""
     for name, calls, _, state in histories:
-        if name in {"deposit 6", "deposit 8", "deposit 24", "payout 9", "payout 21", "payout 25"}:
+        if name in {"deposit 6", "deposit 8", "deposit 24", "payout 9", "payout 21", "payout 25",
+                    "collateral exact margin"}:
             call, = calls
-            payout = name.startswith("payout")
+            payout = name.startswith(("payout", "collateral"))
             for role, index in (("destination" if payout else "source", 3), ("vault", 5)):
                 writes = tuple(k for k in call.writable if k != call.keys[index])
                 yield "readonly", f"{name} readonly {role}", [replace(call, writable=writes)], state
             absent = (0, 1) if payout else (1,)
-        elif name in {"create dirty market", "initialize dirty"}:
+        elif name in {"create dirty market", "initialize dirty", "release lock 0", "final claim mask 0"}:
             absent = (0, 1)
         elif name in {"distribute mask 7", "one slot stale", "preserve every position"}:
             absent = (0,)

@@ -3,16 +3,18 @@
 ## Active port from Lean
 
 [Lean Core](lean_core/README.md) is the active reference. The new Rootbit
-program covers 11 of the pinned Core's 23 selectors, including market
-creation and resolution, three deposit routes, insurance and buffer withdrawals,
-reward claims, portfolio initialization, matcher selection and winding down.
-The 304 matching signed local comparisons check
+program covers **14 of the pinned Core's 23 selectors (60.87%)**. This is
+dispatch coverage. Some of the most complex operations, including trade
+and liquidation, are still pending. The [position handlers](lean_core/POSITIONS.md)
+add withdrawals against open positions, clearing a settled position and
+claiming its resolved gain. All three run alongside the previous eleven
+selectors in one image.
+
+The 470 matching signed local comparisons check
 account bytes, error codes, fees, return data, application logs, SPL transfers
-and rollback against the original Core ELF. A separate set of 28 rejections
+and rollback against the original Core ELF. A separate set of 36 rejections
 still differs on the exact error code. An independent account model
 and [conservation checks](lean_core/MARKET.md) supplement these fixtures.
-A separate [collateral experiment](lean_core/PAYOUT.md) excludes trailing
-markets and does not increase the coverage count.
 This is an experimental subset. No Lean proof transfers to Rootbit.
 
 ## Frozen Rust V16 benchmark

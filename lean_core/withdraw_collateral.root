@@ -1,0 +1,98 @@
+program withdraw_collateral
+checked integers
+input tag:u8 amount:u64
+account dex owned magic:u32 vault_bump:u8 decimals:u8 reserved:u16 quote:pubkey vault_address:pubkey serial:u64
+account portfolio mut owned magic:u32 reserved:u32 exchange:pubkey trader:pubkey matcher:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64 positions:opaque768
+account owner signer
+account destination mut
+account mint
+account vault mut
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+account markets remaining lookup 248
+require tag == 7 else 30
+require dex.lamports != 0 else 31
+require dex.magic == 1480934480 else 100
+require portfolio.lamports != 0 else 31
+require portfolio.magic == 1330398800 else 100
+require portfolio.exchange == dex.key else 127
+require portfolio.trader == owner.key else 111
+require dex.quote == mint.key else 112
+require dex.vault_address == vault.key else 113
+require destination.lamports != 0 else 31
+require vault.lamports != 0 else 31
+require amount > 0 else 103
+let now:u64 = clock_slot()
+for i in 0..8
+    let base:u64 = 136 + i * 96
+    if load8(portfolio, base) != 0
+        let side:u64 = load8(portfolio, base + 1)
+        if side != 0
+            lookup m = markets[load_key(portfolio, base + 16)] size 456 else 122
+                require m.lamports != 0 else 31
+                require load32(m, 0) == 1347701581 else 100
+                var index:u64 = load64(m, 312)
+                var oi:u64 = load64(m, 328)
+                var basis:u64 = load64(m, 344)
+                if side == 1
+                    index = load64(m, 304)
+                    oi = load64(m, 320)
+                    basis = load64(m, 336)
+                end
+                require load64(portfolio, base + 56) == index else 122
+                let price:u64 = load64(m, 280)
+                if load8(m, 4) == 0
+                    require price != 0 else 122
+                    let last:u64 = load64(m, 288)
+                    if now > last
+                        require now - last <= load64(m, 264) else 122
+                    end
+                end
+                let raw:u64 = load64(portfolio, base + 48)
+                let least:u64 = load64(m, 256)
+                var units:u64 = raw
+                var premium:u64 = 0
+                if basis == 0
+                    units = 0
+                else
+                    if oi < basis
+                        units = u64((u128(raw) * u128(oi) + u128(basis - 1)) / u128(basis))
+                        if units > 0
+                            premium = (units - 1) / 2000000 + 1
+                        end
+                    end
+                end
+                var mm:u64 = 0
+                var im:u64 = 0
+                if raw > 0
+                    mm = least
+                    im = least
+                    if units > 0
+                        let value:u128 = (u128(units) * u128(price) + 999999) / 1000000
+                        require value <= 18446744073709551615 else 34
+                        let maintenance:u128 = (value * u128(load64(m, 216)) + 9999) / 10000 + u128(premium)
+                        require maintenance <= 18446744073709551615 else 34
+                        let initial:u128 = (value * u128(load64(m, 208)) + 9999) / 10000 + u128(premium)
+                        require initial <= 18446744073709551615 else 34
+                        if maintenance > u128(least)
+                            mm = u64(maintenance)
+                        end
+                        if initial > u128(least)
+                            im = u64(initial)
+                        end
+                    end
+                end
+                require load64(portfolio, base + 72) == mm else 122
+                require load64(portfolio, base + 80) == im else 122
+                require load64(portfolio, base + 88) >= mm else 107
+            endlookup
+        end
+    end
+done
+require amount <= portfolio.capital else 108
+let left:u64 = portfolio.capital - amount
+require portfolio.locked <= 18446744073709551615 - left else 34
+require left + portfolio.locked >= portfolio.initial else 107
+portfolio.capital = left
+invoke(spl,[write(vault),read(mint),write(destination),sign_with(vault, ["dvlt", dex.key, explicit_bump(dex.vault_bump)])],[u8(12),u64(amount),u8(dex.decimals)])
+log64(tag, amount, 0, 0, 0)
+accept
