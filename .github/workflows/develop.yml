@@ -1,13 +1,44 @@
 name: V16 reference regressions
 on:
   push:
-    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence, experiment/v16-market-lifecycle, experiment/v16-active-crank, experiment/v16-economic-cycle, experiment/v16-compact-cycle, experiment/v16-margin-flows, experiment/v16-variable-books, experiment/v16-register-profile]
+    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence, experiment/v16-market-lifecycle, experiment/v16-active-crank, experiment/v16-economic-cycle, experiment/v16-compact-cycle, experiment/v16-margin-flows, experiment/v16-variable-books, experiment/v16-register-profile, experiment/lean-core]
   pull_request:
     branches: [develop]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  lean-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: a246571364fdb3bf2f521a4fb5ae957ee4acb90d
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned VM and solver
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Verify the immutable reference and compare both programs in LiteSVM
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/check.py --lean-elf port/lean_core/fixtures/core-54c7ebe.elf | tee "$RUNNER_TEMP/lean-core.txt"
+          cat "$RUNNER_TEMP/lean-core.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lean-core-${{ github.sha }}
+          path: ${{ runner.temp }}/lean-core.txt
+          if-no-files-found: error
   replay:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

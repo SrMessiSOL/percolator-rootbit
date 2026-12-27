@@ -1,0 +1,12 @@
+program set_matcher
+checked integers
+input tag:u8
+account portfolio mut owned magic:u32 reserved:u32 exchange:pubkey trader:pubkey matcher:pubkey state:opaque800
+account authority signer
+account context
+require tag == 22 else 30
+require portfolio.lamports != 0 else 31
+require portfolio.magic == 1330398800 else 100
+require portfolio.trader == authority.key else 111
+portfolio.matcher = context.key
+accept

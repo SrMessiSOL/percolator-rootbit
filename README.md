@@ -1,5 +1,21 @@
 # Percolator on Rootbit
 
+## Active port from Lean
+
+[Lean Core](lean_core/README.md) is the active reference. Three of the
+23 selectors in the pinned Core are implemented in a new Rootbit program.
+The first 71 paired signed transactions exercise portfolio initialization,
+matcher selection and market wind-down. Compare state, errors, fees,
+return values and rollback against the original Core ELF and an independent
+host model. Event logs differ. These measurements cover selected paths
+and confer no production assurance or transferred Lean proofs.
+
+## Frozen Rust V16 benchmark
+
+The prior program, its 50-selector denominator, signed replay and
+historical compiler pins remain available for regression testing.
+Do not count these instructions towards Lean coverage.
+
 The [coverage inventory](reports/COVERAGE.md) counts 9 of 50 V16 instruction
 tags in the guarded profile, 12 in the position build and **31 in one
 [experimental economic program](reports/ECONOMIC_CYCLE.md)**. This

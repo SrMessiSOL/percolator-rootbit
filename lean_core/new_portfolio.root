@@ -1,0 +1,18 @@
+program new_portfolio
+checked integers
+input tag:u8
+account dex owned magic:u32 body:opaque76
+account portfolio signer mut owned prefix magic:u32 reserved:u32 exchange:pubkey trader:pubkey
+account owner signer
+require tag == 5 else 30
+require dex.lamports != 0 else 31
+require dex.magic == 1480934480 else 100
+require portfolio.lamports != 0 else 31
+require data_len(portfolio) == 904 else 32
+require portfolio.magic == 0 else 33
+portfolio.magic = 1330398800
+portfolio.reserved = 0
+portfolio.exchange = dex.key
+portfolio.trader = owner.key
+zero_tail(portfolio)
+accept
