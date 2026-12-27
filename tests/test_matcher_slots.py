@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 from itertools import product
 from pathlib import Path
+from struct import pack_into
 import sys
 import unittest
 
@@ -83,6 +84,13 @@ def layout(ms, positions, taker, maker, quoted=()):
     return accounts
 
 
+def set_word(ms, accounts, key, offset, value):
+    old = accounts[key]
+    data = bytearray(old.data)
+    pack_into("<Q", data, offset, value)
+    accounts[key] = ms.Account(old.lamports, bytes(data), old.owner)
+
+
 class SparseBooks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -106,7 +114,6 @@ class SparseBooks(unittest.TestCase):
             cls.banks.append(vm)
 
     def replay(self, positions, slots, orders, final_slots):
-        from matcher_cases import send
         ms = self.ms
         before = layout(ms, positions, *slots)
         if final_slots is None:
@@ -116,6 +123,11 @@ class SparseBooks(unittest.TestCase):
             after = [p + q for p, q in zip(positions, orders, strict=True)]
             expected = layout(ms, after, *final_slots, quoted=orders)
             error = None
+        self.check_receipt(positions, orders, before, expected, error)
+
+    def check_receipt(self, positions, orders, before, expected, error):
+        from matcher_cases import send
+        ms = self.ms
         ix = ms.instruction(ms.MARKETS[:len(positions)], orders)
         tx = ms.signed([ix], self.banks[0].latest_blockhash())
         self.assertLessEqual(len(bytes(tx)), ms.WIRE)
@@ -126,6 +138,44 @@ class SparseBooks(unittest.TestCase):
             self.assertEqual(result[2], expected)
             self.assertGreater(result[3], 0)
         self.assertEqual(lean[4], rootbit[4])
+
+    def test_credit_on_untraded_market_decides_other_leg(self):
+        from matcher_cases import InstructionErrorCustom
+        ms = self.ms
+        markets, positions, orders = ms.MARKETS[:2], [1000, 0], [0, 1000]
+        # Each exposure requires 38 initial and 8 maintenance. Cash and
+        # existing collateral total 68, leaving an 8-unit shortfall.
+        for side in (ms.TAKER, ms.MAKER):
+            for pool in (7, 8):
+                with self.subTest(side=side, pool=pool):
+                    before = ms.state(markets, positions)
+                    set_word(ms, before, side, 104, 60)
+                    set_word(ms, before, side, 136+64, 8)
+                    set_word(ms, before, markets[0], 360, pool)
+                    set_word(ms, before, markets[0], 376, 8)
+                    if pool == 7:
+                        expected = before
+                        error = ms.TransactionErrorInstructionError(0, InstructionErrorCustom(107))
+                    else:
+                        expected = ms.state(markets, [1000, 1000], 1, orders)
+                        expected[markets[0]] = before[markets[0]]
+                        set_word(ms, expected, side, 104, 52)
+                        set_word(ms, expected, side, 136+64, 8)
+                        error = None
+                    self.check_receipt(positions, orders, before, expected, error)
+
+    def test_position_capacity_precedes_invalid_quantity_on_the_same_leg(self):
+        from matcher_cases import DATA
+        ms = self.ms
+        for occupied, missing in ((7, 1), (8, 0), (8, 1)):
+            with self.subTest(occupied=occupied, missing=missing):
+                positions = [100] * occupied + [0]
+                orders = [0] * occupied + [100]
+                before = ms.state(ms.MARKETS[:len(positions)], positions)
+                # The responder returns zero quantity on the requested row.
+                set_word(ms, before, ms.CTX, 152, missing)
+                error = ms.TransactionErrorInstructionError(0, ms.ARG if occupied == 8 else DATA)
+                self.check_receipt(positions, orders, before, before, error)
 
     def test_look_reduce_close_increase_and_open(self):
         # Maker slot 0 closes before the final open and must stay reserved.

@@ -67,6 +67,18 @@ the linked image exercise distinct sparse slots and rollback after CPI.
 The model enumerates existing positions in one canonical order.
 It is separate from the signed VM count.
 
+Seven more signed controls check two interactions. On either side,
+unpaid credit from a zero-quantity leg covers an eight-unit initial
+margin gap when its pool holds eight units. With seven the whole
+transaction must roll back with custom error 107. In the other three
+cases, the matcher is called even if the book has no free position.
+After a valid reply header, the leg must have a place before its quoted
+quantity is checked. With seven occupied slots a zero fill returns
+`InvalidAccountData`. With eight, both a valid fill and a zero fill
+return `InvalidArgument`. The original control ELF returned the wrong
+error in the combined case. These seven checks compare the candidate
+against Lean separately from the historical cost gate.
+
 ## Limits
 
 The two responder programs are test fixtures. They do not implement the
@@ -76,6 +88,6 @@ market domain, including contracts no larger than raw basis, maintenance
 margin no greater than initial margin and rates up to 10,000 bps.
 Unsupported states can reject with custom error 201. The caller adds a
 self-invocation restriction and rechecks the external owner after CPI.
-The 47 successful settlement histories still consume 2.60% more
+The 47 successful settlement histories still consume 2.56% more
 aggregate CU than the pinned Lean program. The [full results](INTEGRATED.md)
 separate this remaining cost from the savings on other workloads.

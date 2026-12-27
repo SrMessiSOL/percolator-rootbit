@@ -97,7 +97,7 @@ def _scan(book):
 
 def _remember(s):
     # At most eight nibbles. Codes 0..7 refer to distinct live positions.
-    # Code 8 requests a new position. No capacity error until settlement.
+    # Code 8 requests a new position. Capacity is checked after the CPI.
     return f"""        {s}slots = {s}slots + stride * {s}place
         {s}changed = {s}changed + {s}bit
 """
@@ -195,11 +195,10 @@ def _recall(book, s, account):
         end
     else
         {s}place = {s}vacancies % 16
-        if {s}place < 8
-            {s}changed = {s}changed + {s}vacant_bits % 256
-            {s}vacancies = {s}vacancies / 16
-            {s}vacant_bits = {s}vacant_bits / 256
-        end
+        require {s}place < 8 else 35
+        {s}changed = {s}changed + {s}vacant_bits % 256
+        {s}vacancies = {s}vacancies / 16
+        {s}vacant_bits = {s}vacant_bits / 256
     end
 """
 
@@ -215,12 +214,10 @@ def _fill(book):
 
 
 def _settle_position(book, s, stop):
-    # Slot reservation and the changed mask are complete. Keep the capacity
-    # check exactly where it would occur in direct trading, after quote checks.
+    # Both slots were resolved before checking the leg's quoted quantity.
     return (block(book, f"    let {s}raw:u64", f"    if quantity == 0\n        if {s}raw != 0")
             + indent(dedent(block(book, f"        if {s}raw != 0\n            require count",
                                   f"        if {s}place == 8")), "    ")
-            + f"    require {s}place < 8 else 35\n"
             + indent(dedent(block(book, f"        let {s}offset:u64", stop)), "    "))
 
 

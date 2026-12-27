@@ -39,18 +39,18 @@ historical cases in the integrated report have a different distribution.
 | History | Transactions | Prior Rootbit CU | Rootbit CU | Lean CU |
 |---|---:|---:|---:|---:|
 | Empty | 16 | 265,837 | 104,685 | 227,463 |
-| Open | 200 | 6,115,194 | 3,878,824 | 5,968,914 |
-| Open and close | 200 | 13,196,668 | 9,066,520 | 11,726,500 |
-| Increase and reduce | 136 | 12,508,064 | 9,331,402 | 10,917,528 |
-| **All successes** | **552** | **32,085,763** | **22,381,431** | **28,840,405** |
-| Limit rollback | 200 | 11,776,860 | 7,878,320 | 10,619,712 |
+| Open | 200 | 6,115,194 | 3,877,192 | 5,968,914 |
+| Open and close | 200 | 13,196,668 | 9,063,256 | 11,726,500 |
+| Increase and reduce | 136 | 12,508,064 | 9,328,234 | 10,917,528 |
+| **All successes** | **552** | **32,085,763** | **22,373,367** | **28,840,405** |
+| Limit rollback | 200 | 11,776,860 | 7,875,456 | 10,619,712 |
 | Ninth order | 8 | 76,364 | 36,624 | 111,008 |
-| **All rejections** | **208** | **11,853,224** | **7,914,944** | **10,730,720** |
+| **All rejections** | **208** | **11,853,224** | **7,912,080** | **10,730,720** |
 
 With zero orders, going from one to sixteen markets costs an extra
 4,848 CU in the new image, against 22,218 previously. One buy costs
-7,100 CU at one market and 11,948 CU at sixteen. Eight orders across
-sixteen supplied markets cost 33,194 CU versus 51,118 previously and
+7,098 CU at one market and 11,946 CU at sixteen. Eight orders across
+sixteen supplied markets cost 33,178 CU versus 51,118 previously and
 50,773 in Lean with a buy first. The work still grows with the number
 of accounts. The [slot cache](MATCHER.md) avoids a second search and
 repeated settlement of unchanged positions.

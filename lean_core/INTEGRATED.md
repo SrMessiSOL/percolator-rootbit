@@ -29,7 +29,7 @@ transaction. Reproducibility of the build concerns the executable bytes.
 |---|---:|---|
 | Lean Core | 265,912 | `02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf` |
 | Previous Rootbit | 286,304 | `19663c7c762316f0cd155dfe61cb8ad40e38783d2ebf15b99b6c3423daad46c5` |
-| Rootbit Core | 277,544 | `dc914477e66291a72477a0d6bff0cbea16a6e8177468521432b693b20c912c39` |
+| Rootbit Core | 277,528 | `c597b80531388ffddd3c2c8c858378b80d69b433e74601f490655b57d8e3a0e6` |
 
 To compare costs locally in three banks, rebuild the pinned control using
 the same compiler with its previous options. Use fresh output paths.
@@ -119,6 +119,7 @@ include 81 commits and three rejections.
 | Matcher, including liquidation followed by trade | 167 | 118 | 49 |
 | [Matcher v0 with lookup table](MATCHER_SCALE.md) | 760 | 552 | 208 |
 | Sparse slot reservations | 3 | 2 | 1 |
+| Look-only credit and simultaneous capacity errors | 7 | 2 | 5 |
 | Paired lifecycle | 48 | 24 | 24 |
 | Account-count boundaries | 41 | 39 | 2 |
 | Selected settlement regressions | 55 | 39 | 16 |
@@ -132,7 +133,7 @@ in a VM test does not guarantee the signed legacy transaction fits a packet.
 
 The 386 historical successes consumed 1,365,713 CU in Rootbit and 1,691,898
 in Lean. The 444 matching rejections consumed 448,805 and 641,341.
-The linked image shrank 8,760 bytes and is 4.37% larger than Lean Core.
+The linked image shrank 8,776 bytes and is 4.37% larger than Lean Core.
 The compiler removes redundant private stack traffic. Most of the CU
 reduction comes from the matcher's position lookup and settlement changes.
 The four builds below isolate the two effects on the same 760 v0 cases.
@@ -145,22 +146,22 @@ from the current checkout. Keep the original hashes for the two CI controls.
 |---|---|---:|---:|---:|
 | `7e89ef3` | Off | 286,304 | 32,085,763 | 11,853,224 |
 | `7e89ef3` | On | 279,600 | 31,000,875 | 11,460,008 |
-| Current | Off | 284,352 | 23,172,927 | 8,189,832 |
-| Current | On | 277,544 | 22,381,431 | 7,914,944 |
+| Current | Off | 284,320 | 23,160,543 | 8,185,336 |
+| Current | On | 277,528 | 22,373,367 | 7,912,080 |
 
 | Signed history | Count | Prior Rootbit CU | Rootbit CU | Lean CU |
 |---|---:|---:|---:|---:|
-| Continuous Core, including failures | 84 | 189,879 | 181,475 | 211,538 |
-| Historical matcher successes fitting the packet | 101 | 3,879,214 | 3,369,750 | 3,469,121 |
-| Historical matcher rejections | 49 | 456,609 | 381,210 | 478,395 |
-| Historical matcher successes, oversized VM only | 17 | 2,159,696 | 1,541,892 | 1,900,970 |
-| Matcher v0 successes | 552 | 32,085,763 | 22,381,431 | 28,840,405 |
-| Matcher v0 rejections | 208 | 11,853,224 | 7,914,944 | 10,730,720 |
+| Continuous Core, including failures | 84 | 189,879 | 181,463 | 211,538 |
+| Historical matcher successes fitting the packet | 101 | 3,879,214 | 3,368,600 | 3,469,121 |
+| Historical matcher rejections | 49 | 456,609 | 381,098 | 478,395 |
+| Historical matcher successes, oversized VM only | 17 | 2,159,696 | 1,541,278 | 1,900,970 |
+| Matcher v0 successes | 552 | 32,085,763 | 22,373,367 | 28,840,405 |
+| Matcher v0 rejections | 208 | 11,853,224 | 7,912,080 | 10,730,720 |
 
 Of the 910 matcher cases within the packet bound, 906 use less CU
 than the previous ELF and four tie. All 17 oversized cases improve in
 LiteSVM. The historical settlement-with-matcher subset still costs
-1,993,187 CU versus 1,942,733 in Lean on 47 successes. The 13 closure
+1,992,545 CU versus 1,942,733 in Lean on 47 successes. The 13 closure
 successes cost 6,396 versus 6,353. The v0 measurements assume an
 existing lookup table. None of these costs include table setup or a
 real liquidity provider.
