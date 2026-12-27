@@ -16,6 +16,12 @@ historical comparison cases match, including the previous 36 error
 differences and three trade exclusions. Additional suites cover settlement,
 fees, side cuts, mixed histories and rollback.
 
+The [matcher scaling suite](lean_core/MATCHER_SCALE.md) varies the
+number of markets and active orders independently in 760 signed v0
+transactions. CI replays these, the 167 earlier matcher cases and the
+84-transaction economic history against Lean and the previous Rootbit
+ELF. The report labels the 17 oversized legacy fixtures separately.
+
 The [18-selector baseline](lean_core/README.md) remains independently
 reproducible. Its measurements and exclusions apply to the historical image.
 

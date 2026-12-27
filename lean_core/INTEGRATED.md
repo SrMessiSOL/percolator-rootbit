@@ -7,13 +7,13 @@ The separate Rust V16 regression target remains frozen.
 
 ## Reproduce
 
-Use the [Rootbit compiler at b436a06](https://github.com/SrMessiSOL/rootbit/tree/b436a0676f289741524502934360c6c9a231c593)
+Use the [Rootbit compiler at 7159c2d](https://github.com/SrMessiSOL/rootbit/tree/7159c2dcf87ed3c444433e44cd09cdfb584a586b)
 and Python 3.13. From this repository's root, with a clean virtual environment
 and the compiler in a sibling directory, run
 
 ```sh
 export ROOTBIT_HOME="$(cd ../rootbit && pwd)"
-test "$(git -C "$ROOTBIT_HOME" rev-parse HEAD)" = b436a0676f289741524502934360c6c9a231c593
+test "$(git -C "$ROOTBIT_HOME" rev-parse HEAD)" = 7159c2dcf87ed3c444433e44cd09cdfb584a586b
 python -m pip install --no-deps --only-binary=:all: --require-hashes -r "$ROOTBIT_HOME/tools/security/z3.lock" -r "$ROOTBIT_HOME/tools/security/litesvm.lock"
 python -I lean_core/integrated.py --output core-rootbit.elf
 ```
@@ -28,7 +28,24 @@ transaction. Reproducibility of the build concerns the executable bytes.
 | Program | Bytes | SHA-256 |
 |---|---:|---|
 | Lean Core | 265,912 | `02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf` |
-| Rootbit Core | 286,304 | `19663c7c762316f0cd155dfe61cb8ad40e38783d2ebf15b99b6c3423daad46c5` |
+| Previous Rootbit | 286,304 | `19663c7c762316f0cd155dfe61cb8ad40e38783d2ebf15b99b6c3423daad46c5` |
+| Rootbit Core | 277,544 | `dc914477e66291a72477a0d6bff0cbea16a6e8177468521432b693b20c912c39` |
+
+To compare costs locally in three banks, rebuild the pinned control using
+the same compiler with its previous options. Use fresh output paths.
+
+```sh
+git worktree add --detach ../core-control 7e89ef30fc145c05bf813ab591c0c40cfb3e4e16
+python -I ../core-control/lean_core/integrated.py --output baseline.elf
+python -I lean_core/integrated.py --baseline baseline.elf --costs costs.csv --output current.elf
+python -I tests/test_matcher_slots.py --image current.elf
+```
+
+CI checks both Rootbit hashes, compares identical signed transactions
+with the previous build and Lean, and publishes `costs.csv`. It fails
+on a larger or equal ELF relative to that control or any CU increase
+in the 927 matcher cases or 84 continuous transactions. The hash of
+the previous build remains pinned even when the candidate changes.
 
 ## Implementation and promises
 
@@ -100,6 +117,8 @@ include 81 commits and three rejections.
 | Portfolio and market closure | 95 | 13 | 82 |
 | Takeover | 126 | 60 | 66 |
 | Matcher, including liquidation followed by trade | 167 | 118 | 49 |
+| [Matcher v0 with lookup table](MATCHER_SCALE.md) | 760 | 552 | 208 |
+| Sparse slot reservations | 3 | 2 | 1 |
 | Paired lifecycle | 48 | 24 | 24 |
 | Account-count boundaries | 41 | 39 | 2 |
 | Selected settlement regressions | 55 | 39 | 16 |
@@ -111,23 +130,52 @@ Lean alone determines success or rejection for the seeded economic variants.
 The boundary probes exclude oversized transactions. Supplying 16 markets
 in a VM test does not guarantee the signed legacy transaction fits a packet.
 
-The 386 historical successes consumed 1,397,474 CU in Rootbit and 1,691,898
-in Lean. The 444 matching rejections consumed 456,509 and 641,341. Across
-the 118 successful matcher histories the totals were 6,038,910 and 5,370,091.
-Takeover also cost more in aggregate on successes, 683,064 versus 677,729.
-The larger shared trading model displaced a narrower, cheaper paired-only
-implementation. Neither one aggregate nor selector coverage predicts live
-execution cost. The Rootbit image is 7.67% larger than this Lean reference.
+The 386 historical successes consumed 1,365,713 CU in Rootbit and 1,691,898
+in Lean. The 444 matching rejections consumed 448,805 and 641,341.
+The linked image shrank 8,760 bytes and is 4.37% larger than Lean Core.
+The compiler removes redundant private stack traffic. Most of the CU
+reduction comes from the matcher's position lookup and settlement changes.
+The four builds below isolate the two effects on the same 760 v0 cases.
+Use the same compiler for both source revisions. To measure the intermediate
+builds, toggle `options["private_spills"]` after `routes, options = plan()`
+and pass `check.bundle(routes, **options)` to `matcher_scale.compare`
+from the current checkout. Keep the original hashes for the two CI controls.
+
+| Matcher source | Private spills | ELF bytes | 552 successes CU | 208 rejections CU |
+|---|---|---:|---:|---:|
+| `7e89ef3` | Off | 286,304 | 32,085,763 | 11,853,224 |
+| `7e89ef3` | On | 279,600 | 31,000,875 | 11,460,008 |
+| Current | Off | 284,352 | 23,172,927 | 8,189,832 |
+| Current | On | 277,544 | 22,381,431 | 7,914,944 |
+
+| Signed history | Count | Prior Rootbit CU | Rootbit CU | Lean CU |
+|---|---:|---:|---:|---:|
+| Continuous Core, including failures | 84 | 189,879 | 181,475 | 211,538 |
+| Historical matcher successes fitting the packet | 101 | 3,879,214 | 3,369,750 | 3,469,121 |
+| Historical matcher rejections | 49 | 456,609 | 381,210 | 478,395 |
+| Historical matcher successes, oversized VM only | 17 | 2,159,696 | 1,541,892 | 1,900,970 |
+| Matcher v0 successes | 552 | 32,085,763 | 22,381,431 | 28,840,405 |
+| Matcher v0 rejections | 208 | 11,853,224 | 7,914,944 | 10,730,720 |
+
+Of the 910 matcher cases within the packet bound, 906 use less CU
+than the previous ELF and four tie. All 17 oversized cases improve in
+LiteSVM. The historical settlement-with-matcher subset still costs
+1,993,187 CU versus 1,942,733 in Lean on 47 successes. The 13 closure
+successes cost 6,396 versus 6,353. The v0 measurements assume an
+existing lookup table. None of these costs include table setup or a
+real liquidity provider.
 
 ## Trust boundary
 
 The linked check rebuilds the ELF and inspects 98 dynamic write sites,
-194 scalar account read sites, ten bounded market passes, one account
-lookup and the two fixed closures. It does not verify every instruction
-or establish the correctness of all fixed-field writes. Enabling the
-additional whole-image direct-field inspection currently reports an
-unclaimed store. Repeated outlining was rejected when it split a record
-loop. Both findings remain outside the supported verification profile.
+one fixed region, 188 scalar account read sites, ten bounded market
+passes, one account lookup and two fixed closures. It also checks the
+byte ranges of 187 direct field assignments. Of those, 64 are group
+member assignments in refresh (4), direct trade (18), liquidation (21),
+takeover (3) and matcher trade (18). A field check concerns the member
+and its bytes when reached. It cannot establish the economic correctness
+of the value written. Repeated outlining was rejected when it split a
+record loop. It remains disabled.
 
 The tests assume coherent program-owned records, contracts at most equal
 to raw basis, protocol-bounded prices and funding values, and conventional

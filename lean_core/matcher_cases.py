@@ -204,14 +204,27 @@ def send(vm, tx, before, name):
         meta.fee(), meta.return_data(), logs)
 
 
-def check_matcher(lean_image, rootbit_image, *, bulk=False):
+def measure(banks, tx, before, name, report):
+    """Replay one signature in independent banks. CU is the sole cost difference."""
+    lean, current, *control = [send(vm, tx, before, name) for vm in banks]
+    if control:
+        old, = control
+        assert old[:3] == lean[:3] and old[4] == lean[4], (name, "baseline mismatch")
+    report.setdefault("costs", []).append((name, lean[0] is not None, len(bytes(tx)),
+                                           current[3], lean[3], old[3] if control else None))
+    return lean, current
+
+
+def check_matcher(lean_image, rootbit_image, *, bulk=False, baseline=None):
     if not __debug__:
         raise RuntimeError("assertions required")
     pid, program = Pubkey.new_unique(), Pubkey.new_unique()
     payer, user = Keypair(), Keypair()
     oracle = responder(bulk)
     banks = []
-    for image in (lean_image, rootbit_image):
+    for image in (lean_image, rootbit_image, baseline):
+        if image is None:
+            continue
         vm = LiteSVM().with_transaction_history(0)
         vm.warp_to_slot(SLOT)
         vm.airdrop(payer.pubkey(), 10**9)
@@ -226,7 +239,7 @@ def check_matcher(lean_image, rootbit_image, *, bulk=False):
                                           for k in call.keys]) for call in calls]
         sign = [payer, user] if any(c.signed for c in calls) else [payer]
         tx = Transaction.new_signed_with_payer(ixs, payer.pubkey(), sign, banks[0].latest_blockhash())
-        lean, rootbit = [send(vm, tx, before, name) for vm in banks]
+        lean, rootbit = measure(banks, tx, before, name, report)
         assert lean[0] == rootbit[0] == expected, (name, lean[0], rootbit[0], expected)
         assert lean[1] == rootbit[1] and len(lean[1]) == invoked, (name, lean[1], rootbit[1], invoked)
         for index, target, accounts, payload in lean[1]:

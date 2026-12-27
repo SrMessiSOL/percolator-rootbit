@@ -10,7 +10,7 @@ CAPITAL = 10_000
 RENT = 10**8
 
 
-def economic_path(image, lean):
+def economic_path(image, lean, *, baseline=None, costs=None):
     # Disposable local keys. Never use these deterministic seeds on a network.
     wallets = [Keypair.from_seed(bytes([i]) * 32) for i in range(121, 139)]
     keys = [w.pubkey() for w in wallets]
@@ -24,7 +24,9 @@ def economic_path(image, lean):
     issued = 2 * CAPITAL
     # The test begins with a quote mint, two external token balances and a
     # responder. No DEX, vault, portfolio or market exists in either bank.
-    for binary in (lean, image):
+    for binary in (lean, image, baseline):
+        if binary is None:
+            continue
         vm = LiteSVM()
         vm.warp_to_slot(SLOT)
         vm.airdrop(payer, 10**9)
@@ -82,7 +84,11 @@ def economic_path(image, lean):
             assert tokens == issued, (name, tokens)
             logs = [s for s in meta.logs() if s.startswith("Program log:")]
             rows.append((after, err, meta.fee(), logs, trace(tx, meta), meta.return_data(), meta.compute_units_consumed()))
-        assert rows[0][:-1] == rows[1][:-1], (name, rows[0][1], rows[1][1])
+        for row in rows[1:]:
+            assert rows[0][:-1] == row[:-1], (name, rows[0][1], row[1])
+        if costs is not None:
+            costs.append((name, failure is not None, len(bytes(tx)), rows[1][-1], rows[0][-1],
+                          rows[2][-1] if baseline is not None else None))
         receipts.append((name, rows[1][-1], rows[0][-1]))
         if failure is None:
             covered.update(ix.data[0] for ix in instructions if ix.program_id == program)

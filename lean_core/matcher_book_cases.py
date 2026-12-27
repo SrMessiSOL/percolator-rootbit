@@ -12,7 +12,7 @@ from solders.transaction import Transaction
 from solders.transaction_status import InstructionErrorCustom, TransactionErrorInstructionError
 
 from liquidation_cases import liquidation_cases
-from matcher_cases import ARG, DATA, IX, RENT, SLOT, many_cases, responder, send
+from matcher_cases import ARG, DATA, IX, RENT, SLOT, many_cases, measure, responder
 from position_cases import leg
 
 
@@ -97,14 +97,16 @@ def scenarios(pid, program, user):
     yield trial("rollback liquidation", 1, borrower="prior cut", reduce=True, fail=ARG)
 
 
-def check_book(lean_image, rootbit_image):
+def check_book(lean_image, rootbit_image, *, baseline=None):
     if not __debug__:
         raise RuntimeError("assertions required")
     pid, program = Pubkey.new_unique(), Pubkey.new_unique()
     payer, user = Keypair(), Keypair()
     oracle = responder(True)
     banks = []
-    for image in (lean_image, rootbit_image):
+    for image in (lean_image, rootbit_image, baseline):
+        if image is None:
+            continue
         vm = LiteSVM().with_transaction_history(0)
         vm.warp_to_slot(SLOT)
         vm.airdrop(payer.pubkey(), 10**9)
@@ -116,7 +118,7 @@ def check_book(lean_image, rootbit_image):
         ixs = [Instruction(pid, c.data, [AccountMeta(k, k in c.signed, k in c.writable)
                                          for k in c.keys]) for c in calls]
         tx = Transaction.new_signed_with_payer(ixs, payer.pubkey(), [payer, user], banks[0].latest_blockhash())
-        lean, rootbit = [send(vm, tx, before, name) for vm in banks]
+        lean, rootbit = measure(banks, tx, before, name, report)
         assert lean[0] == rootbit[0] == expected, (name, lean[0], rootbit[0], expected)
         assert lean[1] == rootbit[1] and len(lean[1]) == invoked, (name, lean[1], rootbit[1], invoked)
         for nonce, (index, target, accounts, payload) in enumerate(lean[1], 1):

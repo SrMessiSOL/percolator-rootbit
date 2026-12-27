@@ -34,6 +34,39 @@ successful liquidation. To repeat on a linked Core image use
 `matcher_cases.check_matcher(lean, image, bulk=True)` and
 `matcher_book_cases.check_book(lean, image)`.
 
+## Why carry a slot through the call?
+
+The first pass validates strictly increasing market numbers. The next
+pass looks up each open position once, verifies cached values and saves
+one four-bit slot index per offer and portfolio. A zero-size leg still
+contributes its required checks and credits before the call. An index
+of eight means that settlement needs a free position. The preflight
+does not reject that request early.
+
+Only the quote context is writable by the responder. The caller keeps
+the two portfolios and ordered market accounts. After validating the
+context and nonce, it can reuse those slot indices, then read the live
+financial fields and settle only the quoted legs. For a nonempty book,
+it scans the original vacancies in descending order to consume the
+lowest free index first. An empty book starts with all eight slots
+available. Each slot has a corresponding bit in the final settlement
+mask. Closing a position cannot replenish the queue during the same
+instruction. The two purses settle before any released slot is reusable.
+Changing CPI privileges, order uniqueness or release timing would
+invalidate this argument.
+
+An earlier design prepared vacancies before validating the request.
+It reduced aggregate CU but raised the cost of an empty order and some
+early errors. Deferring the work until the reply removed those
+regressions on this corpus. See [the wire and scale report](MATCHER_SCALE.md).
+
+`tests/test_matcher_slots.py` checks all 256 occupancy masks and 39,203
+eight-step sequences in a bounded Python model. The 26,333 exhausted
+sequences test the sentinel. Three additional signed transactions on
+the linked image exercise distinct sparse slots and rollback after CPI.
+The model enumerates existing positions in one canonical order.
+It is separate from the signed VM count.
+
 ## Limits
 
 The two responder programs are test fixtures. They do not implement the
@@ -43,6 +76,6 @@ market domain, including contracts no larger than raw basis, maintenance
 margin no greater than initial margin and rates up to 10,000 bps.
 Unsupported states can reject with custom error 201. The caller adds a
 self-invocation restriction and rechecks the external owner after CPI.
-On the successful histories tested, the shared general fill consumed
-more aggregate CU than the pinned Lean program. There is no assertion
-of deployment readiness or formal equivalence.
+The 47 successful settlement histories still consume 2.60% more
+aggregate CU than the pinned Lean program. The [full results](INTEGRATED.md)
+separate this remaining cost from the savings on other workloads.
