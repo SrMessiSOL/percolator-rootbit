@@ -1,0 +1,53 @@
+program trade_empty
+checked integers
+input tag:u8
+account dex owned marker:u32 unused:opaque76
+account bid mut owned marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64 legs:opaque768
+account ask mut owned marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64 legs:opaque768
+account buyer signer
+account seller signer
+require tag == 11 else 50
+require dex.marker == 1480934480 else 32
+require bid.marker == 1330398800 else 32
+require ask.marker == 1330398800 else 32
+require bid.exchange == dex.key else 32
+require ask.exchange == dex.key else 32
+require bid.holder == buyer.key else 51
+require ask.holder == seller.key else 51
+let most:u64 = 18446744073709551615
+# Dormant records may contain nonzero cached values.
+bid.locked = 0
+bid.mm = 0
+bid.im = 0
+ask.locked = 0
+ask.mm = 0
+ask.im = 0
+for i in 0..8
+    let at:u64 = i * 96
+    require load8(bid, 136 + at) == 0 else 35
+    require load8(ask, 136 + at) == 0 else 35
+done
+for j in 0..8
+    let offset:u64 = j * 96
+    let bid_mm:u64 = load64(bid, 208 + offset)
+    require bid.mm <= most - bid_mm else 34
+    bid.mm = bid.mm + bid_mm
+    let bid_im:u64 = load64(bid, 216 + offset)
+    require bid.im <= most - bid_im else 34
+    bid.im = bid.im + bid_im
+    let bid_locked:u64 = load64(bid, 224 + offset)
+    require bid.locked <= most - bid_locked else 34
+    bid.locked = bid.locked + bid_locked
+    let ask_mm:u64 = load64(ask, 208 + offset)
+    require ask.mm <= most - ask_mm else 34
+    ask.mm = ask.mm + ask_mm
+    let ask_im:u64 = load64(ask, 216 + offset)
+    require ask.im <= most - ask_im else 34
+    ask.im = ask.im + ask_im
+    let ask_locked:u64 = load64(ask, 224 + offset)
+    require ask.locked <= most - ask_locked else 34
+    ask.locked = ask.locked + ask_locked
+done
+require bid.cash <= most - bid.locked else 34
+require ask.cash <= most - ask.locked else 34
+accept

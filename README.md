@@ -7,12 +7,13 @@ program implements **17 of the pinned Core's 23 selectors (73.91%)**
 in the tested domain, plus a [partial direct trade](lean_core/TRADE.md).
 Counting the partial route gives **18/23 (78.26%)** with a successful
 signed replay. This counts selectors, not engineering effort or formal
-equivalence. The latest additions cover [liquidation and recovery](lean_core/LIQUIDATION.md)
-across up to eight markets, dynamic [refresh](lean_core/PRICE_REFRESH.md)
-and closing a settled trade with a nonzero matcher. Takeover and trading
-with a matcher remain separate operations.
+equivalence. The latest additions cover zero-market checks and two-market
+direct trades for settled, symmetric pairs at the mark without fees.
+[Liquidation and recovery](lean_core/LIQUIDATION.md) and
+[refresh](lean_core/PRICE_REFRESH.md) cover up to eight markets.
+Takeover and trading with a matcher remain separate operations.
 
-In 819 signed local transactions, 780 strict matches cover account
+In 869 signed local transactions, 830 strict matches cover account
 bytes, error codes, fees, return data, application logs, SPL transfers
 and rollback against the original Core ELF. A separate set of 36
 rejections still differs on the exact error code. Another three trading

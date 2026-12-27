@@ -176,10 +176,12 @@ def trade_limits(images, wallets, program, balance, now):
 
     other = Pubkey.new_unique()
     extra = edit(original, market, 8, 2)[market]
-    both = replace(opening, keys=opening.keys+(other,), writable=opening.writable+(other,),
-                   data=opening.data+opening.data[1:])
+    third = Pubkey.new_unique()
+    three = replace(opening, keys=opening.keys+(other, third), writable=opening.writable+(other, third),
+                    data=opening.data+opening.data[1:]*2)
+    all_markets = {**original, other: extra, third: edit(original, market, 8, 3)[market]}
     cases = [
-        ("second market", both, {**original, other: extra}, InstructionErrorFieldless.InvalidArgument),
+        ("third market", three, all_markets, InstructionErrorFieldless.InvalidArgument),
         ("pending settlement", close, edit(positioned, market, 312, 2**62+10**10), InstructionErrorCustom(201)),
         ("side cut", close, edit(positioned, market, 328, 999), InstructionErrorCustom(201)),
     ]
@@ -211,4 +213,5 @@ def trade_limits(images, wallets, program, balance, now):
                 assert vm.get_account(bid) != initial[bid] and vm.get_account(ask) != initial[ask]
                 if other in initial:
                     assert vm.get_account(other) != extra
+                    assert vm.get_account(third) != all_markets[third]
     print("Separate unsupported trade histories, Lean accepts and Rootbit rolls back", len(cases))

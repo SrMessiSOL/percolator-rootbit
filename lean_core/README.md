@@ -119,13 +119,13 @@ between the Lean entries. Operation 5 uses 109 and operation 22 uses 1.
 
 ## Measured scope
 
-The 18-selector Rootbit executable occupies 149,680 bytes, SHA-256
-`47d12da535f950179a75f434bf8bea96380bc9104fdb37d610467120732bd536`.
+The 18-selector Rootbit executable occupies 174,648 bytes, SHA-256
+`87d1cb4bdf1f8c79edbc48be234c1eeb07422dbb2433760334c25110e3c82ba5`.
 The runner checks the digest and reports the actual length and hash if it
 changes. Compare with the exact compiler pin before updating this guard.
 The reference contains all 23 selectors, so the sizes do not establish a
-compiler advantage. Of 819 signed transactions, 780 match on the tested observables
-including error codes (360 commits and 420 rollbacks). Another
+compiler advantage. Of 869 signed transactions, 830 match on the tested observables
+including error codes (386 commits and 444 rollbacks). Another
 [36 rejections](MARKET.md#tracked-error-differences) disagree on the first
 error even though both restore all program and token state. The three
 [unsupported trades](TRADE.md#deliberately-uncovered-cases) succeed on
@@ -161,58 +161,68 @@ observations cover individual fixtures.
 | Clear, resolve and claim at place 7 | 2,589 | 2,089 |
 | Claim with a wide product | 1,253 | 945 |
 | First price on empty market | 1,334 | 1,222 |
-| Accrued funding reverses an increase | 1,598 | 1,606 |
-| Refresh one market | 2,214 | 2,438 |
-| Refresh eight markets twice with reversed place order | 26,324 | 29,030 |
+| Accrued funding reverses an increase | 1,593 | 1,606 |
+| Refresh one market | 1,866 | 2,438 |
+| Refresh eight markets twice with reversed place order | 23,164 | 29,030 |
 | Direct trade opening one pair | 3,476 | 6,208 |
 | Open, increase and reduce one pair | 10,736 | 17,990 |
 | Open and close one pair | 6,360 | 11,802 |
-| Trade, price increase, refresh both sides and trade again | 13,093 | 18,221 |
+| Trade, price increase, refresh both sides and trade again | 12,467 | 18,221 |
 | Close the first position with nonzero matchers | 2,875 | 5,589 |
-| Liquidate with eight reversed markets | 17,738 | 16,191 |
-| Liquidate and refresh the surviving position | 7,031 | 7,358 |
+| Liquidate with eight reversed markets | 15,593 | 16,191 |
+| Liquidate and refresh the surviving position | 6,210 | 7,358 |
+| Trade with zero markets and dormant margins | 1,954 | 2,306 |
+| Open in two markets at the mark | 2,546 | 10,152 |
+| Open, refresh both owners and close two pairs | 11,452 | 27,180 |
 
-On the 330 previously successful histories the total fell from 941,955
-to 901,773 CU. Of those, 161 cost less, 108 tied and 61 cost up to
-three more units in the larger dispatch. Refresh fell from 219,767 to
-190,542 CU. The eight-market refresh called twice in reverse slot order
-fell from 29,668 to 26,324. Measure each group separately.
+On the 360 previously successful histories the total fell from 1,071,672
+to 1,026,666 CU. Of those, 128 cost less and 232 tied. Refresh fell from
+190,542 to 166,627 CU. Liquidation fell from 148,061 to 131,139 CU for
+the same 25 histories. The extra successful liquidation in the current
+sample retains nonzero dormant margins. All costs below are for the
+complete image. Each history is one signed transaction, including
+repeated calls. The log comparison excludes VM diagnostics.
 
 | Successful histories | Cases | Rootbit lower | Rootbit CU | Lean CU |
 |---|---:|---:|---:|---:|
 | Original market and portfolio sample | 160 | 104 | 300,719 | 316,261 |
-| Oracle | 63 | 44 | 99,576 | 102,629 |
-| Refresh, including one price update | 36 | 31 | 190,542 | 209,198 |
-| Direct trade, partial domain | 70 | 70 | 269,231 | 473,345 |
-| Linked price, trade and refresh | 6 | 6 | 63,543 | 85,447 |
-| Liquidation and recovery | 25 | 2 | 148,061 | 135,695 |
-| All accepted | 360 | 257 | 1,071,672 | 1,322,575 |
+| Oracle | 63 | 45 | 99,271 | 102,629 |
+| Refresh, including one price update | 36 | 36 | 166,627 | 209,198 |
+| Single-market direct trade | 70 | 70 | 269,231 | 473,345 |
+| Linked price, trade and refresh | 6 | 6 | 59,679 | 85,447 |
+| Liquidation and recovery | 26 | 21 | 134,104 | 138,590 |
+| Direct trade arity and paired markets | 25 | 25 | 114,113 | 366,428 |
+| All accepted | 386 | 307 | 1,143,744 | 1,691,898 |
 
-Each history counts one signed transaction, including repeated calls.
-The table excludes rejections. The log comparison excludes VM diagnostics.
-Liquidation still costs more in 23 of 25 successes. Three unsupported
-trade histories are kept visible, including multiple active markets,
-unsettled gain and a prior side cut.
+The [runner](check.py) also prints every group's strict rollback totals.
+On 444 rejected transactions Rootbit costs 419,165 CU and Lean 641,341.
+The 24 liquidation rollbacks cost **more** together, at 46,846 versus
+46,592 CU. Five successful liquidations also cost more individually.
+Three unsupported trades still pass on Lean alone, including a
+three-market opening, pending settlement and a prior side cut.
 
-## Isolating the compiler change
+## Cost of the additional routes
 
-A local comparison built only selectors 10 and 12 together from these same
-sources on both compiler revisions. The dispatcher used the same flags
-and error mappings after removing unused aliases and the absent SPL
-target. The 102 histories from their two suites that call only these
-selectors include rejections. Both builds were checked against the same
-reference and independent model. The previous compiler at
-[9841a73](https://github.com/SrMessiSOL/rootbit/commit/9841a73a0ce8482a82d51bcb784ebfe19bc565ea)
-used 49,848 bytes and 454,508 CU. The current pair uses 48,040 bytes
-and 401,931 CU. There were 99 cheaper transactions and three ties.
-These totals are separate from the full image above.
+The previous image occupied 149,680 bytes. The new image adds 24,968
+bytes. Switching among fixed handlers by account count accommodates the
+existing order encoding without reading missing bytes. This strategy
+adds code per supported arity. Extending it to all 16 counts would repeat
+validation and record access. A bounded sequence of typed orders paired
+with the writable markets, with verified lengths and selected key writes,
+is the next general language question. Keep the cases with zero, one
+and two markets as controls.
 
-A local alternative shared the common settlement pass and selected
-the two second-pass bodies by tag. It reduced the full image to 130,408
-bytes. All 36 refreshes, 25 liquidations and six combined successes
-cost more, up to 526 CU per transaction. Keep the separate bodies for
-now. An optimization should share code without adding another account
-traversal to a healthy refresh.
+For the [previous revision](https://github.com/SrMessiSOL/percolator-rootbit/tree/93bf42b010693281bd2e3fd86ef17eab4ce9e9eb/lean_core),
+an isolated comparison of selectors 10 and 12 reduced their combined
+image from 49,848 to 48,040 bytes. Its 102 histories, including rollbacks,
+fell from 454,508 to 401,931 CU. That historical comparison kept the
+sources fixed. This iteration changes both the compiler and the program.
+
+An earlier experiment shared settlement between refresh and liquidation.
+Every accepted refresh, liquidation and linked history in that experiment
+cost more, by up to 526 CU. The current paths stay separate. Both now
+avoid loading more positions after finding the first matching record,
+skip provably empty payments and preserve nonzero dormant margins.
 
 **17/23 selectors (73.91%) plus a partial direct trade (11).** Including
 that partial route, **18/23 (78.26%)** have successful signed replays.

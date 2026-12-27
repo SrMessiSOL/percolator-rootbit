@@ -1,4 +1,4 @@
-"""Independent signed-position model of one passed market with settled, uncut legs."""
+"""Independent signed-position model of direct trade with settled, uncut legs."""
 
 from struct import pack, pack_into, unpack
 
@@ -42,6 +42,9 @@ def premium_update(book, slot, quantity, price, interest):
 
 
 def trade(call, state, pid, signed, writable, slot):
+    if len(call.keys) in (5, 7):
+        from paired_model import paired_trade
+        return paired_trade(call, state, pid, signed, writable, slot)
     if len(call.keys) != 6 or len(set(call.keys)) != 6 or len(call.data) < 19:
         return None
     tag, reduce_a, reduce_b, size, given = unpack("<BBBQQ", call.data[:19])

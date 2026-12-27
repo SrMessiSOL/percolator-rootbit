@@ -14,7 +14,7 @@ def liquidation_cases(dex, market, pfl, owner, other, pid, deposit, now):
     keys = [market] + [Pubkey.new_unique() for _ in range(7)]
     neutral = 2**62
 
-    def sample(name, *specs, capital=1, fail=None, places=None, tail=None, after=(), readonly=False):
+    def sample(name, *specs, capital=1, fail=None, places=None, tail=None, after=(), readonly=False, dormant=()):
         p = bytearray(904)
         pack_into("<4s4x32s32s32s4Q", p, 0, b"PFLO", bytes(dex), bytes(owner), bytes(other),
                   capital, 911, 912, 913)
@@ -27,6 +27,7 @@ def liquidation_cases(dex, market, pfl, owner, other, pid, deposit, now):
             qty = args.pop("qty", 1000)
             index = args.pop("index", neutral-10**8)
             held = args.pop("lock", 8)
+            lending = args.pop("lending", 0)
             gain = args.pop("gain", 0)
             buffer = args.pop("buffer", 50)
             other_oi = args.pop("opposite", 1000)
@@ -38,6 +39,7 @@ def liquidation_cases(dex, market, pfl, owner, other, pid, deposit, now):
             spot = 136 + 96*(places[n] if places else 7-n)
             p[spot:spot+96] = leg(key, side=side, raw=qty, mid=mid, lock=held, gain=gain)
             m = bytearray(book(dex, now, side=side, **args))
+            pack_into("<H", m, 6, lending)
             pack_into("<Q", m, 8, mid)
             pack_into("<Q", m, 304 if side == 1 else 312, index)
             opposite = 328 if side == 1 else 320
@@ -46,6 +48,8 @@ def liquidation_cases(dex, market, pfl, owner, other, pid, deposit, now):
             pack_into("<Q", m, 368, insurance)
             pack_into("<QQ", m, 384, lent, buffer)
             state[keys[n]] = Account(deposit, bytes(m), pid)
+        for i, amount in enumerate(dormant):
+            pack_into("<Q", p, 208+96*i, amount)
         state[pfl] = Account(deposit, bytes(p), pid)
         books = tuple(keys[:len(specs)]) if tail is None else tuple(tail)
         call = Call(bytes([12]), (dex, pfl, *books), (), (pfl,) if readonly else (pfl, *books))
@@ -57,6 +61,10 @@ def liquidation_cases(dex, market, pfl, owner, other, pid, deposit, now):
     yield sample("exactly solvent", {}, capital=2, fail=0)
     yield sample("healthy stale", dict(last=now-101), capital=2, fail=0)
     yield sample("one atom short", {})
+    yield sample("dormant sums", {}, dormant=(2, 3))
+    yield sample("dormant overflow", {}, dormant=(MAX, 1), fail=0)
+    yield sample("late stale before dormant overflow", dict(last=now-101), dormant=(MAX, 1), fail=0)
+    yield sample("zero gain lending overflow", dict(lending=10000, pool=MAX-7), fail=0)
     yield sample("wind down after buffer", dict(buffer=1))
     yield sample("empty buffer", dict(buffer=0))
     yield sample("short", dict(side=2))

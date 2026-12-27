@@ -1,4 +1,4 @@
-# One-market direct trade
+# Direct trade over zero, one and two markets
 
 ## Expected behavior
 
@@ -12,15 +12,17 @@ moving open interest. Preserve unrelated records. Match both sides'
 capital, locks, margin, fees, position counts, instruction status and
 application logs, including rollback if a later instruction fails.
 
-The existing checked language expresses a fixed market and two positions
-through packed accounts, unsigned arithmetic and bounded position scans.
-A variable list of up to 16 **writable** markets needs count-dependent
-instruction decoding and a writable multi-pass traversal. Scoped key
-lookup is read-only. Keep the single-market experiment separate from any
-claim of full selector coverage. The number of passed market accounts
-determines the minimum payload length. Reject additional market accounts
-in this experiment. The pinned Lean ELF ignores any extra payload after
-the required order. Signed cases confirm this for 1, 18 and 289 bytes.
+Select by account count, then require a prefix of 1, 19 or 37 bytes.
+Ignore suffixes. Never recover from a failing second order by executing
+only the first. With no markets the eight places in each portfolio must
+be inactive. Recompute all three header sums, including dormant words.
+For two markets begin with symmetric, settled positions in slots zero
+and one in market order, or empty slots. Limit fills to the mark with
+no fees, no prior cuts and no insurance lending. All remaining places
+must be empty. Reserve both positions until the end of the instruction.
+Release excess collateral across markets before checking aggregate
+initial margin and freshness on both sides. A later stale price or
+bad order must revert earlier changes. The Lean limit is 16 markets.
 
 ## Credit limits even when no gain is pending
 
@@ -79,15 +81,49 @@ reversals, exact caps, both premium signs, late rejection after successful
 writes, signer and owner failures and a duplicate leg. Compare the
 combined image in the [runner](check.py) for actual CU.
 
+## Account count and aggregate margin
+
+The [no-market entry](trade_empty.root) reads every active byte before
+summing all lock, maintenance and initial words, including dirty inactive
+ones. Both headers reset on success. The [two-market entry](trade_two.root)
+uses a common two-iteration calculation. Its checked type describes two
+18-byte orders. Each fixed position holds one leg of a fully funded
+opposing pair. An empty market has no open interest. Otherwise these
+two traders own all the contracts and the cached locks and margins must
+be current. Both markets are active and all other physical slots are
+zero. An order can leave a market unchanged, increase, reduce, close
+or reverse its pair. Reject unsupported slot placement, including a
+first-ever trade in only the second market. Keep any nonzero matcher keys.
+
+The profile bounds old and new positions at a billion units, order size
+at two billion, price at ten billion and minimum margin at 10^14.
+Notional products fit a word under these limits. Each upward rounding
+happens separately. No trading fees, premium updates, lending, gains,
+losses, price differences or cuts can change a trader's total value.
+Thus either market's released lock can fund the other. The two signers
+may have different capital. A new exposure on either market requires
+both portfolios to cover the combined initial margin and all involved
+prices to be fresh. Stale unused markets do not count.
+
+The [aggregate model](paired_model.py) uses signed positions, recomputed
+records and whole-portfolio conservation. [Signed cases](paired_cases.py)
+supply 25 commits and 21 rollbacks, including the exact formerly
+unsupported two-market opening. One transaction opens, refreshes both
+owners and closes. Another undoes that sequence after a late refusal.
+Tests exercise count-dependent minimum lengths, unused suffixes, a
+missing signature, ordering, aggregate margin and capacity boundaries.
+The CI report separates this mixed arity suite from the earlier
+single-market sample.
+
 ## Deliberately uncovered cases
 
 Three additional histories must succeed on Lean and roll back on this
 partial implementation. They stay outside the matching sample.
 
-* Two passed markets with two valid orders trigger InvalidArgument.
+* Three passed markets with three valid orders trigger InvalidArgument.
 * A changed settlement index and a prior side cut trigger Custom(201).
 
-The former nonzero-matcher exclusion now participates in the strict
+The former single-market nonzero-matcher exclusion now participates in the strict
 suite. The fixed key clear writes four zero words directly. The previous
 approach required a zero-filled matcher to supply the value. The signed
 controls include two nonzero matchers, the first and last places, reuse

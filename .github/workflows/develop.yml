@@ -1,7 +1,7 @@
 name: V16 reference regressions
 on:
   push:
-    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence, experiment/v16-market-lifecycle, experiment/v16-active-crank, experiment/v16-economic-cycle, experiment/v16-compact-cycle, experiment/v16-margin-flows, experiment/v16-variable-books, experiment/v16-register-profile, experiment/lean-core, experiment/lean-effects, experiment/lean-withdraw, experiment/lean-markets, experiment/lean-trading, experiment/lean-refresh]
+    branches: [develop, experiment/v16-behavior, experiment/v16-dynamic-market, experiment/v16-multislot-trading, experiment/v16-cu-equivalence, experiment/v16-market-lifecycle, experiment/v16-active-crank, experiment/v16-economic-cycle, experiment/v16-compact-cycle, experiment/v16-margin-flows, experiment/v16-variable-books, experiment/v16-register-profile, experiment/lean-core, experiment/lean-effects, experiment/lean-withdraw, experiment/lean-markets, experiment/lean-trading, experiment/lean-refresh, experiment/lean-power]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 5f7ea806558c4e49793706c90410be878bc260da
+          ref: b1431a759a393489d3c53ee6bd9184861d19f3f0
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0

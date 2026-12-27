@@ -78,10 +78,13 @@ eight before any market dereference. This preserves error 122 on excess
 records. The [58 signed refresh histories](refresh_cases.py) include
 36 successes and 22 rejections. They include two refreshes over all
 eight markets, clipping, outstanding gains, insurance lending and
-rejection after an earlier market changed. Of the 36 successes, 35
-consumed more CU than Lean. Only the wide-product case was cheaper
-(2,726 versus 3,647 CU). Future work should target repeated scans and
-checked offsets while retaining rejection order and final-word checks.
+rejection after an earlier market changed. All 36 successes consume fewer CU than Lean
+in this sample. The search stops loading records after the first match.
+A zero lending rate proves zero credit. Without an unpaid gain no payment
+is possible, even when other claims exceed the pool. Skip debt collection
+for zero debt. Preserve the lending check on every nonzero rate and sum
+nonzero inactive words. Compare the full costs in the
+[combined image](README.md#measured-scope).
 
 ## Linked inventory
 
@@ -91,7 +94,7 @@ The seven dynamic portfolio reads in collateral withdrawal and the first
 two position reads in clearing now use a proved induction interval.
 The key lookup has the same eight-iteration bound and 96-byte stride.
 The checker also requires the induction proof for six refresh reads
-and all eighteen direct trade reads. Each proof is bound to its expected
+and all 26 direct trade reads. Each proof is bound to its expected
 field offset in a 904-byte portfolio. The first refresh scan reads
 offset 136. The market search reads 136 and 144. The final sums read
 208, 216 and 224. Five selected reads use the checked index of the
@@ -102,19 +105,20 @@ and the complete field extent. The seven sites do not need a second
 dynamic length check. The key comparison and stores retain their own
 guards. The [liquidation](LIQUIDATION.md) path adds six induction reads,
 six selected reads and two guarded reads. Across the complete image
-there are 39 induction reads, 13 selected reads, 14 market prefix reads
+there are 47 induction reads, 13 selected reads, 14 market prefix reads
 and 19 other guarded reads.
 
 | Route | Scalar reads | Dynamic writes | Group |
 |---|---:|---:|---|
 | 4 | 0 | 0 | None |
 | 10 | 13 | 7 | One validated writable pass, 456-byte records |
-| 11 | 18 | 18 | Single market only |
+| 11 | 26 | 18 | Zero, one or two fixed markets |
 | 12 | 14 | 8 | Two ordered passes over the same writable markets |
 
 The verifier checks the compiled sites against this inventory, including
 the 136-byte portfolio header for refresh and the two 184-byte prefixes
-for trade. Field assignments in each market are ordinary direct accesses.
+for single-market trade. The empty-market route adds eight induction
+reads. The paired handler uses fixed fields. Field assignments in each market are ordinary direct accesses.
 A local bounds check does not certify the complete protocol.
 
 Eight further [combined histories](refresh_cases.py) test both price

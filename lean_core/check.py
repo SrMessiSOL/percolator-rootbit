@@ -34,11 +34,12 @@ from position_cases import active_cases, position_cases
 from price_cases import price_cases
 from refresh_cases import linked_cases, refresh_cases
 from trade_cases import trade_cases, trade_limits
+from paired_cases import paired_cases
 from liquidation_cases import liquidation_cases
 
 
 LEAN_SHA = "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf"
-ROOTBIT_SHA = "47d12da535f950179a75f434bf8bea96380bc9104fdb37d610467120732bd536"
+ROOTBIT_SHA = "87d1cb4bdf1f8c79edbc48be234c1eeb07422dbb2433760334c25110e3c82ba5"
 DEPOSIT = 10**8
 SLOT = 500_000_000
 
@@ -46,12 +47,13 @@ SLOT = 500_000_000
 def compile_core():
     files = [(2, "create_market.root"), (4, "update_oracle.root"), (5, "new_portfolio.root"), (6, "deposit_collateral.root"),
              (7, "withdraw_collateral.root"), (8, "deposit_pot.root"), (9, "withdraw_pot.root"),
-             (10, "refresh.root"), (11, "trade.root"), (12, "liquidate.root"),
+             (10, "refresh.root"), (11, "trade_empty.root"), (11, "trade.root"),
+             (11, "trade_two.root"), (12, "liquidate.root"),
              (13, "clear_position.root"), (14, "start_wind_down.root"), (16, "resolve_market.root"),
              (17, "claim_resolved.root"), (21, "withdraw_pot.root"), (22, "set_matcher.root"),
              (24, "deposit_pot.root"), (25, "withdraw_pot.root")]
     expected_handlers = {(2,), (4,), (5,), (6,), (7,), (8, 24), (9, 21, 25),
-                         (10,), (11,), (12,), (13,), (14,), (16,), (17,), (22,)}
+                         (10,), (11, 5), (11,), (11, 7), (12,), (13,), (14,), (16,), (17,), (22,)}
     routes = [(tag, (HERE / name).read_text(encoding="utf-8")) for tag, name in files]
     errors = {
         "instruction": "InvalidInstructionData",
@@ -101,7 +103,7 @@ def compile_core():
         "custom.50": "InvalidInstructionData",
         "custom.51": "IllegalOwner",
     }
-    for name in ("bid", "ask"):
+    for name in ("bid", "ask", "first", "second"):
         errors.update({"mut." + name: "InvalidAccountData", "size." + name: "InvalidAccountData",
                        "owner." + name: "IllegalOwner"})
     for role in ("buyer", "seller"):
@@ -111,12 +113,27 @@ def compile_core():
                    register_alloc=True, errors=errors, trailing_inputs=suffixes)
     image = bundle(routes, **options)
     report = check_bundle(routes, image, reads=True, **options)
-    handlers = {tuple(handler["selectors"]): handler for handler in report["handlers"]}
+    # Distinguish the three linked entry bodies sharing selector 11 by
+    # their typed IR, independent of placement or dispatch order.
+    from rb.ir import encode_typed
+    variants = {sha256(encode_typed(src)[0]).hexdigest(): arity
+                for arity, src in zip((5, 6, 7), (s for t, s in routes if t == 11), strict=True)}
+    assert len(variants) == 3
+    handlers = {}
+    for handler in report["handlers"]:
+        key = tuple(handler["selectors"])
+        if key == (11,):
+            arity = variants[handler["ir_sha256"]]
+            if arity != 6:
+                key = (11, arity)
+        assert key not in handlers
+        handlers[key] = handler
     assert set(handlers) == expected_handlers
     reads = {
         (6,): {"dex": [4, 1]}, (8, 24): {"dex": [4, 1]},
         (7,): {"portfolio": [1, 1] + [8] * 5, "m": [4] + [8] * 7 + [1] + [8] * 5},
         (10,): {"portfolio": [1, 1, 8, 1] + [8] * 9},
+        (11, 5): {"bid": [1, 8, 8, 8], "ask": [1, 8, 8, 8]},
         (11,): {"bid": [1, 8, 1] + [8] * 6, "ask": [1, 8, 1] + [8] * 6},
         (12,): {"portfolio": [1, 1, 8, 1] + [8] * 4 + [1] + [8] * 5},
         (13,): {"portfolio": [1, 8, 1] + [8] * 7},
@@ -130,6 +147,8 @@ def compile_core():
         ((7,), "portfolio"): [136, 137, 192, 184, 208, 216, 224],
         ((10,), "portfolio"): [136, 136, 144] + [None] * 7 + [208, 216, 224],
         ((12,), "portfolio"): [136, 136, 144] + [None] * 8 + [208, 216, 224],
+        ((11, 5), "bid"): [136, 208, 216, 224],
+        ((11, 5), "ask"): [136, 208, 216, 224],
         ((11,), "bid"): trade_offsets,
         ((11,), "ask"): trade_offsets,
         ((13,), "portfolio"): [136, 144] + [None] * 8,
@@ -181,7 +200,7 @@ def compile_core():
         assert sites == writes.get(tags, []), (tags, sites)
     assert report["elf_sha256"] == ROOTBIT_SHA, (len(image), report["elf_sha256"])
     print(f"Rootbit {len(image)} bytes, SHA256 {ROOTBIT_SHA}, one lookup, "
-          "three owned passes, 41 dynamic write sites and 85 scalar read sites checked")
+          "three owned passes, 41 dynamic write sites and 93 scalar read sites checked")
     return image
 
 
@@ -401,11 +420,14 @@ def main():
         ("Direct trade subset", trades),
         ("Linked histories", linked_cases(opening, SLOT)),
         ("Liquidation and recovery", liquidation_cases(*args)),
+        ("Direct trade arity and paired markets", paired_cases(opening, SLOT)),
     ]
     histories = []
     rows = []
+    rejected = []
     for label, suite in suites:
         costs = []
+        failed_costs = []
         for name, calls, fail, state in suite:
             histories.append((name, calls, fail, state))
             observations = replay(name, calls, fail, state, program, wallets, payer, pfl, images)
@@ -415,15 +437,24 @@ def main():
                 costs.append(observations)
             else:
                 rejects += 1
-        assert costs, label
+                failed_costs.append(observations)
+        assert costs and failed_costs, label
+        rejected.append((label, len(failed_costs), sum(a < b for a, b in failed_costs),
+                         sum(a for a, _ in failed_costs), sum(b for _, b in failed_costs)))
         rows.append((label, len(costs), sum(a < b for a, b in costs),
                      sum(a for a, _ in costs), sum(b for _, b in costs)))
-    assert (commits, rejects) == (360, 420), (commits, rejects)
+    assert (commits, rejects) == (386, 444), (commits, rejects)
     print("\n## Signed successful histories\n")
     print("| Workload | Cases | Rootbit lower | Rootbit CU | Lean CU |")
     print("|---|---:|---:|---:|---:|")
     totals = tuple(map(sum, zip(*(row[1:] for row in rows))))
     for row in rows + [("All accepted", *totals)]:
+        print("| " + " | ".join(map(str, row)) + " |")
+    print("\n## Signed rollbacks with matching errors\n")
+    print("| Workload | Cases | Rootbit lower | Rootbit CU | Lean CU |")
+    print("|---|---:|---:|---:|---:|")
+    totals = tuple(map(sum, zip(*(row[1:] for row in rejected))))
+    for row in rejected + [("All rejected", *totals)]:
         print("| " + " | ".join(map(str, row)) + " |")
     print()
     print(f"{commits} commits, {rejects} rollbacks against the independent acceptance/state model")

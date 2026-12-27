@@ -33,9 +33,9 @@ for j in 0..len(books)
     previous = market.mid
     var place:u64 = 8
     for i in 0..8
-        if load8(portfolio, 136 + i * 96) != 0
-            if load64(portfolio, 144 + i * 96) == market.mid
-                if place == 8
+        if place == 8
+            if load8(portfolio, 136 + i * 96) != 0
+                if load64(portfolio, 144 + i * 96) == market.mid
                     place = i
                 end
             end
@@ -146,47 +146,51 @@ for j in 0..len(books)
     end
 
     # Pay gains, lending insurance only for a complete payment.
-    var insured:u64 = most
-    if insurance <= most - lent
-        insured = insurance + lent
-    end
-    let allowed:u128 = u128(insured) * u128(market.front) / 10000
-    require allowed <= u128(most) else 34
     var credit:u64 = 0
-    if allowed > u128(lent)
-        credit = u64(allowed) - lent
-        if credit > insurance
-            credit = insurance
+    if market.front != 0
+        var insured:u64 = most
+        if insurance <= most - lent
+            insured = insurance + lent
         end
+        let allowed:u128 = u128(insured) * u128(market.front) / 10000
+        require allowed <= u128(most) else 34
+        if allowed > u128(lent)
+            credit = u64(allowed) - lent
+            if credit > insurance
+                credit = insurance
+            end
+        end
+        require pool <= most - credit else 34
     end
-    require pool <= most - credit else 34
     var paid:u64 = 0
-    if market.status == 0
-        if gains <= pool + credit
-            paid = unpaid
-        else
-            var others:u64 = 0
-            if gains > unpaid
-                others = gains - unpaid
-            end
-            if pool > others
-                paid = pool - others
+    if unpaid != 0
+        if market.status == 0
+            if gains <= pool + credit
+                paid = unpaid
+            else
+                var others:u64 = 0
+                if gains > unpaid
+                    others = gains - unpaid
+                end
+                if pool > others
+                    paid = pool - others
+                end
             end
         end
+        var direct:u64 = paid
+        if pool < direct
+            direct = pool
+        end
+        let loan:u64 = paid - direct
+        require insurance >= loan else 34
+        require gains >= paid else 34
+        require paid <= unpaid else 34
+        pool = pool - direct
+        insurance = insurance - loan
+        lent = lent + loan
+        gains = gains - paid
+        unpaid = unpaid - paid
     end
-    var direct:u64 = paid
-    if pool < direct
-        direct = pool
-    end
-    let loan:u64 = paid - direct
-    require insurance >= loan else 34
-    require gains >= paid else 34
-    require paid <= unpaid else 34
-    pool = pool - direct
-    insurance = insurance - loan
-    lent = lent + loan
-    gains = gains - paid
-    unpaid = unpaid - paid
     require free <= most - (cash - lock) else 34
     free = free + (cash - lock)
     require free <= most - paid else 34
@@ -239,15 +243,17 @@ for k in 0..len(books)
             received = free
         end
         free = free - received
-        var repay:u64 = received
-        if market.lent < repay
-            repay = market.lent
+        if received != 0
+            var repay:u64 = received
+            if market.lent < repay
+                repay = market.lent
+            end
+            require market.insurance <= most - repay else 34
+            require market.pool <= most - (received - repay) else 34
+            market.insurance = market.insurance + repay
+            market.pool = market.pool + (received - repay)
+            market.lent = market.lent - repay
         end
-        require market.insurance <= most - repay else 34
-        require market.pool <= most - (received - repay) else 34
-        market.insurance = market.insurance + repay
-        market.pool = market.pool + (received - repay)
-        market.lent = market.lent - repay
         if due == received
             var current:u64 = market.short_k
             if direction == 1
@@ -338,15 +344,17 @@ var margins:u64 = 0
 var initials:u64 = 0
 for x in 0..8
     let pos:u64 = x * 96
-    let fee:u64 = load64(portfolio, 208 + pos)
-    let requirement:u64 = load64(portfolio, 216 + pos)
-    let total:u64 = load64(portfolio, 224 + pos)
-    require locks <= most - total else 34
-    require margins <= most - fee else 34
-    require initials <= most - requirement else 34
-    locks = locks + total
-    margins = margins + fee
-    initials = initials + requirement
+    if is_zero(portfolio, 208 + pos, 24) == 0
+        let fee:u64 = load64(portfolio, 208 + pos)
+        let requirement:u64 = load64(portfolio, 216 + pos)
+        let total:u64 = load64(portfolio, 224 + pos)
+        require locks <= most - total else 34
+        require margins <= most - fee else 34
+        require initials <= most - requirement else 34
+        locks = locks + total
+        margins = margins + fee
+        initials = initials + requirement
+    end
 done
 portfolio.capital = 0
 portfolio.locked = locks

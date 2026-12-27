@@ -19,6 +19,12 @@ once. A flat position has zero price movement and zero debt. Preserve
 its original entry. Do not apply this rewrite across an invocation or
 any observation of intermediate state.
 
+Preserve the first matching slot. Once found, the remaining records cannot
+change this choice. Skip the lending calculation only at zero lending
+rate, and skip a zero receipt without changing the order of errors.
+Every active or inactive slot still contributes its three header words.
+Bypass the checked sums only for a bytewise zero triple.
+
 ## Evidence and limits
 
 The [independent model](liquidation_model.py) uses a market-number
@@ -29,8 +35,8 @@ It uses the same Python settlement model as refresh, independently of
 the generated code. The immutable Lean image supplies the separate
 execution reference.
 
-The [signed cases](liquidation_cases.py) contribute 25 commits and
-21 rollbacks to the [combined runner](check.py). They cover both
+The [signed cases](liquidation_cases.py) contribute 26 commits and
+24 rollbacks to the [combined runner](check.py). They cover both
 sides, reversed slot placement with one to eight markets, the cut
 threshold, depleted buffers, repaid loans and stale or unavailable
 prices. A gain from a later market rescues an earlier position. A
@@ -38,6 +44,11 @@ healthy portfolio takes precedence over a stale close. A wrong market
 key takes precedence over a pending stale close, while an overflow
 in the debt payment precedes the price check. The last invalid market
 must restore all writes on earlier valid markets.
+Additional cases preserve dormant margins, their overflow and an earlier
+stale rejection. Even with no unpaid gain, a nonzero lending rate must
+still check that pool plus credit fits in a word. When unpaid gain is
+zero and available funds are insufficient, the other claims alone exceed
+the entire pool. The partial payment is therefore also zero.
 
 Two histories immediately refresh the recovered portfolio, once empty
 and once with a surviving leg. A third history closes the last position,

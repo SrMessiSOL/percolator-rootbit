@@ -1,0 +1,339 @@
+program trade_two
+checked integers
+input tag:u8 br0:u8 sr0:u8 qty0:u64 price0:u64 br1:u8 sr1:u8 qty1:u64 price1:u64
+account dex owned marker:u32 unused:opaque76
+account bid mut owned marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64 word0:u64 id0:u64 key0:pubkey qty0:u64 entry0:u64 gain0:u64 mm0:u64 im0:u64 lock0:u64 word1:u64 id1:u64 key1:pubkey qty1:u64 entry1:u64 gain1:u64 mm1:u64 im1:u64 lock1:u64 vacant:opaque576
+account ask mut owned marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64 word0:u64 id0:u64 key0:pubkey qty0:u64 entry0:u64 gain0:u64 mm0:u64 im0:u64 lock0:u64 word1:u64 id1:u64 key1:pubkey qty1:u64 entry1:u64 gain1:u64 mm1:u64 im1:u64 lock1:u64 vacant:opaque576
+account buyer signer
+account seller signer
+account first mut owned marker:u32 status:u8 pad:u8 lending:u16 number:u64 exchange:pubkey authorities:opaque160 im:u64 mm:u64 liquidation:u64 fee:u64 movement:u64 cap:u64 minimum:u64 age:u64 funding:u64 mark:u64 last:u64 premium:u64 long_index:u64 short_index:u64 longs:u64 shorts:u64 long_basis:u64 short_basis:u64 active:u64 rest:opaque96
+account second mut owned marker:u32 status:u8 pad:u8 lending:u16 number:u64 exchange:pubkey authorities:opaque160 im:u64 mm:u64 liquidation:u64 fee:u64 movement:u64 cap:u64 minimum:u64 age:u64 funding:u64 mark:u64 last:u64 premium:u64 long_index:u64 short_index:u64 longs:u64 shorts:u64 long_basis:u64 short_basis:u64 active:u64 rest:opaque96
+require tag == 11 else 50
+require dex.marker == 1480934480 else 32
+require bid.marker == 1330398800 else 32
+require ask.marker == 1330398800 else 32
+require bid.exchange == dex.key else 32
+require ask.exchange == dex.key else 32
+require bid.holder == buyer.key else 51
+require ask.holder == seller.key else 51
+let most:u64 = 18446744073709551615
+# Paired positions at the mark. There are no cash flows between owners.
+require first.marker == 1347701581 else 32
+require second.marker == 1347701581 else 32
+require first.exchange == dex.key else 32
+require second.exchange == dex.key else 32
+require first.number > 0 else 35
+require second.number > first.number else 35
+for h in 0..6
+    require is_zero(bid, 328 + h * 96, 96) == 1 else 201
+    require is_zero(ask, 328 + h * 96, 96) == 1 else 201
+done
+# In this profile a new position always uses its market's physical slot.
+if bid.word0 == 0
+    if qty0 == 0
+        if bid.word1 == 0
+            require qty1 == 0 else 201
+        end
+    end
+end
+let now:u64 = clock_slot()
+var stale:u64 = 0
+var needs_initial:u64 = 0
+var old_lock:u64 = 0
+var upkeep:u64 = 0
+var initial:u64 = 0
+for i in 0..2
+    var amount:u64 = 0
+    var buying_only:u64 = 0
+    var selling_only:u64 = 0
+    var limit_price:u64 = 0
+    var old:u64 = 0
+    var previous:u64 = 0
+    var mark:u64 = 0
+    var rate_mm:u64 = 0
+    var rate_im:u64 = 0
+    var minimum:u64 = 0
+    var cap:u64 = 0
+    var last:u64 = 0
+    var age:u64 = 0
+    var long_index:u64 = 0
+    var short_index:u64 = 0
+    if i == 0
+        require first.status == 0 else 201
+        require first.fee == 0 else 201
+        require first.lending == 0 else 201
+        mark = first.mark
+        rate_mm = first.mm
+        rate_im = first.im
+        minimum = first.minimum
+        cap = first.cap
+        last = first.last
+        age = first.age
+        long_index = first.long_index
+        short_index = first.short_index
+        amount = qty0
+        limit_price = price0
+        buying_only = u64(br0)
+        selling_only = u64(sr0)
+        old = bid.qty0
+        previous = bid.word0
+        if previous == 0
+            require is_zero(bid, 136, 96) == 1 else 201
+            require is_zero(ask, 136, 96) == 1 else 201
+            require first.active == 0 else 201
+        else
+            require old != 0 else 201
+            require ask.qty0 == old else 201
+            require bid.id0 == first.number else 35
+            require ask.id0 == first.number else 35
+            require bid.key0 == first.key else 35
+            require ask.key0 == first.key else 35
+            require bid.gain0 == 0 else 201
+            require ask.gain0 == 0 else 201
+            require first.active == 2 else 201
+            if previous == 257
+                require ask.word0 == 513 else 201
+                require bid.entry0 == long_index else 201
+                require ask.entry0 == short_index else 201
+            else
+                require previous == 513 else 201
+                require ask.word0 == 257 else 201
+                require bid.entry0 == short_index else 201
+                require ask.entry0 == long_index else 201
+            end
+        end
+        require first.longs == old else 201
+        require first.shorts == old else 201
+        require first.long_basis == old else 201
+        require first.short_basis == old else 201
+    else
+        require second.status == 0 else 201
+        require second.fee == 0 else 201
+        require second.lending == 0 else 201
+        mark = second.mark
+        rate_mm = second.mm
+        rate_im = second.im
+        minimum = second.minimum
+        cap = second.cap
+        last = second.last
+        age = second.age
+        long_index = second.long_index
+        short_index = second.short_index
+        amount = qty1
+        limit_price = price1
+        buying_only = u64(br1)
+        selling_only = u64(sr1)
+        old = bid.qty1
+        previous = bid.word1
+        if previous == 0
+            require is_zero(bid, 232, 96) == 1 else 201
+            require is_zero(ask, 232, 96) == 1 else 201
+            require second.active == 0 else 201
+        else
+            require old != 0 else 201
+            require ask.qty1 == old else 201
+            require bid.id1 == second.number else 35
+            require ask.id1 == second.number else 35
+            require bid.key1 == second.key else 35
+            require ask.key1 == second.key else 35
+            require bid.gain1 == 0 else 201
+            require ask.gain1 == 0 else 201
+            require second.active == 2 else 201
+            if previous == 257
+                require ask.word1 == 513 else 201
+                require bid.entry1 == long_index else 201
+                require ask.entry1 == short_index else 201
+            else
+                require previous == 513 else 201
+                require ask.word1 == 257 else 201
+                require bid.entry1 == short_index else 201
+                require ask.entry1 == long_index else 201
+            end
+        end
+        require second.longs == old else 201
+        require second.shorts == old else 201
+        require second.long_basis == old else 201
+        require second.short_basis == old else 201
+    end
+    require rate_mm <= rate_im else 201
+    require rate_im <= 10000 else 201
+    require mark != 0 else 32
+    require mark <= 10000000000 else 201
+    require minimum <= 100000000000000 else 201
+    require old <= 1000000000 else 201
+    if amount != 0
+        require limit_price <= 1000000000000 else 50
+        if limit_price != 0
+            require limit_price == mark else 201
+        end
+    end
+    if u128(old) + u128(amount) > 0
+        if now > last
+            if now - last > age
+                stale = 1
+            end
+        end
+    end
+    var opposite:u64 = 0
+    if previous == 513
+        opposite = old
+    end
+    if buying_only != 0
+        require amount <= opposite else 35
+    end
+    if selling_only != 0
+        require amount <= opposite else 35
+    end
+    require amount <= 2000000000 else 201
+    var units:u64 = 0
+    var buyer_word:u64 = 257
+    var seller_word:u64 = 513
+    var buyer_index:u64 = long_index
+    var seller_index:u64 = short_index
+    var legs:u64 = 2
+    if amount < opposite
+        units = opposite - amount
+        buyer_word = 513
+        seller_word = 257
+        buyer_index = short_index
+        seller_index = long_index
+    else
+        units = old - opposite + (amount - opposite)
+        if amount > opposite
+            needs_initial = 1
+            require units <= cap else 114
+        end
+    end
+    require units <= 1000000000 else 201
+    # The product is below 10^19 + 10^6. Each notional is at most 10^13.
+    var prior_mm:u64 = 0
+    var prior_im:u64 = 0
+    if old != 0
+        let prior:u64 = (old * mark + 999999) / 1000000
+        prior_mm = (prior * rate_mm + 9999) / 10000
+        prior_im = (prior * rate_im + 9999) / 10000
+        if prior_mm < minimum
+            prior_mm = minimum
+        end
+        if prior_im < minimum
+            prior_im = minimum
+        end
+    end
+    old_lock = old_lock + prior_mm
+    var mm:u64 = 0
+    var im:u64 = 0
+    if units == 0
+        buyer_word = 0
+        seller_word = 0
+        buyer_index = 0
+        seller_index = 0
+        legs = 0
+    else
+        let value:u64 = (units * mark + 999999) / 1000000
+        mm = (value * rate_mm + 9999) / 10000
+        im = (value * rate_im + 9999) / 10000
+        if mm < minimum
+            mm = minimum
+        end
+        if im < minimum
+            im = minimum
+        end
+    end
+    upkeep = upkeep + mm
+    initial = initial + im
+    if i == 0
+        require bid.lock0 == prior_mm else 201
+        require bid.mm0 == prior_mm else 32
+        require bid.im0 == prior_im else 32
+        require ask.lock0 == prior_mm else 201
+        require ask.mm0 == prior_mm else 32
+        require ask.im0 == prior_im else 32
+        if units == 0
+            bid.key0 = zero_key()
+            ask.key0 = zero_key()
+            bid.id0 = 0
+            ask.id0 = 0
+        else
+            bid.key0 = first.key
+            ask.key0 = first.key
+            bid.id0 = first.number
+            ask.id0 = first.number
+        end
+        bid.word0 = buyer_word
+        bid.entry0 = buyer_index
+        bid.qty0 = units
+        bid.lock0 = mm
+        bid.mm0 = mm
+        bid.im0 = im
+        ask.word0 = seller_word
+        ask.entry0 = seller_index
+        ask.qty0 = units
+        ask.lock0 = mm
+        ask.mm0 = mm
+        ask.im0 = im
+        first.longs = units
+        first.shorts = units
+        first.long_basis = units
+        first.short_basis = units
+        first.active = legs
+    else
+        require bid.lock1 == prior_mm else 201
+        require bid.mm1 == prior_mm else 32
+        require bid.im1 == prior_im else 32
+        require ask.lock1 == prior_mm else 201
+        require ask.mm1 == prior_mm else 32
+        require ask.im1 == prior_im else 32
+        if units == 0
+            bid.key1 = zero_key()
+            ask.key1 = zero_key()
+            bid.id1 = 0
+            ask.id1 = 0
+        else
+            bid.key1 = second.key
+            ask.key1 = second.key
+            bid.id1 = second.number
+            ask.id1 = second.number
+        end
+        bid.word1 = buyer_word
+        bid.entry1 = buyer_index
+        bid.qty1 = units
+        bid.lock1 = mm
+        bid.mm1 = mm
+        bid.im1 = im
+        ask.word1 = seller_word
+        ask.entry1 = seller_index
+        ask.qty1 = units
+        ask.lock1 = mm
+        ask.mm1 = mm
+        ask.im1 = im
+        second.longs = units
+        second.shorts = units
+        second.long_basis = units
+        second.short_basis = units
+        second.active = legs
+    end
+done
+# The signed pair has no fees or transfers. Both old locks are fully funded.
+require bid.cash <= most - old_lock else 34
+let bid_total:u64 = bid.cash + old_lock
+if needs_initial != 0
+    require stale == 0 else 106
+    require bid_total >= initial else 107
+end
+require bid_total >= upkeep else 201
+bid.cash = bid_total - upkeep
+bid.locked = upkeep
+bid.mm = upkeep
+bid.im = initial
+require ask.cash <= most - old_lock else 34
+let ask_total:u64 = ask.cash + old_lock
+if needs_initial != 0
+    require stale == 0 else 106
+    require ask_total >= initial else 107
+end
+require ask_total >= upkeep else 201
+ask.cash = ask_total - upkeep
+ask.locked = upkeep
+ask.mm = upkeep
+ask.im = initial
+accept

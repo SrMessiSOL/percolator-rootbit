@@ -79,7 +79,7 @@ lamports check.
 
 ## Tracked error differences
 
-The [runner](check.py) has 780 strict matches, three [unsupported
+The [runner](check.py) has 830 strict matches, three [unsupported
 trades](TRADE.md#deliberately-uncovered-cases) and a distinct set of
 36 rejected transactions. All 36 check the exact error on each side,
 instruction index, account rollback, fees, return data, application logs
