@@ -78,6 +78,15 @@ def expected(calls, start, pid, slot, created=None):
         tag = call.data[0] if call.data else None
         if tag == 2:
             transition = market_model.create(call, state, pid, signed, writable, slot)
+        elif tag == 4:
+            from price_model import update
+            transition = update(call, state, pid, signed, writable, slot)
+        elif tag == 10:
+            from refresh_model import refresh
+            transition = refresh(call, state, pid, writable)
+        elif tag == 11:
+            from trade_model import trade
+            transition = trade(call, state, pid, signed, writable, slot)
         elif tag == 16:
             transition = market_model.resolve(call, state, pid, writable, slot)
         elif tag in (13, 17):
@@ -98,7 +107,8 @@ def expected(calls, start, pid, slot, created=None):
             # A failed transaction reverts account writes, but preserves emitted events and CPI traces.
             return index, start, logs, transfers
         changes, event = transition
-        logs.append("Program log: " + ", ".join(hex(value) for value in event))
+        if event is not None:
+            logs.append("Program log: " + ", ".join(hex(value) for value in event))
         for key, data in changes.items():
             old = state[key]
             state[key] = Account(old.lamports, data, old.owner, old.executable, old.rent_epoch)

@@ -3,17 +3,19 @@
 ## Active port from Lean
 
 [Lean Core](lean_core/README.md) is the active reference. The new Rootbit
-program covers **14 of the pinned Core's 23 selectors (60.87%)**. This is
-dispatch coverage. Some of the most complex operations, including trade
-and liquidation, are still pending. The [position handlers](lean_core/POSITIONS.md)
-add withdrawals against open positions, clearing a settled position and
-claiming its resolved gain. All three run alongside the previous eleven
-selectors in one image.
+program implements **16 of the pinned Core's 23 selectors (69.57%)**
+in the tested domain, plus a [partial direct trade](lean_core/TRADE.md).
+Counting every selector with a successful signed execution gives
+**17/23 (73.91%)**. These are dispatch counts. The latest additions
+include [oracle updates and portfolio refresh](lean_core/PRICE_REFRESH.md)
+with up to eight ordered markets in the same executable. Trade still
+requires a settled single market. Liquidation remains pending.
 
-The 470 matching signed local comparisons check
+The 728 matching signed local comparisons check
 account bytes, error codes, fees, return data, application logs, SPL transfers
 and rollback against the original Core ELF. A separate set of 36 rejections
-still differs on the exact error code. An independent account model
+still differs on the exact error code. Another four trade scenarios
+succeed on Lean while Rootbit rejects them. An independent account model
 and [conservation checks](lean_core/MARKET.md) supplement these fixtures.
 This is an experimental subset. No Lean proof transfers to Rootbit.
 

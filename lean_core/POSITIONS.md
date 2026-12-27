@@ -52,9 +52,11 @@ against an explicit inventory. Repeating a loop does not add a site.
 | 13 | 10 | 6 | None |
 | 17 | 5 | 1 | None |
 
-All other entries have zero sites of these kinds. Fourteen of the reads
-in selector 7 have fixed offsets in the matched account. The remaining
-26 reads use guards. In a standalone compile of selector 7, the named
+The [new routes](PRICE_REFRESH.md#linked-inventory) extend this inventory.
+Fourteen reads in selector 7 have fixed offsets in the matched account.
+The seven portfolio reads in selector 7 and the two position search
+reads in selector 13 use loop induction proofs. The other 17 reads in
+this table retain guards. In an earlier standalone compile of selector 7, the named
 record variant occupied 15,960 bytes and only seven scalar reads appeared
 in this inventory. The chosen explicit offsets occupied 14,960 bytes
 and retained all 21 checks in the report. Revisit named fields when

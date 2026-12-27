@@ -98,6 +98,29 @@ def check_invariants():
                   numerator <= pool,
                   words(*final) == ((gains > 0) | And(next_ins <= MAX, next_rewards <= MAX))))
 
+    # Oracle index changes use a reflected remainder for a paying side.
+    # After removing a multiple of parts, one more unit is either spent
+    # or retained. Prove both the carry decision and the residual amount.
+    parts, residue, step = Ints("parts residue step")
+    remaining = residue - step
+    reflected = parts - 1 - residue + step
+    carry = reflected >= parts
+    actual = parts - 1 - If(carry, reflected - parts, reflected)
+    prove("oracle paying-side residual", [1 <= parts, parts <= MAX,
+          0 <= residue, residue < parts, 0 <= step, step < parts],
+          And(carry == (residue < step), actual == If(remaining < 0, remaining + parts, remaining),
+              0 <= actual, actual < parts))
+
+    # Once all outstanding debt fits in free capital, every individual
+    # collection succeeds with respect to the trader's ability to pay.
+    # Only the surplus can enter a lock. Market balances are separately checked.
+    debt, this, spare, need = Ints("debt this spare need")
+    more = If(spare < need, spare, need)
+    prove("refresh debt priority", [words(debt, this, spare, need),
+          debt < MAX, this <= debt, debt + spare <= MAX],
+          And(this <= debt + spare, words(debt - this, spare - more, more),
+              this + more + (debt - this) + (spare - more) == debt + spare))
+
     # The admissible step is finite. Every expression is monotone in the
     # nonnegative liquidation fee, so its largest intermediate is at 10,000.
     for move in range(1, 1501):
@@ -105,4 +128,4 @@ def check_invariants():
         assert 12 * move * move + 9999 <= MAX and 10000 * five + 9999 <= MAX
         assert five + 10000 + (10000 * five + 9999) // 10000 <= MAX
     print("Model invariants: deposit, payout, collateral, position bounds, release and claim, "
-          "eight resolutions, 1,500 market steps")
+          "oracle residual, refresh priority, eight resolutions, 1,500 market steps")

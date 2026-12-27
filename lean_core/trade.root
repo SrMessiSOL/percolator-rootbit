@@ -1,0 +1,571 @@
+program trade
+checked integers
+input tag:u8 buyer_reduce:u8 seller_reduce:u8 quantity:u64 limit_price:u64
+account dex owned marker:u32 unused:opaque76
+account bid mut owned prefix marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64 first_word:u64 first_id:u64 first_key:pubkey
+account ask mut owned prefix marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64 first_word:u64 first_id:u64 first_key:pubkey
+account buyer signer
+account seller signer
+account market mut owned marker:u32 status:u8 pad:u8 lending:u16 number:u64 exchange:pubkey authorities:opaque160 im_bps:u64 mm_bps:u64 liquidation:u64 fee:u64 move_limit:u64 max_oi:u64 minimum:u64 age:u64 funding:u64 mark:u64 last:u64 premium:u64 long_index:u64 short_index:u64 longs:u64 shorts:u64 long_basis:u64 short_basis:u64 active:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 reserved:opaque32 since:u64 owed:u64
+require tag == 11 else 50
+require dex.marker == 1480934480 else 32
+require data_len(bid) == 904 else 32
+require bid.marker == 1330398800 else 32
+require data_len(ask) == 904 else 32
+require ask.marker == 1330398800 else 32
+require bid.exchange == dex.key else 32
+require ask.exchange == dex.key else 32
+require bid.holder == buyer.key else 51
+require ask.holder == seller.key else 51
+require market.marker == 1347701581 else 32
+require market.exchange == dex.key else 32
+require market.number > 0 else 35
+# One market, no pending settlement or prior side cut in this profile.
+require market.longs == market.long_basis else 201
+require market.shorts == market.short_basis else 201
+require market.mm_bps <= market.im_bps else 201
+require market.im_bps <= 10000 else 201
+require market.fee <= 10000 else 201
+require market.mark <= 1000000000000 else 201
+let now:u64 = clock_slot()
+# Read a position, including one stored in a later slot.
+var bslot:u64 = 0
+var bseen:u64 = 0
+var blong:u64 = 0
+var bshort:u64 = 0
+var block:u64 = 0
+var bmm:u64 = 0
+var bim:u64 = 0
+for bi in 0..8
+    let bbase:u64 = 136 + bi * 96
+    let bactive:u64 = load8(bid, bbase)
+    if bactive != 0
+        require bseen == 0 else 35
+        require load64(bid, bbase + 8) == market.number else 35
+        require key_matches(bid, bbase + 16, market) == 1 else 35
+        bseen = 1
+        bslot = bi * 96
+        let bside:u64 = load8(bid, bbase + 1)
+        let bunits:u64 = load64(bid, bbase + 48)
+        let bentry:u64 = load64(bid, bbase + 56)
+        require load64(bid, bbase + 64) == 0 else 201
+        if bside == 1
+            blong = bunits
+            if bunits != 0
+                require bentry == market.long_index else 201
+            end
+        else
+            require bside == 2 else 201
+            bshort = bunits
+            if bunits != 0
+                require bentry == market.short_index else 201
+            end
+        end
+        bmm = load64(bid, bbase + 72)
+        bim = load64(bid, bbase + 80)
+        block = load64(bid, bbase + 88)
+    else
+        # Inactive slots contribute no money to the header sums.
+        require is_zero(bid, bbase + 72, 24) == 1 else 201
+    end
+done
+require blong <= market.longs else 201
+require bshort <= market.shorts else 201
+# Read a position, including one stored in a later slot.
+var aslot:u64 = 0
+var aseen:u64 = 0
+var along:u64 = 0
+var ashort:u64 = 0
+var alock:u64 = 0
+var amm:u64 = 0
+var aim:u64 = 0
+for ai in 0..8
+    let abase:u64 = 136 + ai * 96
+    let aactive:u64 = load8(ask, abase)
+    if aactive != 0
+        require aseen == 0 else 35
+        require load64(ask, abase + 8) == market.number else 35
+        require key_matches(ask, abase + 16, market) == 1 else 35
+        aseen = 1
+        aslot = ai * 96
+        let aside:u64 = load8(ask, abase + 1)
+        let aunits:u64 = load64(ask, abase + 48)
+        let aentry:u64 = load64(ask, abase + 56)
+        require load64(ask, abase + 64) == 0 else 201
+        if aside == 1
+            along = aunits
+            if aunits != 0
+                require aentry == market.long_index else 201
+            end
+        else
+            require aside == 2 else 201
+            ashort = aunits
+            if aunits != 0
+                require aentry == market.short_index else 201
+            end
+        end
+        amm = load64(ask, abase + 72)
+        aim = load64(ask, abase + 80)
+        alock = load64(ask, abase + 88)
+    else
+        # Inactive slots contribute no money to the header sums.
+        require is_zero(ask, abase + 72, 24) == 1 else 201
+    end
+done
+require along <= market.longs else 201
+require ashort <= market.shorts else 201
+# Both zero-size credit checks and fills evaluate the same pool.
+# Preserve the original rejection point on each path.
+var funds_ok:u64 = 1
+if market.lending != 0
+    let most:u64 = 18446744073709551615
+    var insured:u64 = most
+    if market.insurance <= most - market.fronted
+        insured = market.insurance + market.fronted
+    end
+    let allowed:u128 = u128(insured) * u128(market.lending) / 10000
+    if allowed > u128(most)
+        funds_ok = 0
+    else
+        if allowed > u128(market.fronted)
+            var credit:u64 = u64(allowed) - market.fronted
+            if credit > market.insurance
+                credit = market.insurance
+            end
+            if market.pool > most - credit
+                funds_ok = 0
+            end
+        end
+    end
+end
+var buyer_add:u64 = 0
+var seller_add:u64 = 0
+var buyer_gets:u64 = 0
+var seller_gets:u64 = 0
+var buyer_pays:u64 = 0
+var seller_pays:u64 = 0
+var outside:u64 = 0
+var count:u64 = market.active
+if quantity > 0
+    require market.mark != 0 else 32
+    require market.status <= 1 else 32
+    require limit_price <= 1000000000000 else 50
+    if buyer_reduce != 0
+        require quantity <= bshort else 35
+    end
+    if seller_reduce != 0
+        require quantity <= along else 35
+    end
+    var price:u64 = limit_price
+    if price == 0
+        price = market.mark
+    end
+    var gap:u64 = 0
+    if price > market.mark
+        gap = price - market.mark
+    else
+        gap = market.mark - price
+    end
+    if gap > market.mark * (market.im_bps - market.mm_bps) / 10000
+        outside = 1
+        require quantity <= bshort else 130
+        require quantity <= along else 130
+    end
+    # Close the opposite side first, then open or take over.
+    var covered:u64 = quantity
+    if covered > bshort
+        covered = bshort
+    end
+    var sold:u64 = quantity
+    if sold > along
+        sold = along
+    end
+    buyer_add = quantity - covered
+    seller_add = quantity - sold
+    if buyer_add > 0
+        if seller_add > 0
+            require market.status == 0 else 101
+        end
+    end
+    require funds_ok == 1 else 34
+    if blong + bshort != 0
+        require count > 0 else 34
+        count = count - 1
+    end
+    if along + ashort != 0
+        require count > 0 else 34
+        count = count - 1
+    end
+    let longs_after:u64 = market.longs - sold
+    let shorts_after:u64 = market.shorts - covered
+    require buyer_add <= 18446744073709551615 - longs_after else 34
+    let new_long:u64 = longs_after + buyer_add
+    require new_long <= 10000000000000000 else 114
+    require seller_add <= 18446744073709551615 - shorts_after else 34
+    let new_short:u64 = shorts_after + seller_add
+    require new_short <= 10000000000000000 else 114
+    var oi:u64 = new_long
+    if new_short > oi
+        oi = new_short
+    end
+    let notional:u128 = (u128(oi) * u128(market.mark) + 999999) / 1000000
+    require notional <= 18446744073709551615 else 34
+    if buyer_add > 0
+        if seller_add > 0
+            require oi <= market.max_oi else 114
+            require oi <= 10000000000000 else 114
+            require notional <= 100000000000000000 else 114
+        end
+    end
+    bshort = bshort - covered
+    along = along - sold
+    blong = blong + buyer_add
+    ashort = ashort + seller_add
+    let delta_wide:u128 = (u128(quantity) * u128(gap) + 999999) / 1000000
+    require delta_wide <= 18446744073709551615 else 34
+    if price >= market.mark
+        seller_gets = u64(delta_wide)
+    else
+        buyer_gets = u64(delta_wide)
+    end
+    let bvalue:u128 = (u128(buyer_add) * u128(market.mark) + 999999) / 1000000
+    let avalue:u128 = (u128(seller_add) * u128(market.mark) + 999999) / 1000000
+    let bfee:u64 = u64((bvalue * u128(market.fee) + 9999) / 10000)
+    let afee:u64 = u64((avalue * u128(market.fee) + 9999) / 10000)
+    require bfee <= 18446744073709551615 - seller_gets else 34
+    require afee <= 18446744073709551615 - buyer_gets else 34
+    buyer_pays = seller_gets + bfee
+    seller_pays = buyer_gets + afee
+    require bfee <= 18446744073709551615 - afee else 34
+    let fees:u64 = bfee + afee
+    require fees <= 18446744073709551615 - market.rewards else 34
+    market.rewards = market.rewards + fees
+    if market.fee != 0
+        var moved:u64 = buyer_add
+        if seller_add > moved
+            moved = seller_add
+        end
+        if moved > 0
+            # Credit the premium accrued before moving the average.
+            var cap:u64 = (market.funding / 4294967296) % 65536
+            if market.move_limit < cap
+                cap = market.move_limit
+            end
+            let ceiling:u64 = cap * 100000000
+            let fade:u64 = market.funding / 281474976710656
+            var speed:u64 = 0
+            if fade > 0
+                speed = ceiling / fade
+            end
+            let zero:u64 = 4611686018427387904
+            var size:u64 = 0
+            if market.premium >= zero
+                size = market.premium - zero
+            else
+                size = zero - market.premium
+            end
+            require size <= 1000000000000 else 201
+            var skip:u64 = 0
+            if market.last > market.since
+                skip = market.last - market.since
+            end
+            var start:u64 = market.since + skip
+            var periods:u64 = 0
+            if now > start
+                periods = now - start
+                if start - market.last >= 720000
+                    periods = 0
+                else
+                    let remain:u64 = 720000 - (start - market.last)
+                    if periods > remain
+                        periods = remain
+                    end
+                end
+            end
+            var initial:u64 = size
+            if speed > 0
+                if skip > size / speed
+                    initial = 0
+                else
+                    initial = size - speed * skip
+                end
+                let till_zero:u64 = (initial + speed - 1) / speed
+                if periods > till_zero
+                    periods = till_zero
+                end
+            end
+            var area:u64 = initial * periods
+            if periods > 0
+                area = area - speed * (periods - 1) * periods / 2
+            end
+            if market.longs == 0
+                if market.shorts == 0
+                    market.owed = zero
+                else
+                    if market.premium >= zero
+                        market.owed = market.owed + area
+                    else
+                        market.owed = market.owed - area
+                    end
+                end
+            else
+                if market.premium >= zero
+                    market.owed = market.owed + area
+                else
+                    market.owed = market.owed - area
+                end
+            end
+            if speed > 0
+                if now > market.since
+                    let age:u64 = now - market.since
+                    if age > size / speed
+                        size = 0
+                    else
+                        size = size - speed * age
+                    end
+                end
+            end
+            var current:u64 = zero + size
+            if market.premium < zero
+                current = zero - size
+            end
+            var distance:u64 = gap * 1000000 / market.mark
+            if distance > ceiling / 1000000
+                distance = ceiling / 1000000
+            end
+            var target:u64 = zero + distance * 1000000
+            if price < market.mark
+                target = zero - distance * 1000000
+            end
+            var weight:u64 = moved * 1000000 / oi
+            if weight > 250000
+                weight = 250000
+            end
+            if current <= target
+                market.premium = current + (target - current) * weight / 1000000
+            else
+                market.premium = current - (current - target) * weight / 1000000
+            end
+            market.since = now
+        end
+    end
+    market.longs = new_long
+    market.shorts = new_short
+    market.long_basis = new_long
+    market.short_basis = new_short
+end
+let braw:u64 = blong + bshort
+var bnext_mm:u64 = 0
+var bnext_im:u64 = 0
+if braw != 0
+    let bvalue:u128 = (u128(braw) * u128(market.mark) + 999999) / 1000000
+    require bvalue <= 18446744073709551615 else 34
+    bnext_mm = u64((bvalue * u128(market.mm_bps) + 9999) / 10000)
+    bnext_im = u64((bvalue * u128(market.im_bps) + 9999) / 10000)
+    if bnext_mm < market.minimum
+        bnext_mm = market.minimum
+    end
+    if bnext_im < market.minimum
+        bnext_im = market.minimum
+    end
+end
+if quantity == 0
+    require bmm == bnext_mm else 32
+    require bim == bnext_im else 32
+    require block <= bnext_mm else 32
+    if bid.cash != 0
+        require block == bnext_mm else 32
+    end
+else
+    if braw != 0
+        require count != 18446744073709551615 else 34
+        count = count + 1
+    end
+    if block > bnext_mm
+        let bextra:u64 = block - bnext_mm
+        require bextra <= 18446744073709551615 - bid.cash else 34
+        bid.cash = bid.cash + bextra
+        block = bnext_mm
+    end
+    require buyer_gets <= 18446744073709551615 - bid.cash else 34
+    bid.cash = bid.cash + buyer_gets
+    require buyer_pays <= bid.cash else 108
+    bid.cash = bid.cash - buyer_pays
+    var btopup:u64 = bnext_mm - block
+    if btopup > bid.cash
+        btopup = bid.cash
+    end
+    block = block + btopup
+    bid.cash = bid.cash - btopup
+end
+let araw:u64 = along + ashort
+var anext_mm:u64 = 0
+var anext_im:u64 = 0
+if araw != 0
+    let avalue:u128 = (u128(araw) * u128(market.mark) + 999999) / 1000000
+    require avalue <= 18446744073709551615 else 34
+    anext_mm = u64((avalue * u128(market.mm_bps) + 9999) / 10000)
+    anext_im = u64((avalue * u128(market.im_bps) + 9999) / 10000)
+    if anext_mm < market.minimum
+        anext_mm = market.minimum
+    end
+    if anext_im < market.minimum
+        anext_im = market.minimum
+    end
+end
+if quantity == 0
+    require amm == anext_mm else 32
+    require aim == anext_im else 32
+    require alock <= anext_mm else 32
+    if ask.cash != 0
+        require alock == anext_mm else 32
+    end
+    require funds_ok == 1 else 34
+else
+    if araw != 0
+        require count != 18446744073709551615 else 34
+        count = count + 1
+    end
+    if alock > anext_mm
+        let aextra:u64 = alock - anext_mm
+        require aextra <= 18446744073709551615 - ask.cash else 34
+        ask.cash = ask.cash + aextra
+        alock = anext_mm
+    end
+    require seller_gets <= 18446744073709551615 - ask.cash else 34
+    ask.cash = ask.cash + seller_gets
+    require seller_pays <= ask.cash else 108
+    ask.cash = ask.cash - seller_pays
+    var atopup:u64 = anext_mm - alock
+    if atopup > ask.cash
+        atopup = ask.cash
+    end
+    alock = alock + atopup
+    ask.cash = ask.cash - atopup
+end
+require block <= 18446744073709551615 - bid.cash else 34
+if quantity > 0
+    var binitial:u64 = buyer_add
+    if buyer_pays > buyer_gets
+        if outside != 0
+            binitial = 1
+        end
+    end
+    var bneeded:u64 = binitial
+    if buyer_pays > buyer_gets
+        bneeded = 1
+    end
+    if bneeded > 0
+        if market.status == 0
+            if now > market.last
+                require now - market.last <= market.age else 106
+            end
+        end
+        require block == bnext_mm else 107
+    end
+    if binitial > 0
+        require bid.cash + block >= bnext_im else 107
+    end
+    if braw == 0
+        if bslot == 0
+            require is_zero(bid, 72, 32) == 1 else 201
+            bid.first_word = 0
+            bid.first_id = 0
+            bid.first_key = bid.matcher
+            for bj in 0..6
+                store64(tail(bid), bj * 8, 0)
+            done
+        else
+            for bk in 0..12
+                store64(tail(bid), bslot - 48 + bk * 8, 0)
+            done
+        end
+    else
+        var bhead:u64 = 257
+        var bindex:u64 = market.long_index
+        if bshort > 0
+            bhead = 513
+            bindex = market.short_index
+        end
+        if bslot == 0
+            bid.first_word = bhead
+            bid.first_id = market.number
+            bid.first_key = market.key
+        else
+            store64(tail(bid), bslot - 48, bhead)
+        end
+        store64(tail(bid), bslot, braw)
+        store64(tail(bid), bslot + 8, bindex)
+        store64(tail(bid), bslot + 16, 0)
+        store64(tail(bid), bslot + 24, bnext_mm)
+        store64(tail(bid), bslot + 32, bnext_im)
+        store64(tail(bid), bslot + 40, block)
+    end
+end
+bid.locked = block
+bid.mm = bnext_mm
+bid.im = bnext_im
+require alock <= 18446744073709551615 - ask.cash else 34
+if quantity > 0
+    var ainitial:u64 = seller_add
+    if seller_pays > seller_gets
+        if outside != 0
+            ainitial = 1
+        end
+    end
+    var aneeded:u64 = ainitial
+    if seller_pays > seller_gets
+        aneeded = 1
+    end
+    if aneeded > 0
+        if market.status == 0
+            if now > market.last
+                require now - market.last <= market.age else 106
+            end
+        end
+        require alock == anext_mm else 107
+    end
+    if ainitial > 0
+        require ask.cash + alock >= anext_im else 107
+    end
+    if araw == 0
+        if aslot == 0
+            require is_zero(ask, 72, 32) == 1 else 201
+            ask.first_word = 0
+            ask.first_id = 0
+            ask.first_key = ask.matcher
+            for aj in 0..6
+                store64(tail(ask), aj * 8, 0)
+            done
+        else
+            for ak in 0..12
+                store64(tail(ask), aslot - 48 + ak * 8, 0)
+            done
+        end
+    else
+        var ahead:u64 = 257
+        var aindex:u64 = market.long_index
+        if ashort > 0
+            ahead = 513
+            aindex = market.short_index
+        end
+        if aslot == 0
+            ask.first_word = ahead
+            ask.first_id = market.number
+            ask.first_key = market.key
+        else
+            store64(tail(ask), aslot - 48, ahead)
+        end
+        store64(tail(ask), aslot, araw)
+        store64(tail(ask), aslot + 8, aindex)
+        store64(tail(ask), aslot + 16, 0)
+        store64(tail(ask), aslot + 24, anext_mm)
+        store64(tail(ask), aslot + 32, anext_im)
+        store64(tail(ask), aslot + 40, alock)
+    end
+end
+ask.locked = alock
+ask.mm = anext_mm
+ask.im = anext_im
+market.active = count
+accept

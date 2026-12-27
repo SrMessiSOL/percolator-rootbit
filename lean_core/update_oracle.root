@@ -1,0 +1,213 @@
+program update_oracle
+checked integers
+input tag:u8 price:u64
+account market mut owned magic:u32 status:u8 pad:opaque43 updater:pubkey terms:opaque160 move:u64 limits:opaque24 config:u64 mark:u64 last:u64 premium:u64 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 balances:opaque72 rem_long:u64 rem_short:u64 since:u64 owed:u64
+account authority signer
+require market.lamports != 0 else 31
+require market.magic == 1347701581 else 100
+require tag == 4 else 30
+require market.status == 0 else 101
+require market.updater == authority.key else 102
+let now:u64 = clock_slot()
+require now > market.last else 126
+require price > 0 else 103
+require price <= 1000000000000 else 103
+let old:u64 = market.mark
+let elapsed:u64 = now - market.last
+var rises:u64 = 0
+var diff:u64 = 0
+if price >= old
+    rises = 1
+    diff = price - old
+else
+    diff = old - price
+end
+var largest:u64 = market.long_oi
+if market.short_oi > largest
+    largest = market.short_oi
+end
+var held:u64 = largest
+if market.long_raw != 0
+    held = 1
+end
+if market.short_raw != 0
+    held = 1
+end
+var room:u64 = 0
+if held > 0
+    var change:u64 = market.move
+    if elapsed == 1
+        if change > 1
+            change = change / 2
+        end
+    end
+    let cap:u128 = u128(old) * u128(change) / 10000
+    require cap <= 18446744073709551615 else 34
+    let budget:u64 = u64(cap)
+    require diff <= budget else 104
+    require budget <= 1844674407370955 else 34
+    room = (budget - diff) * 10000
+end
+require diff <= 1844674407370955 else 34
+let moved:u64 = diff * 10000
+let exposure:u128 = u128(largest) * u128(price)
+require exposure <= 18446744073709551615000000 else 34
+require exposure <= 100000000000000000000000 else 114
+
+# Decay before the previous mark. Accrue at most eighty hours of premium.
+let zero:u64 = 4611686018427387904
+var rate:u64 = (market.config / 4294967296) % 65536
+if rate > market.move
+    rate = market.move
+end
+let top:u64 = rate * 100000000
+let fade:u64 = market.config / 281474976710656
+var speed:u64 = 0
+if fade > 0
+    speed = top / fade
+end
+var distance:u64 = 0
+if market.premium >= zero
+    distance = market.premium - zero
+else
+    distance = zero - market.premium
+end
+var skip:u64 = 0
+if market.last > market.since
+    skip = market.last - market.since
+end
+var duration:u64 = elapsed
+if duration > 720000
+    duration = 720000
+end
+let until:u64 = market.last + duration
+var count:u64 = 0
+if until > market.since
+    count = until - market.since - skip
+end
+if speed > 0
+    if skip > distance / speed
+        distance = 0
+    else
+        distance = distance - speed * skip
+    end
+    if distance > 0
+        let horizon:u64 = (distance - 1) / speed + 1
+        if count > horizon
+            count = horizon
+        end
+    else
+        count = 0
+    end
+end
+var area:u64 = 0
+if count > 0
+    area = distance * count - (speed * count * (count - 1)) / 2
+end
+var accrued:u64 = market.owed
+if market.premium >= zero
+    accrued = accrued + area
+else
+    accrued = accrued - area
+end
+var amount:u64 = 0
+var shorts_pay:u64 = 0
+if accrued >= zero
+    amount = accrued - zero
+else
+    amount = zero - accrued
+    shorts_pay = 1
+end
+if held == 0
+    amount = 0
+end
+let due:u128 = u128(amount) * u128(old) / 7200000000000
+require due <= 18446744073709551615 else 34
+var funding:u64 = room
+if due < u128(room)
+    funding = u64(due)
+end
+var rest:u64 = amount
+if old > 0
+    let charged:u128 = (u128(funding) * 7200000000000 + u128(old - 1)) / u128(old)
+    rest = amount - u64(charged)
+end
+let carry_limit:u64 = top * 720000
+if rest > carry_limit
+    rest = carry_limit
+end
+var left:u64 = zero
+if shorts_pay == 1
+    left = zero - rest
+else
+    left = zero + rest
+end
+var wins:u64 = rises
+var step:u64 = 0
+if rises == shorts_pay
+    step = moved + funding
+else
+    if moved >= funding
+        step = moved - funding
+    else
+        step = funding - moved
+        wins = 1 - rises
+    end
+end
+
+# For a paying side reflect the remainder around parts - 1.
+for side in 0..2
+    var parts:u64 = market.long_raw
+    var contracts:u64 = market.long_oi
+    var index:u64 = market.long_k
+    var residue:u64 = market.rem_long
+    if side == 1
+        parts = market.short_raw
+        contracts = market.short_oi
+        index = market.short_k
+        residue = market.rem_short
+        wins = 1 - wins
+    end
+    if parts == 0
+        parts = 1
+        contracts = 1
+    else
+        if wins == 1
+            if contracts > parts
+                contracts = parts
+            end
+        end
+    end
+    if residue >= parts
+        residue = parts - 1
+    end
+    if wins == 0
+        residue = parts - 1 - residue
+    end
+    let total:u128 = u128(contracts) * u128(step) + u128(residue)
+    let quotient:u128 = total / u128(parts)
+    require quotient <= 18446744073709551615 else 34
+    let delta:u64 = u64(quotient)
+    let fraction:u64 = u64(total - u128(delta) * u128(parts))
+    if wins == 1
+        require delta <= 18446744073709551615 - index else 34
+        index = index + delta
+        residue = fraction
+    else
+        require delta <= index else 34
+        index = index - delta
+        residue = parts - 1 - fraction
+    end
+    if side == 0
+        market.long_k = index
+        market.rem_long = residue
+    else
+        market.short_k = index
+        market.rem_short = residue
+    end
+done
+market.owed = left
+market.mark = price
+market.last = now
+log64(tag, now, price, 0, 0)
+accept

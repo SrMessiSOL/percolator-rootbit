@@ -41,9 +41,12 @@ The [market contract](MARKET.md) describes five more selectors, their data
 lengths and the independent model. The [payout contract](PAYOUT.md) adds
 three withdrawals from market balances. The [position contract](POSITIONS.md)
 adds collateral withdrawals, position clearing and resolved claims.
-Each of the three deposits and four withdrawals performs one CPI. Every successful operation emits the five words
-specified by the pinned implementation. A failed CPI suppresses that
-operation's event while retaining the diagnostic from SPL.
+Each of the three deposits and four withdrawals performs one CPI.
+A failed CPI suppresses that operation's event while retaining the
+diagnostic from SPL. [Price and refresh](PRICE_REFRESH.md) add selectors
+4 and 10. The [direct trade](TRADE.md) covers a subset of selector 11.
+Refresh and direct trade emit no application log. Other successful entries
+emit five words, matching the pinned ELF.
 
 ## Source anchors
 
@@ -97,7 +100,7 @@ python -I lean_core/check.py --lean-elf lean_core/fixtures/core-54c7ebe.elf
 To read a separate public copy, run `python -I lean_core/fetch_reference.py /path/to/percolator.so` and pass it to the same checker.
 
 [The runner](check.py) compiles a single Rootbit executable. It validates
-the [linked lookup, read and write sites](POSITIONS.md#linked-checks)
+the [linked lookup, owned pass, read and write sites](PRICE_REFRESH.md#linked-inventory)
 before sending each signed transaction
 unchanged to two fresh LiteSVM banks using the same program ID and slot.
 [The independent model](oracle.py) predicts acceptance, failure index
@@ -115,55 +118,81 @@ between the Lean entries. Operation 5 uses 109 and operation 22 uses 1.
 
 ## Measured scope
 
-The 14-selector Rootbit executable occupies 54,976 bytes, SHA-256
-`25f1179640629c921bc75c12cfec5e2e297a726f3dd2414eb4bfd147c1bf9bd5`.
+The 17-selector Rootbit executable occupies 125,656 bytes, SHA-256
+`260d5eb2def9d400793348f3527eb0fab3c6178cd3347ad7e6ed0c986657d466`.
 The runner checks the digest and reports the actual length and hash if it
 changes. Compare with the exact compiler pin before updating this guard.
 The reference contains all 23 selectors, so the sizes do not establish a
-compiler advantage. Of 506 signed transactions, 470 match on the tested observables
-including error codes (160 commits and 310 rollbacks). The remaining
+compiler advantage. Of 768 signed transactions, 728 match on the tested observables
+including error codes (330 commits and 398 rollbacks). Another
 [36 rejections](MARKET.md#tracked-error-differences) disagree on the first
-error even though both restore all program and token state. Eight of these
-are new observations of the same two preflight differences on the new
-entries. The checker pins those differences separately. These CU
+error even though both restore all program and token state. The four
+[unsupported trades](TRADE.md#deliberately-uncovered-cases) succeed on
+Lean while Rootbit rejects them. The checker pins both groups separately. These CU
 observations cover individual fixtures.
 
 | Operation | Rootbit CU | Lean CU |
 |---|---:|---:|
-| Initialize a dirty preallocated portfolio | 550 | 1,177 |
-| System allocation then initialization | 700 | 1,327 |
-| Start wind-down one slot beyond the limit | 417 | 388 |
-| Set a matcher on an existing portfolio | 437 | 472 |
-| Initialize, assign, revoke in one transaction | 1,424 | 2,121 |
+| Initialize a dirty preallocated portfolio | 551 | 1,177 |
+| System allocation then initialization | 701 | 1,327 |
+| Start wind-down one slot beyond the limit | 420 | 388 |
+| Set a matcher on an existing portfolio | 440 | 472 |
+| Initialize, assign, revoke in one transaction | 1,431 | 2,121 |
 | Create a market in a dirty account | 997 | 770 |
-| Deposit collateral | 1,637 | 1,926 |
-| Deposit insurance | 1,649 | 1,931 |
-| Deposit buffer | 1,657 | 1,945 |
-| Withdraw insurance | 1,735 | 2,046 |
-| Claim rewards, explicit amount | 1,743 | 2,058 |
-| Claim all rewards | 1,746 | 2,057 |
-| Withdraw buffer | 1,745 | 2,060 |
-| Resolve with all beneficiary keys and no gains | 526 | 538 |
-| Create and fund both market pots | 4,307 | 4,644 |
-| Fund all three ledgers and resolve | 5,469 | 6,340 |
-| Create, fund and withdraw both pots | 7,787 | 8,750 |
-| Resolve and claim all rewards | 2,260 | 2,595 |
-| Withdraw collateral at the margin limit, no open places | 2,130 | 2,343 |
-| Withdraw with a settled long at place 7 | 2,868 | 2,710 |
-| Withdraw with eight positions, markets in reverse order | 8,290 | 6,215 |
-| Withdraw with one position and the match at record 20 | 3,438 | 3,831 |
-| Clear with a gain at place 7 | 1,088 | 762 |
-| Claim final gain with all beneficiary keys | 1,157 | 810 |
-| Clear, resolve and claim at place 7 | 2,730 | 2,089 |
-| Claim with a wide product | 2,151 | 945 |
+| Deposit collateral | 1,638 | 1,926 |
+| Deposit insurance | 1,650 | 1,931 |
+| Deposit buffer | 1,660 | 1,945 |
+| Withdraw insurance | 1,737 | 2,046 |
+| Claim rewards, explicit amount | 1,747 | 2,058 |
+| Claim all rewards | 1,750 | 2,057 |
+| Withdraw buffer | 1,749 | 2,060 |
+| Resolve with all beneficiary keys and no gains | 529 | 538 |
+| Create and fund both market pots | 4,311 | 4,644 |
+| Fund all three ledgers and resolve | 5,477 | 6,340 |
+| Create, fund and withdraw both pots | 7,797 | 8,750 |
+| Resolve and claim all rewards | 2,267 | 2,595 |
+| Withdraw collateral at the margin limit, no open places | 2,067 | 2,343 |
+| Withdraw with a settled long at place 7 | 2,718 | 2,710 |
+| Withdraw with eight positions, markets in reverse order | 7,531 | 6,215 |
+| Withdraw with one position and the match at record 20 | 3,288 | 3,831 |
+| Clear with a gain at place 7 | 1,012 | 762 |
+| Claim final gain with all beneficiary keys | 1,147 | 810 |
+| Clear, resolve and claim at place 7 | 2,647 | 2,089 |
+| Claim with a wide product | 1,252 | 945 |
+| First price on empty market | 1,334 | 1,222 |
+| Accrued funding reverses an increase | 1,598 | 1,606 |
+| Refresh one market | 2,661 | 2,438 |
+| Refresh eight markets twice with reversed place order | 29,668 | 29,030 |
+| Direct trade opening one pair | 3,478 | 6,208 |
+| Open, increase and reduce one pair | 10,896 | 17,990 |
+| Open and close one pair | 6,488 | 11,802 |
+| Trade, price increase, refresh both sides and trade again | 14,069 | 18,221 |
 
-The new image saves CU on the empty withdrawal and the twentieth-record
-fixture but costs more on the eight-position withdrawal, clearing and claim.
-A single average would conceal those differences. VM diagnostics such as
-compute counters remain outside the event comparison.
+The comparison depends on the mix of operations. The 160 previously
+accepted histories used 302,095 CU in this image and 309,800 in the
+previous image. The reversed eight-position withdrawal fell from 8,290
+to 7,531 CU. The wide claim fell from 2,151 to 1,252. Some short paths
+increased, including a three-unit increase when setting a matcher,
+because the linked dispatcher changed. Neither change isolates one pass.
 
-**Coverage is 14/23 (60.87%) by selector count.** Nine pending entries
-are DEX initialization (0), oracle update (4), refresh (10), trade (11),
+| Successful histories | Cases | Rootbit lower | Rootbit CU | Lean CU |
+|---|---:|---:|---:|---:|
+| Previous sample | 160 | 98 | 302,095 | 316,261 |
+| Oracle | 63 | 44 | 99,576 | 102,629 |
+| Refresh, including one price update | 36 | 1 | 219,767 | 209,198 |
+| Direct trade, partial domain | 65 | 65 | 251,438 | 432,392 |
+| Linked price, trade and refresh | 6 | 6 | 69,079 | 85,447 |
+| All accepted | 330 | 214 | 941,955 | 1,145,927 |
+
+These totals count one signed transaction per history, including any
+repeated calls. Only the wide-product refresh cost less in Rootbit. The
+single-market trade result does not generalize to pending settlement or
+multi-market orders. The measurements exclude rejected transactions and
+VM diagnostics from the event comparison.
+
+**16/23 selectors (69.57%) plus a partial direct trade (11).** Including
+that partial route, **17/23 (73.91%)** have successful signed replays.
+Six entries still lack a route. These are DEX initialization (0),
 liquidation (12), takeover (15), portfolio closure (19), trade with matcher
 (23) and market closure (26). Selector counts do not weight difficulty or
 measure verified equivalence. The tests do not establish equality for
