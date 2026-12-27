@@ -2,13 +2,15 @@
 
 ## Active port from Lean
 
-[Lean Core](lean_core/README.md) is the active reference. Three of the
-23 selectors in the pinned Core are implemented in a new Rootbit program.
-The first 71 paired signed transactions exercise portfolio initialization,
-matcher selection and market wind-down. Compare state, errors, fees,
-return values and rollback against the original Core ELF and an independent
-host model. Event logs differ. These measurements cover selected paths
-and confer no production assurance or transferred Lean proofs.
+[Lean Core](lean_core/README.md) is the active reference. The new Rootbit
+program covers eight of the pinned Core's 23 selectors, including market
+creation and resolution, three deposit routes, portfolio initialization,
+matcher selection and winding down. The 201 matching signed local comparisons check
+account bytes, error codes, fees, return data, application logs, SPL transfers
+and rollback against the original Core ELF. A separate set of 16 rejections
+still differs on the exact error code. An independent account model
+and [conservation checks](lean_core/MARKET.md) supplement these fixtures.
+This is an experimental subset. No Lean proof transfers to Rootbit.
 
 ## Frozen Rust V16 benchmark
 

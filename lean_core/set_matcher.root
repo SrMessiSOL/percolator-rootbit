@@ -9,4 +9,6 @@ require portfolio.lamports != 0 else 31
 require portfolio.magic == 1330398800 else 100
 require portfolio.trader == authority.key else 111
 portfolio.matcher = context.key
+let now:u64 = clock_slot()
+log64(22, now, 0, 0, 0)
 accept

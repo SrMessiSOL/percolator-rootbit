@@ -1,0 +1,59 @@
+program resolve_market
+checked integers
+input tag:u8
+account market mut owned magic:u32 status:u8 info:opaque75 reward_key:opaque32 insurance_key:opaque32 buffer_key:opaque32 terms:opaque144 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 numerator:u64 denominator:u64 tail:opaque32
+require tag == 16 else 30
+require market.lamports != 0 else 31
+require market.magic == 1347701581 else 100
+require market.status == 1 else 101
+require market.long_oi == 0 else 119
+require market.short_oi == 0 else 119
+require market.long_raw == 0 else 119
+require market.short_raw == 0 else 119
+require market.legs == 0 else 119
+let now:u64 = clock_slot()
+let gains:u64 = market.gains
+var numerator:u64 = gains
+if market.pool < gains
+    numerator = market.pool
+end
+if gains == 0
+    var insurance:u64 = market.insurance
+    var rewards:u64 = market.rewards
+    var buffer:u64 = market.buffer
+    if is_zero(market, 112, 32) == 0
+        require market.pool <= 18446744073709551615 - insurance else 34
+        insurance = insurance + market.pool
+        if is_zero(market, 144, 32) == 1
+            if is_zero(market, 80, 32) == 1
+                require buffer <= 18446744073709551615 - insurance else 34
+                insurance = insurance + buffer
+            else
+                require buffer <= 18446744073709551615 - rewards else 34
+                rewards = rewards + buffer
+            end
+            buffer = 0
+        end
+    else
+        require insurance <= 18446744073709551615 - rewards else 34
+        rewards = rewards + insurance
+        insurance = 0
+        require market.pool <= 18446744073709551615 - rewards else 34
+        rewards = rewards + market.pool
+        if is_zero(market, 144, 32) == 1
+            require buffer <= 18446744073709551615 - rewards else 34
+            rewards = rewards + buffer
+            buffer = 0
+        end
+    end
+    market.pool = 0
+    market.insurance = insurance
+    market.buffer = buffer
+    market.rewards = rewards
+end
+market.status = 2
+market.fronted = 0
+market.numerator = numerator
+market.denominator = gains
+log64(16, now, gains, 0, 0)
+accept

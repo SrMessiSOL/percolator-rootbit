@@ -1,0 +1,28 @@
+program deposit_collateral
+checked integers
+input tag:u8 amount:u64
+account dex owned
+account goal mut owned magic:u32 reserved:u32 exchange:pubkey identities:opaque64 capital:u64 positions:opaque792
+account payer signer
+account source mut
+account mint
+account vault mut
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+require tag == 6 else 30
+require dex.lamports != 0 else 31
+require data_len(dex) == 80 else 32
+require load32(dex, 0) == 1480934480 else 100
+let decimals:u8 = u8(load8(dex, 5))
+require goal.lamports != 0 else 31
+require goal.magic == 1330398800 else 100
+require goal.exchange == dex.key else 127
+require key_matches(dex, 8, mint) == 1 else 112
+require key_matches(dex, 40, vault) == 1 else 113
+require source.lamports != 0 else 31
+require vault.lamports != 0 else 31
+require amount > 0 else 103
+require amount <= 18446744073709551615 - goal.capital else 34
+goal.capital = goal.capital + amount
+invoke(spl,[write(source),read(mint),write(vault),sign(payer)],[u8(12),u64(amount),u8(decimals)])
+log64(tag, amount, 0, 0, 0)
+accept

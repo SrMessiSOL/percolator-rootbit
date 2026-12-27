@@ -1,0 +1,36 @@
+program deposit_pot
+checked integers
+input tag:u8 amount:u64
+account dex owned
+account goal mut owned magic:u32 status:u8 prefix_bytes:opaque11 exchange:pubkey terms:opaque320 insurance:u64 profits:opaque16 buffer:u64 tail:opaque56
+account payer signer
+account source mut
+account mint
+account vault mut
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+if tag != 8
+    require tag == 24 else 30
+end
+require dex.lamports != 0 else 31
+require data_len(dex) == 80 else 32
+require load32(dex, 0) == 1480934480 else 100
+let decimals:u8 = u8(load8(dex, 5))
+require goal.lamports != 0 else 31
+require goal.magic == 1347701581 else 100
+require goal.exchange == dex.key else 127
+require goal.status <= 1 else 101
+require key_matches(dex, 8, mint) == 1 else 112
+require key_matches(dex, 40, vault) == 1 else 113
+require source.lamports != 0 else 31
+require vault.lamports != 0 else 31
+require amount > 0 else 103
+if tag == 8
+    require amount <= 18446744073709551615 - goal.insurance else 34
+    goal.insurance = goal.insurance + amount
+else
+    require amount <= 18446744073709551615 - goal.buffer else 34
+    goal.buffer = goal.buffer + amount
+end
+invoke(spl,[write(source),read(mint),write(vault),sign(payer)],[u8(12),u64(amount),u8(decimals)])
+log64(tag, amount, 0, 0, 0)
+accept

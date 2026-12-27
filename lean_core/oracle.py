@@ -1,4 +1,4 @@
-"""Executable predicates for NewPfl, WindDown and Matcher from Lean Core's Audit pages.
+"""Executable predicates for Lean Core, including NewPfl, WindDown and Matcher.
 
 This has no dependency on the Rootbit compiler, V16 model or generated ELF.
 Keys and data are byte strings on the wire. A transaction provides the
@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 from solders.account import Account
 from solders.pubkey import Pubkey
+
+import market_model
 
 
 @dataclass(frozen=True)
@@ -70,11 +72,29 @@ def expected(calls, start, pid, slot, created=None):
         signed.add(key)
         writable.add(key)
         state[key] = record
+    logs = []
+    transfers = []
     for index, call in enumerate(calls, int(created is not None)):
-        effect = allowed_effect(call, state, pid, signed, writable, slot)
-        if effect is None:
-            return index, start
-        key, data = effect
-        old = state[key]
-        state[key] = Account(old.lamports, data, old.owner, old.executable, old.rent_epoch)
-    return None, state
+        tag = call.data[0] if call.data else None
+        if tag == 2:
+            transition = market_model.create(call, state, pid, signed, writable, slot)
+        elif tag == 16:
+            transition = market_model.resolve(call, state, pid, writable, slot)
+        elif tag in (6, 8, 24):
+            transition = market_model.deposit(call, state, pid, signed, writable, transfers, logs, index)
+        else:
+            effect = allowed_effect(call, state, pid, signed, writable, slot)
+            transition = None
+            if effect is not None:
+                key, data = effect
+                last = market_model.word(state[key].data, 288) if tag == 14 else 0
+                transition = {key: data}, (tag, slot, last, 0, 0)
+        if transition is None:
+            # A failed transaction reverts account writes, but preserves emitted events and CPI traces.
+            return index, start, logs, transfers
+        changes, event = transition
+        logs.append("Program log: " + ", ".join(hex(value) for value in event))
+        for key, data in changes.items():
+            old = state[key]
+            state[key] = Account(old.lamports, data, old.owner, old.executable, old.rent_epoch)
+    return None, state, logs, transfers

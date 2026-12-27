@@ -1,0 +1,76 @@
+program create_market
+checked integers
+input tag:u8 im:u64 mm:u64 liq:u64 trade:u64 move:u64 oi:u64 age:u64 minimum:u64 funding:u64 front:u64 reward:pubkey insurer:pubkey provider:pubkey refund:pubkey
+account dex mut owned magic:u32 flags:u32 quote:pubkey vault:pubkey serial:u64
+account market signer mut owned magic:u32 status:u8 reserved:u8 front:u16 serial:u64 exchange:pubkey updater:pubkey reward:pubkey insurer:pubkey provider:pubkey refund:pubkey im:u64 mm:u64 liq:u64 trade:u64 move:u64 oi:u64 minimum:u64 age:u64 funding:u64 price:u64 last:u64 premium:u64 long_k:u64 short_k:u64 empty:opaque128 owed:u64
+account mint
+account oracle
+require tag == 2 else 30
+require dex.lamports != 0 else 31
+require dex.magic == 1480934480 else 100
+require market.lamports != 0 else 31
+require market.magic == 0 else 33
+require dex.quote == mint.key else 112
+let number:u64 = dex.serial
+require number > 0 else 103
+require im <= 10000 else 103
+require mm <= im else 103
+require liq <= mm else 103
+require move >= 1 else 103
+require move <= 1500 else 103
+let five:u64 = 5 * move + (12 * move * move + 9999) / 10000
+require five + liq + (liq * five + 9999) / 10000 <= mm else 103
+require mm + move <= im else 103
+require age >= 1 else 103
+require age <= 1512000 else 103
+require minimum > 0 else 103
+require minimum <= 100000000000000000 else 103
+require oi > 0 else 103
+require oi <= 10000000000000 else 103
+require trade <= 1000 else 103
+require front <= 10000 else 103
+if funding != 0
+    let most:u64 = (funding / 4294967296) % 65536
+    require most >= 1 else 103
+    require most <= 1000 else 103
+end
+# Validate the actual 32-byte fields, including their high words.
+market.reward = reward
+market.insurer = insurer
+market.refund = refund
+if is_zero(market, 80, 32) == 1
+    require trade == 0 else 103
+    require is_zero(market, 112, 32) == 0 else 103
+end
+require is_zero(market, 176, 32) == 0 else 103
+require number < 18446744073709551615 else 34
+let now:u64 = clock_slot()
+dex.serial = number + 1
+market.magic = 1347701581
+market.status = 0
+market.reserved = 0
+market.front = u16(front)
+market.serial = number
+market.exchange = dex.key
+market.updater = oracle.key
+market.provider = provider
+market.im = im
+market.mm = mm
+market.liq = liq
+market.trade = trade
+market.move = move
+market.oi = oi
+market.minimum = minimum
+market.age = age
+market.funding = funding
+market.price = 0
+market.last = now
+market.premium = 4611686018427387904
+market.long_k = 4611686018427387904
+market.short_k = 4611686018427387904
+for word in 0..16
+    store64(market.empty, word * 8, 0)
+done
+market.owed = 4611686018427387904
+log64(2, now, number, 0, 0)
+accept

@@ -10,4 +10,5 @@ let now:u64 = clock_slot()
 require market.last_slot <= now else 105
 require market.max_age < now - market.last_slot else 105
 market.status = 1
+log64(14, now, market.last_slot, 0, 0)
 accept

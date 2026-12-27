@@ -15,4 +15,6 @@ portfolio.reserved = 0
 portfolio.exchange = dex.key
 portfolio.trader = owner.key
 zero_tail(portfolio)
+let now:u64 = clock_slot()
+log64(5, now, 0, 0, 0)
 accept

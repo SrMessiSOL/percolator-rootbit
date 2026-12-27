@@ -1,4 +1,4 @@
-"""Replay three Lean Core operations in signed, isolated LiteSVM banks."""
+"""Replay eight Lean Core operations in signed, isolated LiteSVM banks."""
 
 import argparse
 from dataclasses import replace
@@ -22,28 +22,43 @@ from solders.pubkey import Pubkey
 from solders.system_program import create_account
 from solders.transaction import Transaction
 from solders.transaction_metadata import FailedTransactionMetadata
-from solders.transaction_status import TransactionErrorInstructionError
+from solders.transaction_status import (
+    InstructionErrorCustom, InstructionErrorFieldless, TransactionErrorInstructionError,
+)
 
 from oracle import Call, expected
+from market_cases import market_cases, error_gaps
+from invariants import check_invariants
 
 
 LEAN_SHA = "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf"
-ROOTBIT_SHA = "397d1aa709c5254bce1128b2a4c0cf325a9d812c57e4c15028f94bffad790227"
+ROOTBIT_SHA = "33d64988cec657516f3d8a6189fc66d1571379d7e75fddf20d39569c79186e65"
 DEPOSIT = 10**8
 SLOT = 500_000_000
 
 
 def compile_core():
     routes = [(tag, (HERE / name).read_text(encoding="utf-8")) for tag, name in
-              [(5, "new_portfolio.root"), (14, "start_wind_down.root"), (22, "set_matcher.root")]]
+              [(2, "create_market.root"), (5, "new_portfolio.root"), (6, "deposit_collateral.root"),
+               (8, "deposit_pot.root"), (14, "start_wind_down.root"), (16, "resolve_market.root"),
+               (22, "set_matcher.root"), (24, "deposit_pot.root")]]
     errors = {
         "instruction": "InvalidInstructionData",
+        "target.spl": "IncorrectProgramId",
         "accounts": "NotEnoughAccountKeys",
         "extra_accounts": "InvalidArgument",
         "signer.owner": "MissingRequiredSignature",
         "signer.portfolio": "MissingRequiredSignature",
         "signer.authority": "MissingRequiredSignature",
         "custom.33": "AccountAlreadyInitialized",
+        "signer.market": "MissingRequiredSignature",
+        "signer.payer": "MissingRequiredSignature",
+        "mut.dex": "InvalidAccountData",
+        "owner.goal": "IllegalOwner",
+        "size.goal": "InvalidAccountData",
+        "mut.goal": "InvalidAccountData",
+        "custom.31": "AccountNotRentExempt",
+        "custom.34": "ArithmeticOverflow",
         "owner.market": "IllegalOwner",
         "size.market": "InvalidAccountData",
         "mut.market": "InvalidAccountData",
@@ -58,15 +73,18 @@ def compile_core():
         "alias.context.portfolio": 1,
         "alias.context.authority": 1,
     }
-    options = dict(decode_first=True, typed_ranges=True, register_alloc=True, errors=errors)
+    deposits = {source for tag, source in routes if tag in (6, 8, 24)}
+    options = dict(decode_first=True, typed_ranges=True, register_alloc=True, errors=errors,
+                   trailing_inputs=deposits)
     image = bundle(routes, **options)
     report = check_bundle(routes, image, **options)
-    init, wind_down, change = report["handlers"]
+    handlers = {tuple(handler["selectors"]): handler for handler in report["handlers"]}
+    assert set(handlers) == {(2,), (5,), (6,), (8, 24), (14,), (16,), (22,)}
+    assert all(not handler["sites"] for tags, handler in handlers.items() if tags != (5,))
+    init = handlers[5,]
     clear, = init["sites"]
-    assert init["selectors"] == [5] and change["selectors"] == [22]
     assert (clear["kind"], clear["account"], clear["header"]) == ("clear", "portfolio", 72)
-    assert not change["sites"] and wind_down["selectors"] == [14] and not wind_down["sites"]
-    assert report["elf_sha256"] == ROOTBIT_SHA, report["elf_sha256"]
+    assert report["elf_sha256"] == ROOTBIT_SHA, (len(image), report["elf_sha256"])
     print(f"Rootbit {len(image)} bytes, SHA256 {ROOTBIT_SHA}, linked tail clear checked")
     return image
 
@@ -185,8 +203,8 @@ def cases(dex, pfl, owner, other, ctx, pid):
     yield market_trial("rollback market on wrong trader", calls=[down, wrong], fail=1)
 
 
-def replay(name, calls, failure, initial, pid, wallets, payer, pfl, images):
-    create = initial[pfl] is None
+def replay(name, calls, failure, initial, pid, wallets, payer, pfl, images, *, gap=None):
+    create = pfl in initial and initial[pfl] is None
     instructions = []
     if create:
         instructions.append(create_account(dict(from_pubkey=payer, to_pubkey=pfl,
@@ -209,7 +227,7 @@ def replay(name, calls, failure, initial, pid, wallets, payer, pfl, images):
         watched = set(initial) | {k for call in calls for k in call.keys}
         start = {k: vm.get_account(k) for k in watched}
         created = (pfl, Account(DEPOSIT, bytes(904), pid)) if create else None
-        index, after = expected(calls, start, pid, SLOT, created)
+        index, after, expected_events, expected_transfers = expected(calls, start, pid, SLOT, created)
         assert index == failure, (name, index, failure)
         if tx is None:
             tx = Transaction.new_signed_with_payer(instructions, payer,
@@ -223,26 +241,37 @@ def replay(name, calls, failure, initial, pid, wallets, payer, pfl, images):
         if failed:
             assert isinstance(err, TransactionErrorInstructionError), (name, err)
             assert err.index == failure, (name, err)
-        # Log the explicit observability gap. A late rejection retains events
-        # from earlier calls in transaction logs even while reverting state.
         events = [line for line in meta.logs() if line.startswith("Program log:")]
-        expected_events = []
-        if program_kind == "Lean":
-            completed = len(calls) if not failed else failure - int(create)
-            for c in calls[:completed]:
-                tag = c.data[0]
-                last = int.from_bytes(start[c.keys[0]].data[288:296], "little") if tag == 14 else 0
-                expected_events.append(f"Program log: {tag:#x}, {SLOT:#x}, {last:#x}, 0x0, 0x0")
-        assert events == expected_events, (name, events, expected_events)
+        assert events == expected_events, (name, program_kind, events, expected_events)
+        keys = tx.message.account_keys
+        transfers = []
+        for outer, inner in enumerate(meta.inner_instructions()):
+            for entry in inner:
+                ins = entry.instruction()
+                assert entry.stack_height() == 2, (name, entry)
+                transfers.append((outer, keys[ins.program_id_index],
+                                  tuple(keys[i] for i in ins.accounts), bytes(ins.data)))
+        assert transfers == expected_transfers, (name, program_kind, transfers, expected_transfers)
         for key, account in after.items():
             observed = vm.get_account(key)
             assert observed == account, (name, key, observed, account)
         spent = DEPOSIT if create and not failed else 0
         assert vm.get_account(payer).lamports == 10**9 - spent - meta.fee(), name
-        assert not any(meta.inner_instructions()), name
         receipts.append((meta.fee(), err, meta.return_data(), meta.compute_units_consumed()))
     rootbit, lean = receipts
-    assert rootbit[:3] == lean[:3], (name, rootbit, lean)
+    if gap is not None:
+        # The compiler refuses to forward a read-only account as writable.
+        # Lean reaches the VM's CPI checks instead. Assert both exact statuses.
+        # An absent fixed record also fails the length check before ownership.
+        root_status, lean_status = {
+            "readonly": (InstructionErrorCustom(4), InstructionErrorFieldless.PrivilegeEscalation),
+            "absent": (InstructionErrorFieldless.InvalidAccountData, InstructionErrorFieldless.IllegalOwner),
+        }[gap]
+        assert rootbit[1] == TransactionErrorInstructionError(0, root_status), (name, rootbit)
+        assert lean[1] == TransactionErrorInstructionError(0, lean_status), (name, lean)
+        assert (rootbit[0], rootbit[2]) == (lean[0], lean[2]), (name, rootbit, lean)
+    else:
+        assert rootbit[:3] == lean[:3], (name, rootbit, lean)
     return rootbit[3], lean[3]
 
 
@@ -252,23 +281,33 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--lean-elf", type=Path, required=True)
     args = parser.parse_args()
+    check_invariants()
     images = [compile_core(), reference(args.lean_elf)]
     wallets = {k.pubkey(): k for k in (Keypair() for _ in range(6))}
     payer, dex, pfl, owner, other, ctx = wallets
     program = Pubkey.new_unique()
     commits = rejects = 0
     print("Successful transactions, CU by implementation (Rootbit, Lean)")
-    for name, calls, fail, state in cases(dex, pfl, owner, other, ctx, program):
+    histories = list(cases(dex, pfl, owner, other, ctx, program))
+    histories.extend(market_cases(dex, pfl, owner, other, ctx, program, DEPOSIT, SLOT))
+    for name, calls, fail, state in histories:
         observations = replay(name, calls, fail, state, program, wallets, payer, pfl, images)
         if fail is None:
             commits += 1
             print(name, *observations)
         else:
             rejects += 1
-    assert (commits, rejects) == (12, 59)
+    assert (commits, rejects) == (50, 151), (commits, rejects)
     print(f"{commits} commits, {rejects} rollbacks against the independent acceptance/state model")
     print("Lean Core 54c7ebe matched outcomes, accounts, fees, return data and errors in this sample")
-    print("Open difference: Lean logs successful operations and Rootbit does not")
+    print("Exact application logs and SPL transfer instructions matched, including rollback traces")
+    gaps = list(error_gaps(histories))
+    assert sorted(row[0] for row in gaps) == ["absent"] * 10 + ["readonly"] * 6
+    for gap, name, calls, state in gaps:
+        replay(name, calls, 0, state, program, wallets, payer, pfl, images, gap=gap)
+    print("Separate differences: six read-only transfer accounts reject with Rootbit Custom(4) "
+          "versus Lean PrivilegeEscalation. Ten absent fixed records reject with Rootbit "
+          "InvalidAccountData versus Lean IllegalOwner. No CPI transfer, event or account change.")
 
 
 if __name__ == "__main__":
