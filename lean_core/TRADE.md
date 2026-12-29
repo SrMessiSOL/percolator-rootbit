@@ -1,5 +1,9 @@
 # Direct trade over zero, one and two markets
 
+This page describes the historical control. The [integrated build](INTEGRATED.md)
+uses `trade_book.root` for up to sixteen markets. It checks all three of
+the historical trade exclusions as successes against Lean.
+
 ## Expected behavior
 
 The [pinned trade](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Impl/Trade.lean)

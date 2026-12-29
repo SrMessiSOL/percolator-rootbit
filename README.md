@@ -2,24 +2,28 @@
 
 ## Active port from Lean
 
-[Lean Core](lean_core/README.md) is the active reference. The new Rootbit
-program implements **17 of the pinned Core's 23 selectors (73.91%)**
-in the tested domain, plus a [partial direct trade](lean_core/TRADE.md).
-Counting the partial route gives **18/23 (78.26%)** with a successful
-signed replay. This counts selectors, not engineering effort or formal
-equivalence. The latest additions cover zero-market checks and two-market
-direct trades for settled, symmetric pairs at the mark without fees.
-[Liquidation and recovery](lean_core/LIQUIDATION.md) and
-[refresh](lean_core/PRICE_REFRESH.md) cover up to eight markets.
-Takeover and trading with a matcher remain separate operations.
+The [integrated Core program](lean_core/INTEGRATED.md) implements all
+**23 selectors** of [Lean Core revision 54c7ebe](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Program.lean)
+in a single experimental Rootbit ELF. This is selector coverage within one
+program. It does not establish complete semantic equivalence, coverage of
+other Percolator programs or readiness for deployment.
 
-In 869 signed local transactions, 830 strict matches cover account
-bytes, error codes, fees, return data, application logs, SPL transfers
-and rollback against the original Core ELF. A separate set of 36
-rejections still differs on the exact error code. Another three trading
-histories succeed on Lean while Rootbit rejects them. An independent account model
-and [conservation checks](lean_core/MARKET.md) supplement these fixtures.
-This is an experimental subset. No Lean proof transfers to Rootbit.
+Run [integrated.py](lean_core/integrated.py) with the pinned compiler. The
+replay includes [DEX creation](lean_core/INIT_DEX.md), [takeover](lean_core/TAKEOVER.md),
+[matcher CPI](lean_core/MATCHER.md), both closures and direct trading with
+up to 16 market accounts and eight positions per portfolio. All 869
+historical comparison cases match, including the previous 36 error
+differences and three trade exclusions. Additional suites cover settlement,
+fees, side cuts, mixed histories and rollback.
+
+The [matcher scaling suite](lean_core/MATCHER_SCALE.md) varies the
+number of markets and active orders independently in 760 signed v0
+transactions. CI replays these, the 167 earlier matcher cases and the
+84-transaction economic history against Lean and the previous Rootbit
+ELF. The report labels the 17 oversized legacy fixtures separately.
+
+The [18-selector baseline](lean_core/README.md) remains independently
+reproducible. Its measurements and exclusions apply to the historical image.
 
 ## Frozen Rust V16 benchmark
 

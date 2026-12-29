@@ -1,0 +1,79 @@
+name: Integrated Lean Core replay
+on:
+  push:
+    branches: [develop, experiment/lean-core-complete]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 7159c2dcf87ed3c444433e44cd09cdfb584a586b
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: 7e89ef30fc145c05bf813ab591c0c40cfb3e4e16
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned VM and solver
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Reproduce the previous ELF using the unchanged compiler defaults
+        working-directory: control/lean_core
+        run: |
+          python -I - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          import integrated
+          Path(os.environ["RUNNER_TEMP"], "baseline.elf").write_bytes(integrated.build())
+          PY
+      - name: Link and check Core against Lean and the previous Rootbit build
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/integrated.py --output "$RUNNER_TEMP/core-rootbit.elf" \
+            --baseline "$RUNNER_TEMP/baseline.elf" --costs "$RUNNER_TEMP/costs.csv" | tee "$RUNNER_TEMP/linked.txt"
+          cat "$RUNNER_TEMP/linked.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Rebuild from source and require byte identity
+        working-directory: port/lean_core
+        run: |
+          python -I - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          import integrated
+          routes, options = integrated.plan()
+          expected = Path(os.environ["RUNNER_TEMP"], "core-rootbit.elf").read_bytes()
+          if integrated.check.bundle(routes, **options) != expected:
+              raise SystemExit("different integrated ELF")
+          PY
+      - name: Check isolated CPI fixtures
+        run: |
+          python -I port/tests/test_init_dex.py
+          python -I port/tests/test_matcher.py
+          python -I port/tests/test_matcher_slots.py --image "$RUNNER_TEMP/core-rootbit.elf"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lean-integrated-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/linked.txt
+            ${{ runner.temp }}/costs.csv
+            ${{ runner.temp }}/core-rootbit.elf
+          if-no-files-found: error

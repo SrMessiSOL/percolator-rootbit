@@ -1,5 +1,9 @@
 # Lean Core markets and portfolios
 
+**Current build** — [23 selectors in one executable](INTEGRATED.md).
+The rest of this page documents the earlier 18-selector control, its
+compiler pin and historical exclusions retained by `check.py`.
+
 Research prototype. No deployment or production use. This directory starts a
 fresh implementation of the [Lean Core interface](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Program.lean).
 Keep the Rust V16 programs and measurements as independent, frozen controls.

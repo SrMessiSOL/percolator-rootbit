@@ -1,0 +1,29 @@
+program init_dex
+checked integers
+input tag:u8 allow_freeze:u8
+account dex mut signer owned magic:u32 vault_bump:u8 decimals:u8 consent:u8 reserved:u8 quote:pubkey vault_address:pubkey serial:u64
+account payer mut signer
+account mint mint_header:opaque44 decimals:u8 ready:u8 freeze_tag:u32 freeze_authority:pubkey
+account vault mut
+callee classic "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee system "11111111111111111111111111111111"
+pda vault = ["dvlt", dex.key]
+require dex.magic == 0 else 33
+require tag == 0 else 50
+require allow_freeze <= 1 else 50
+require mint.ready == 1 else 32
+if allow_freeze == 0
+    require mint.freeze_tag == 0 else 32
+end
+let slot:u64 = clock_slot()
+dex.magic = 1480934480
+dex.vault_bump = bump_of(vault)
+dex.decimals = mint.decimals
+dex.consent = allow_freeze
+dex.reserved = 0
+dex.quote = mint.key
+dex.vault_address = vault.key
+dex.serial = 1
+create_pda(payer, vault, system, classic, mint, vault)
+log64(0, slot, 0, 0, 0)
+accept

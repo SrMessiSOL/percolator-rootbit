@@ -152,7 +152,7 @@ def trade_cases(dex, market, bid, buyer, seller, pid, balance, now):
                 updates=matchers)
 
 
-def trade_limits(images, wallets, program, balance, now):
+def trade_limits(images, wallets, program, balance, now, *, supported=()):
     """Pin known differences without mixing them into successful coverage."""
     from solders.instruction import AccountMeta, Instruction
     from solders.litesvm import LiteSVM
@@ -186,6 +186,7 @@ def trade_limits(images, wallets, program, balance, now):
         ("side cut", close, edit(positioned, market, 328, 999), InstructionErrorCustom(201)),
     ]
     for name, call, initial, error in cases:
+        receipts = []
         accounts = [AccountMeta(k, k in call.signed, k in call.writable) for k in call.keys]
         ix = Instruction(program, call.data, accounts)
         tx = None
@@ -201,12 +202,12 @@ def trade_limits(images, wallets, program, balance, now):
                 tx = Transaction.new_signed_with_payer([ix], payer, signers, vm.latest_blockhash())
             result = vm.send_transaction(tx)
             failed = isinstance(result, FailedTransactionMetadata)
-            assert failed == rootbit, (name, rootbit, result)
+            assert failed == (rootbit and name not in supported), (name, rootbit, result)
             meta = result.meta() if failed else result
             assert not any(meta.inner_instructions())
             assert not any(line.startswith("Program log:") for line in meta.logs())
             assert vm.get_balance(payer) == 10**9 - meta.fee()
-            if rootbit:
+            if failed:
                 assert result.err() == TransactionErrorInstructionError(0, error), (name, result.err())
                 assert all(vm.get_account(key) == account for key, account in initial.items())
             else:
@@ -214,4 +215,11 @@ def trade_limits(images, wallets, program, balance, now):
                 if other in initial:
                     assert vm.get_account(other) != extra
                     assert vm.get_account(third) != all_markets[third]
-    print("Separate unsupported trade histories, Lean accepts and Rootbit rolls back", len(cases))
+                receipts.append((meta.fee(), meta.return_data(), [vm.get_account(k) for k in initial]))
+        if name in supported:
+            assert receipts[0] == receipts[1], name
+    assert set(supported) <= {name for name, *_ in cases}
+    if len(cases) == len(supported):
+        print("The three former trade exclusions now match Lean.")
+    else:
+        print("Separate unsupported trade histories, Lean accepts and Rootbit rolls back", len(cases)-len(supported))

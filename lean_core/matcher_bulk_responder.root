@@ -1,0 +1,36 @@
+# Test callee for variable-length requests. Quote the mark, or an explicit
+# quantity for partial fills. The final two words belong to the test callee.
+program quote_many
+checked integers
+input opcode:u8 count:u8 unused:u16 reserved:u32 nonce:u64
+account context mut owned prefix header:u64 seq:u64
+account maker
+account instructions pinned "Sysvar1nstructions1111111111111111111111111"
+require opcode == 2 else 81
+require maker.is_writable == 0 else 82
+require maker.is_signer == 0 else 83
+require context.is_signer == 0 else 84
+require instructions.is_writable == 0 else 85
+require instructions.is_signer == 0 else 86
+require count <= 8 else 87
+require wire_len() == 16 + u64(count) * 48 else 88
+let partial:u64 = load64(context, 144)
+let missing:u64 = load64(context, 152)
+context.header = 1413829197
+context.seq = nonce
+for i in 0..8
+    if i < u64(count)
+        let at:u64 = 16 + i * 48
+        let mark:u64 = wire64(at + 24)
+        var qty:u64 = wire64(at + 16)
+        if partial > 0
+            qty = partial
+        end
+        if missing == i + 1
+            qty = 0
+        end
+        store64(tail(context), i * 16, mark)
+        store64(tail(context), i * 16 + 8, qty)
+    end
+done
+accept

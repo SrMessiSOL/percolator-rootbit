@@ -90,6 +90,9 @@ def expected(calls, start, pid, slot, created=None):
         elif tag == 12:
             from liquidation_model import liquidate
             transition = liquidate(call, state, pid, writable, slot)
+        elif tag == 15:
+            from takeover_model import takeover
+            transition = takeover(call, state, pid, signed, writable, slot)
         elif tag == 16:
             transition = market_model.resolve(call, state, pid, writable, slot)
         elif tag in (13, 17):
