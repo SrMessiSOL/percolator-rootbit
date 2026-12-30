@@ -1,0 +1,18 @@
+{
+  "program": "set_matcher",
+  "roles": {
+    "pfl": "portfolio",
+    "owner": "authority",
+    "ctx": "context"
+  },
+  "fields": {
+    "dex": "exchange",
+    "owner": "trader",
+    "matcherCtx": "matcher"
+  },
+  "tail": "state",
+  "alias_symbol": "PErr.aliasedAccounts",
+  "alias_code": 109,
+  "instruction_error": 30,
+  "rent_error": 31
+}

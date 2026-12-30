@@ -6,6 +6,7 @@ from check import (Account, AccountMeta, FailedTransactionMetadata, Instruction,
                    LiteSVM, Pubkey, SLOT, Transaction, create_account)
 from matcher_cases import IX, responder
 from history_promises import check_snapshot, self_check
+from cpi_receipts import reconcile
 from scale.matrix.lean_init import TOKEN, SYSTEM, trace
 
 CAPITAL = 10_000
@@ -64,6 +65,7 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
     receipts = []
     covered = set()
     audited = []
+    cpi_audited = []
     budget_rows = []
     self_check()
 
@@ -92,7 +94,9 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
             audited.append(check_snapshot(after, program=program, dex=dex, vault=vault,
                                           mint=mint, token=TOKEN))
             logs = [s for s in meta.logs() if s.startswith("Program log:")]
-            rows.append((after, err, meta.fee(), logs, trace(tx, meta), meta.return_data(), meta.compute_units_consumed()))
+            calls = trace(tx, meta)
+            cpi_audited.append(reconcile(before, after, calls, token=TOKEN, mint=mint, failed=failed))
+            rows.append((after, err, meta.fee(), logs, calls, meta.return_data(), meta.compute_units_consumed()))
         for row in rows[1:]:
             assert rows[0][:-1] == row[:-1], (name, rows[0][1], row[1])
         if budget_checks and name in ("match three markets", "refresh both owners", "close positions"):
@@ -256,6 +260,11 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
     assert peaks[0] >= 3 and peaks[1] >= 3 and peaks[2] >= 6 and peaks[3] > 0, peaks
     print(f"Independent history promises checked on {len(audited)} bank snapshots; "
           f"peak markets, portfolios, places and recorded money: {peaks}", flush=True)
+    assert len(cpi_audited) == len(audited)
+    transfers, initializations, rollbacks = tuple(map(sum, zip(*cpi_audited, strict=True)))
+    assert transfers > 0 and initializations == len(banks) and rollbacks == 3 * len(banks)
+    print(f"Independent CPI receipts: {transfers} checked transfers, {initializations} initializations, "
+          f"{rollbacks} token rollbacks across {len(cpi_audited)} snapshots", flush=True)
     if budget_checks:
         assert len(budget_rows) == 9
         print("Separate compute-ceiling replays (Lean, Rootbit, previous if supplied):")

@@ -35,6 +35,24 @@ jobs:
           python-version: '3.13'
       - name: Install pinned VM and solver
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: 54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd
+          path: lean-reference
+          persist-credentials: false
+      - name: Generate Rootbit source from the pinned Lean DSL
+        run: |
+          set -euo pipefail
+          test "$(git -C lean-reference rev-parse HEAD)" = 54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/SetMatcher.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-profile.json -o "$RUNNER_TEMP/generated-set-matcher.root"
+          cmp "$RUNNER_TEMP/generated-set-matcher.root" port/lean_core/set_matcher.root
+          python -I port/tests/test_port_cli.py "$RUNNER_TEMP/generated-synthetic.root"
+          python -I port/lean_core/cpi_receipts.py
+          echo 'Generated Lean handler equals the checked-in source byte for byte; CPI model obligations discharged.' >> "$GITHUB_STEP_SUMMARY"
       - name: Reproduce the previous ELF using the unchanged compiler defaults
         working-directory: control/lean_core
         run: |
@@ -83,6 +101,9 @@ jobs:
           test "$(git -C canonical rev-parse HEAD)" = 6167fde2b7ed0e6f98ee5539443c8be95abd6460
           python -m pip install --no-deps --only-binary=':all:' --require-hashes -r canonical/tools/security/z3.lock -r canonical/tools/security/litesvm.lock
           mkdir "$RUNNER_TEMP/canonical-report"
+          python canonical/rootbit.py build "$RUNNER_TEMP/generated-synthetic.root" -o "$RUNNER_TEMP/canonical-report/synthetic-port.so"
+          cp "$RUNNER_TEMP/generated-set-matcher.root" "$RUNNER_TEMP/canonical-report/"
+          python canonical/rootbit.py certify canonical/scale/promises/decision.promise > "$RUNNER_TEMP/canonical-report/decision-certification.json"
           cp "$RUNNER_TEMP/core-rootbit.elf" "$RUNNER_TEMP/canonical-report/core.elf"
           python -I canonical/scale/matrix/field_core.py port "$RUNNER_TEMP/canonical-report" | tee "$RUNNER_TEMP/canonical-report/canonical-core.md"
           cat "$RUNNER_TEMP/canonical-report/canonical-core.md" >> "$GITHUB_STEP_SUMMARY"
