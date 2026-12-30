@@ -104,3 +104,34 @@ def emit_transaction_invoke(contract,bind):
         expr=str(value["literal"]) if "literal" in value else operand(value["ref"],kind)
         data.append(f"{'pubkey' if kind=='pubkey_ptr' else kind}({expr})")
     return f"invoke({program}, ["+", ".join(metas)+"], ["+", ".join(data)+"])"
+
+
+def emit_positional_invoke(contract, roles, scalar_bind=None):
+    """Emit normal Rootbit invoke from conditional source account origins.
+
+    roles maps *loader indices* to declared Rootbit account names. Scalar
+    expressions must still come from a typed resolver, unless literal.
+    This is not the generation of a complete handler or a proof of CPI.
+    """
+    origins=contract.get("account_origins",{})
+    require(origins.get("status")=="conditional","unresolved loader positions")
+    require(not contract["signer_seeds"],"PDA seed lowering not implemented")
+    require(isinstance(roles,dict) and len(set(roles.values()))==len(roles),"ambiguous layout roles")
+    def role(origin):
+        require(origin is not None and origin["account_index"] in roles,"missing layout role")
+        return roles[origin["account_index"]]
+    bindings=[(contract["program"],"account",role(origins["program"]))]
+    for meta,origin in zip(contract["metas"],origins["metas"],strict=True):
+        bindings.append((meta["account"],"account",role(origin)))
+    for key in origins["key_pointers"]:
+        require(key["section"]=="payload","unsupported seed pointer")
+        expr=contract["payload"][key["operand"]]
+        bindings.append((expr["ref"],expr["kind"],role(key["origin"])+".key"))
+    def bind(ref,kind):
+        values={v for r,k,v in bindings if r==ref and k==kind}
+        require(len(values)<=1,"ambiguous operand provenance")
+        if values:return next(iter(values))
+        if kind in ("u64","u8") and scalar_bind is not None:
+            return scalar_bind(ref,kind)
+        return None
+    return emit_transaction_invoke(contract,bind)

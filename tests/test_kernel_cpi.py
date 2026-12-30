@@ -10,10 +10,11 @@ def main():
     folder=Path(sys.argv[1])
     compiler=Path(sys.argv[2]).resolve()
     commit=subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()
-    assert commit=="af0316ba1d80df97d455b3c9344eaaa52acde3cd"
+    assert commit=="bf5602b552c25ff3e4c10f2fd466f21c325be93e"
     port=Path(__file__).resolve().parents[1]
     sys.path[:0]=[str(port/"tools"),str(compiler)]
-    from kernel_cpi import CpiContracts,emit_transaction_invoke,TOKEN
+    from kernel_cpi import CpiContracts,emit_transaction_invoke,emit_positional_invoke,TOKEN
+    from kernel_accounts import bind_account_origins
     from rb import ir
     from rb.compiler import compile_program
     from rb.semantics import analyze
@@ -29,6 +30,29 @@ def main():
         assert [(m["writable"],m["signer"]) for m in c["metas"]]==[
             (True,"none"),(False,"none"),(True,"none"),(False,"pda" if c["signer_seeds"] else "transaction")]
         assert [p["kind"] for p in c["payload"]]==["u8","u64","u8"] and c["payload"][0]["literal"]==12
+    # Positional bindings derived from the actual DAG, not the selector.
+    for entry in entries:
+        for c in entry["cpi_contracts"]:
+            origins=c["account_origins"]
+            assert origins["status"]=="conditional" and not origins["machine_certified"],origins
+            tag=entry["selector"]
+            program=origins["program"]["account_index"]
+            roles=[m["account_index"] for m in origins["metas"]]
+            key_origins=[k["origin"]["account_index"] for k in origins["key_pointers"]]
+            if tag==0: assert (program,roles,key_origins)==(4,[3,2],[3])
+            elif c["signer_seeds"]:
+                assert (program,roles,key_origins)==(6,[5,4,3,5],[0])
+                assert origins["repeated_meta_roles"]==[{"role":3,"same_as":0}]
+            else: assert (program,roles,key_origins)==(6,[3,4,5,2],[])
+            print("Source CPI positions",tag,program,roles,key_origins,origins["repeated_meta_roles"])
+    # Removing a cursor's immediately preceding nonduplicate check must
+    # leave the downstream bindings unresolved, rather than infer positions
+    # from account variable names or CPI argument order.
+    modified=deepcopy(bytag[6])
+    modified["steps"]=[r for r in modified["steps"] if not (r.get("callee")=="LeanSVM.AccountView.requireNonDup" and r["id"]=="v3")]
+    bind_account_origins(graph,modified)
+    assert modified["cpi_contracts"][0]["account_origins"]["status"]=="unresolved"
+
     # Independent binding fixtures: actual importer descriptions, not
     # Percolator's concrete account/data binding. Validate with unified compiler.
     def fixture(contract,values,prefix,expected):
@@ -68,6 +92,29 @@ callee spl "{TOKEN}"
     values=[(c["program"],"account","spl"),(c["metas"][0]["account"],"account","destination"),
             (c["metas"][1]["account"],"account","mint"),(c["payload"][1]["ref"],"pubkey_ptr","beneficiary.key")]
     init_image=fixture(c,values,prefix,"invoke(spl, [write(destination), read(mint)], [u8(18), pubkey(beneficiary.key)])")
+    # Init has no unresolved scalar operands: lower its actual positional
+    # key origin (destination's own key) to ordinary Rootbit without
+    # binding any source argument by hand. This fixture only invokes CPI;
+    # it is not the whole application entry.
+    stmt=emit_positional_invoke(c,{i:f"slot{i}" for i in range(5)})
+    assert stmt=="invoke(slot4, [write(slot3), read(slot2)], [u8(18), pubkey(slot3.key)])",stmt
+    positional=f"""program positional_init
+checked integers
+input tag:u8
+account slot0
+account slot1
+account slot2
+account slot3 mut
+callee slot4 "{TOKEN}"
+{stmt}
+accept
+"""
+    assert len(analyze(positional).invocations)==1
+    positional_image=compile_program(ir.encode(positional))[0]
+    # Transfer account roles lower, but amount/decimals cannot be guessed.
+    try:emit_positional_invoke(bytag[6]["cpi_contracts"][0],{i:f"slot{i}" for i in range(7)})
+    except ValueError as exc:assert "unresolved CPI operand" in str(exc)
+    else:raise AssertionError("unresolved source scalar accepted")
     try:
         emit_transaction_invoke(bytag[7]["cpi_contracts"][0],lambda *_:None)
     except ValueError as exc: assert "PDA seed lowering" in str(exc)
@@ -84,10 +131,10 @@ callee spl "{TOKEN}"
     try: CpiContracts(graph).collect(strip(deepcopy(bytag[6]["steps"])))
     except ValueError as exc: assert "earlier check" in str(exc)
     else: raise AssertionError("missing check accepted")
-    replay(transfer_image,init_image,TOKEN)
+    replay(transfer_image,init_image,TOKEN,positional_image)
     print("Eight actual CPI descriptors, two independent resolved invoke builds; missing check and unresolved PDA rejected.")
     print("No Core CPI machine semantics certified.")
-def replay(transfer_image,init_image,token_id):
+def replay(transfer_image,init_image,token_id,positional_image):
     """Independent signed local bank receipts and state; no network or real funds."""
     from struct import pack,unpack_from
     from solders.account import Account
@@ -153,5 +200,19 @@ def replay(transfer_image,init_image,token_id):
     assert isinstance(got,FailedTransactionMetadata),str(got)
     assert vm.get_account(uninit)==original
     print("Initialization fixture: exact receipt, resulting account bytes and failed-mint rollback.")
+    # Replay actual source positions in a separate minimal invocation ELF,
+    # including destination-key-as-owner (not an independently supplied key).
+    pid3=Pubkey.new_unique();vm.add_program(pid3,positional_image)
+    filler0,filler1=Pubkey.new_unique(),Pubkey.new_unique()
+    vm.set_account(filler0,Account(10**7,b"",Pubkey.default()))
+    vm.set_account(filler1,Account(10**7,b"",Pubkey.default()))
+    vm.set_account(uninit,original);vm.set_account(mint,Account(10**7,mint_data,spl))
+    ix=Instruction(pid3,b"\x00",[AccountMeta(filler0,False,False),AccountMeta(filler1,False,False),
+                   AccountMeta(mint,False,False),AccountMeta(uninit,False,True),AccountMeta(spl,False,False)])
+    tx,got=send([ix],[payer])
+    assert not isinstance(got,FailedTransactionMetadata),str(got)
+    check_receipt(tx,got,[uninit,mint],b"\x12"+bytes(uninit))
+    assert vm.get_account(uninit).data==token_data(uninit,0)
+    print("Position-derived Init CPI fixture: actual ordered roles, owner key and state matched.")
 
 if __name__=="__main__":main()

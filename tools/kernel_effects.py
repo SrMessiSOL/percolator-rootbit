@@ -139,8 +139,10 @@ def plan(graph, selector=None):
     require(len(ids)==len(set(ids)),"duplicate selector")
     chosen=ids if selector is None else [selector]
     from kernel_cpi import contracts
+    from kernel_accounts import bind_account_origins
     entries=[lower.lower_effects(i) for i in chosen]
     for row in entries:
         row["cpi_contracts"]=contracts(graph,row)
+        bind_account_origins(graph,row)
     return {"schema":1,"source":"lean-kernel-dag","entries":entries,
             "executable_lowering":False,"cpi_certified":False}
