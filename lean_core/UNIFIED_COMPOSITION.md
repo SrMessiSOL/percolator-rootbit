@@ -1,6 +1,6 @@
 # Composed verification and positional CPI lowering
 
-Compiler pin: bf5602b552c25ff3e4c10f2fd466f21c325be93e, descended from the unified #125 compiler and
+Compiler pin: b153d3b772727ef245897a57ee32914866ba25b9, descended from the unified #125 compiler and
 [composition #126](https://github.com/SrMessiSOL/rootbit/pull/126).
 The historical baselines and expected full-ELF hash remain unchanged
 on purpose. If a new compiler produces different bytes, the old
@@ -34,3 +34,7 @@ timeout), the prior standalone controls, the independent scalar importer
 fixtures, direct CPI position checks and integrated replay. A failed or
 timed-out job grants no new certificate. No application logic changed.
 No production deployment or universal CPI theorem is implied.
+
+## First composition result
+
+On bf5602b552c25ff3e4c10f2fd466f21c325be93e, [33 compiler tests](https://github.com/SrMessiSOL/rootbit/actions/runs/52859286332), [CPI origins](https://github.com/SrMessiSOL/percolator-rootbit/actions/runs/52859984691), [linked 14](https://github.com/SrMessiSOL/percolator-rootbit/actions/runs/52859984893), [linked 22](https://github.com/SrMessiSOL/percolator-rootbit/actions/runs/52859984771) and [integrated replay](https://github.com/SrMessiSOL/percolator-rootbit/actions/runs/52859984693) passed. The exact 273144-byte candidate hash remained e813edca29272d99c02fe42fba936bb981dbe5f04ffe51908a4f18b64fd401d8, 174141 CU in 84 transactions vs 211538 Lean. [Resolve](https://github.com/SrMessiSOL/percolator-rootbit/actions/runs/52859984827) standalone passed all four claims (570 exits); linked OnlyIf exit 96 timed out. The next generic admission-predicate partition splits conjunctions rather than extending the solver timeout. New pin tests must pass independently.

@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-PIN = "bf5602b552c25ff3e4c10f2fd466f21c325be93e"
+PIN = "b153d3b772727ef245897a57ee32914866ba25b9"
 FIELD_SHA = "e813edca29272d99c02fe42fba936bb981dbe5f04ffe51908a4f18b64fd401d8"
 
 def main():
