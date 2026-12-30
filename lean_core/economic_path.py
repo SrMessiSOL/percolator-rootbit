@@ -4,6 +4,7 @@ from struct import pack, pack_into, unpack_from
 from check import (Account, AccountMeta, FailedTransactionMetadata, Instruction, Keypair,
                    LiteSVM, Pubkey, SLOT, Transaction, create_account)
 from matcher_cases import IX, responder
+from history_promises import check_snapshot, self_check
 from scale.matrix.lean_init import TOKEN, SYSTEM, trace
 
 CAPITAL = 10_000
@@ -61,6 +62,8 @@ def economic_path(image, lean, *, baseline=None, costs=None):
 
     receipts = []
     covered = set()
+    audited = []
+    self_check()
 
     def submit(name, instructions, failure=None):
         required = {a.pubkey for ix in instructions for a in ix.accounts if a.is_signer}
@@ -82,6 +85,8 @@ def economic_path(image, lean, *, baseline=None, costs=None):
                 assert err.index == failure and after == {**before, payer: after[payer]}, (name, err)
             tokens = sum(amount(vm, k, 64) for k in (source, destination, vault))
             assert tokens == issued, (name, tokens)
+            audited.append(check_snapshot(after, program=program, dex=dex, vault=vault,
+                                          mint=mint, token=TOKEN))
             logs = [s for s in meta.logs() if s.startswith("Program log:")]
             rows.append((after, err, meta.fee(), logs, trace(tx, meta), meta.return_data(), meta.compute_units_consumed()))
         for row in rows[1:]:
@@ -202,4 +207,9 @@ def economic_path(image, lean, *, baseline=None, costs=None):
         assert amount(vm, source, 64) == CAPITAL + 403
         assert amount(vm, destination, 64) == CAPITAL - 403
     assert len(receipts) == 84
+    assert len(audited) == len(receipts) * len(banks)
+    peaks = tuple(map(max, zip(*audited, strict=True)))
+    assert peaks[0] >= 3 and peaks[1] >= 3 and peaks[2] >= 6 and peaks[3] > 0, peaks
+    print(f"Independent history promises checked on {len(audited)} bank snapshots; "
+          f"peak markets, portfolios, places and recorded money: {peaks}", flush=True)
     return receipts, covered
