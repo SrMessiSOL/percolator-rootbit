@@ -8,7 +8,7 @@ from struct import pack,unpack
 import sys
 
 MAX = (1<<64)-1
-PIN = "4b7d8c60bcc6a8b56e73245a1b83bfea3b73f582"
+PIN = "28db0ad7e42b22e3c2ea888ab9921789070fb687"
 EXPECTED = {
     7: "(x + 1) % (18446744073709551615 + 1)",
     19: "x - 7 if x >= 7 else 18446744073709551615 - (7 - x) + 1",

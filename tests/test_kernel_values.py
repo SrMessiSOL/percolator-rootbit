@@ -26,7 +26,7 @@ def main():
 
     compiler=Path(sys.argv[2]).resolve()
     sys.path.insert(0,str(compiler))
-    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()=="4b7d8c60bcc6a8b56e73245a1b83bfea3b73f582"
+    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()=="28db0ad7e42b22e3c2ea888ab9921789070fb687"
     from rb import ir
     from rb.compiler import compile_program
     from rb.semantics import analyze

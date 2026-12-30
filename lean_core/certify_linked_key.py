@@ -12,7 +12,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-PIN="4b7d8c60bcc6a8b56e73245a1b83bfea3b73f582"
+PIN="28db0ad7e42b22e3c2ea888ab9921789070fb687"
 FIELD_SHA="e813edca29272d99c02fe42fba936bb981dbe5f04ffe51908a4f18b64fd401d8"
 SIZES=((0,0),(3,19),(128,1))
 
