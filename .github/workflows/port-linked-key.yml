@@ -1,0 +1,56 @@
+name: Linked Core key ELF promise
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'lean_core/certify_linked_key.py'
+      - 'lean_core/port-promises.json'
+      - 'lean_core/set_matcher.root'
+      - 'tools/port_cli.py'
+      - '.github/workflows/port-linked-key.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: bd98a75ae0b75ef76ed8fdad876588b56b3e123e
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: 54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Generate actual Lean handler and certify the exact linked Core ELF
+        run: |
+          set -euo pipefail
+          test "$(git -C lean-reference rev-parse HEAD)" = 54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/SetMatcher.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-profile.json -o "$RUNNER_TEMP/generated-set-matcher.root"
+          cmp "$RUNNER_TEMP/generated-set-matcher.root" port/lean_core/set_matcher.root
+          python -I port/lean_core/certify_linked_key.py rootbit "$RUNNER_TEMP/generated-set-matcher.root" "$RUNNER_TEMP/linked-key-elf" | tee "$RUNNER_TEMP/linked-key-elf-summary.txt"
+          cat "$RUNNER_TEMP/linked-key-elf-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: linked-key-elf-${{ github.sha }}
+          path: ${{ runner.temp }}/linked-key-elf/
+          if-no-files-found: error
