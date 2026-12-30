@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: d5fde276647d2d41e2f6dca5c4a1a1c1fd4c6071
+          ref: af0316ba1d80df97d455b3c9344eaaa52acde3cd
           path: unified
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0

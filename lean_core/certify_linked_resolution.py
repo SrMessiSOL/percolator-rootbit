@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-PIN="64e3900cbc940c45aec003699aff72ace5b70b6b"
+PIN="af0316ba1d80df97d455b3c9344eaaa52acde3cd"
 FIELD_SHA="e813edca29272d99c02fe42fba936bb981dbe5f04ffe51908a4f18b64fd401d8"
 MAX=2**64-1
 
