@@ -219,7 +219,8 @@ def main():
         check.run_sample([image, reference], strict=True, limits=trading)
     print("\n## Signed successful histories" + out.getvalue().split("## Signed successful histories")[-1])
     history = []
-    receipts, covered = economic_path(image, reference, baseline=baseline, costs=history)
+    receipts, covered = economic_path(image, reference, baseline=baseline, costs=history,
+                                      budget_checks=True)
     assert covered == SELECTORS, sorted(SELECTORS - covered)
     print("All 23 selectors succeeded in one continuous history with 81 commits and 3 rollbacks.")
     print("Continuous history including failures, CU Rootbit and Lean",
