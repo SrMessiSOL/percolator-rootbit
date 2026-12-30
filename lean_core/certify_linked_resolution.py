@@ -96,4 +96,8 @@ def main():
     (a.output/"selector16.json").write_text(json.dumps({"selector":16,"compiler":PIN,"core_elf_sha256":FIELD_SHA,
           "rootbit_source_automatically_generated":False,"results":results},indent=2)+"\n")
     assert all(r["status"]=="proved" and r["claims"]==dict(OnlyIf="proved",Works="proved",Effect="proved",Event="proved") for r in results.values()),results
+    from resolution_invariant import conservation
+    invariant=conservation(promise,results["linked"],results["standalone"])
+    (a.output/"resolve-conservation.json").write_text(json.dumps(invariant,indent=2)+"\n")
+    print("Resolve monetary invariant",json.dumps(invariant),flush=True)
 if __name__=="__main__":main()

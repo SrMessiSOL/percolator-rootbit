@@ -4,6 +4,7 @@ on:
     branches: [develop]
     paths:
       - 'lean_core/certify_linked_resolution.py'
+      - 'lean_core/resolution_invariant.py'
       - 'lean_core/resolve_market.root'
       - '.github/workflows/port-linked-resolution.yml'
   workflow_dispatch:
