@@ -16,22 +16,11 @@ PIN = "9973ac8d1a970771013317415d231db4162165c7"
 MAGIC = 1347701581
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("compiler",type=Path)
-    p.add_argument("generated",type=Path)
-    p.add_argument("output",type=Path)
-    args = p.parse_args()
-    compiler = args.compiler.resolve()
-    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip() == PIN
-    sys.path.insert(0,str(compiler))
+def make_promise(generated_path, output_path):
     from rb import ir
     from rb.language import Program
-    from rb.checks.promises import certify
-    import rb
-    assert compiler in Path(rb.__file__).resolve().parents
     here = Path(__file__).resolve().parent
-    source = args.generated.read_bytes()
+    source = generated_path.read_bytes()
     contract = json.loads((here/"port-promises.json").read_text())["14"]
     assert source == (here/contract["file"]).read_bytes()
     assert contract["allow"] == ["tag == 14","market.lamports != 0","market.magic == 1347701581",
@@ -58,10 +47,10 @@ def main():
     else:
         assert len(header) == 1 and header[0][:2] == (88,"u32")
         magic_rules = [f"allow market.{header[0][2]} == {MAGIC}"]
-    args.output.mkdir(parents=True,exist_ok=False)
-    generated = args.output/"start-wind-down.root"
+    output_path.mkdir(parents=True,exist_ok=False)
+    generated = output_path/"start-wind-down.root"
     generated.write_bytes(source)
-    promise = args.output/"start-wind-down.promise"
+    promise = output_path/"start-wind-down.promise"
     keep = ["market."+n for _,k,n in fields if not k.startswith("opaque") and n != "status"]
     rule = ["source "+generated.name,"input tag:u8",
             "account market mut owned "+" ".join(f"{n}:{k}" for _,k,n in fields),
@@ -70,6 +59,24 @@ def main():
             "set market.status = 1","keep "+" ".join(keep),
             "event 14; clock; market.last_slot; 0; 0",""]
     promise.write_text("\n".join(rule))
+    return source, promise
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("compiler",type=Path)
+    p.add_argument("generated",type=Path)
+    p.add_argument("output",type=Path)
+    args = p.parse_args()
+    compiler = args.compiler.resolve()
+    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip() == PIN
+    sys.path.insert(0,str(compiler))
+    from rb import ir
+    from rb.language import Program
+    from rb.checks.promises import certify
+    import rb
+    assert compiler in Path(rb.__file__).resolve().parents
+    source, promise = make_promise(args.generated, args.output)
     elf, report = certify(promise)
     assert report["claims"] == dict(OnlyIf="proved",Works="proved",Effect="proved",Event="proved"),report
     assert report["elf_sha256"] == sha256(elf).hexdigest()
