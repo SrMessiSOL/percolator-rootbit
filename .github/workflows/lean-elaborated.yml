@@ -33,6 +33,15 @@ jobs:
           mkdir "$RUNNER_TEMP/lean"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" --strip-components=1 -C "$RUNNER_TEMP/lean"
           echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Validate exporter on independent elaborated fixture before upstream build
+        working-directory: port
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/kernel-export"
+          export ROOTBIT_PORT_EXPORT="$RUNNER_TEMP/kernel-export"
+          cat tools/lean_export/Export.lean tools/lean_export/Fixture.lean > RootbitPortFixture.lean
+          lean -DmaxRecDepth=100000 -DmaxHeartbeats=0 RootbitPortFixture.lean
+          python3 -I tools/lean_export/validate.py "$ROOTBIT_PORT_EXPORT" --fixture-only
       - name: Elaborate upstream dispatcher and pinned dependency
         working-directory: lean-reference
         run: |
@@ -46,9 +55,8 @@ jobs:
         working-directory: lean-reference
         run: |
           set -euo pipefail
-          mkdir "$RUNNER_TEMP/kernel-export"
           export ROOTBIT_PORT_EXPORT="$RUNNER_TEMP/kernel-export"
-          cp ../port/tools/lean_export/Export.lean RootbitPortExport.lean
+          { printf 'import Percolator.Core.Program\n'; cat ../port/tools/lean_export/Export.lean ../port/tools/lean_export/Core.lean; } > RootbitPortExport.lean
           lake env lean -DmaxRecDepth=100000 -DmaxHeartbeats=0 RootbitPortExport.lean
           python3 -I ../port/tools/lean_export/validate.py "$ROOTBIT_PORT_EXPORT" | tee "$ROOTBIT_PORT_EXPORT/summary.txt"
           cat "$ROOTBIT_PORT_EXPORT/summary.txt" >> "$GITHUB_STEP_SUMMARY"

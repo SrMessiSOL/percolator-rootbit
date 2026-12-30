@@ -86,12 +86,16 @@ def check_graph(path, expected):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory",type=Path)
+    p.add_argument("--fixture-only",action="store_true")
     args = p.parse_args()
-    core = check_graph(args.directory/"core-kernel.json",{0,2,*range(4,18),19,*range(21,27)})
     fixture = check_graph(args.directory/"fixture-kernel.json",{7,19})
+    assert fixture["domain_declarations"] >= 3
+    if args.fixture_only:
+        print("Named independent two-row fixture passed")
+        return
+    core = check_graph(args.directory/"core-kernel.json",{0,2,*range(4,18),19,*range(21,27)})
     names = {r["selector"]:r for r in core["rows"]}
     assert names[14]["normalized_anchors"] > 0 and names[22]["normalized_anchors"] > 0
-    assert fixture["domain_declarations"] >= 3
     result = dict(scope=__doc__,core=core,fixture=fixture)
     (args.directory/"kernel-inventory.json").write_text(json.dumps(result,indent=2)+"\n")
     print(f"Lean kernel evidence: {len(core['rows'])} selectors, {core['node_count']} DAG nodes, "

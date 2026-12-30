@@ -1,5 +1,4 @@
 import Lean
-import Percolator.Core.Program
 
 /- Export the elaborated environment, never a parser over source text.
    This is an interchange artifact for Rootbit Port, not an executable
@@ -26,7 +25,7 @@ partial def intern (e : Expr) : StateM Graph Nat := do
   if let some i := (← get).ids[e]? then
     return i
   let args := e.getAppArgs
-  let j ← if e.getAppFn.isConstOf ``LeanSVM.Verify.DslEvent.verifiedBody && args.size == 4 then do
+  let j ← if e.getAppFn.isConstOf `LeanSVM.Verify.DslEvent.verifiedBody && args.size == 4 then do
       let ty ← intern args[0]!
       let body ← intern args[1]!
       let spec ← intern args[2]!
@@ -70,16 +69,22 @@ partial def intern (e : Expr) : StateM Graph Nat := do
   modify fun s => { s with nodes := s.nodes.push j, ids := s.ids.insert e i }
   return i
 
-partial def rowTerms (e : Expr) : Except String (List (Expr × Expr)) := do
+partial def stripMetadata (e : Expr) : Expr :=
+  match e with
+  | .mdata _ b => stripMetadata b
+  | _ => e
+
+partial def rowTerms (raw : Expr) : Except String (List (Expr × Expr)) := do
+  let e := stripMetadata raw
   if e.isAppOfArity ``List.nil 1 then return []
   unless e.isAppOfArity ``List.cons 3 do
     throw "dispatcher is not an explicit elaborated list"
   let args := e.getAppArgs
-  let pair := args[1]!
+  let pair := stripMetadata args[1]!
   unless pair.isAppOfArity ``Prod.mk 4 do
     throw "dispatcher row is not an elaborated pair"
   let fields := pair.getAppArgs
-  return (fields[2]!,fields[3]!) :: (← rowTerms args[2]!)
+  return (stripMetadata fields[2]!,stripMetadata fields[3]!) :: (← rowTerms args[2]!)
 
 def definition (env : Environment) (n : Name) : Except String (Expr × Expr) :=
   match env.find? n with
@@ -89,13 +94,13 @@ def definition (env : Environment) (n : Name) : Except String (Expr × Expr) :=
 -- Domain closures contain transparent definitions. Opaque and theorem
 -- bodies are never silently treated as executable. External library
 -- constants remain explicit unresolved references.
-partial def closeDomain (env : Environment) (prefix : String) : StateM Graph Unit := do
+partial def closeDomain (env : Environment) (domainPrefix : String) : StateM Graph Unit := do
   let mut visited : Std.HashSet Name := {}
   let mut i := 0
   while i < (← get).references.size do
     let n := (← get).references[i]!
     i := i+1
-    if !(toString n).startsWith prefix || visited.contains n then continue
+    if !((toString n).startsWith domainPrefix) || visited.contains n then continue
     visited := visited.insert n
     let j ← match env.find? n with
       | some (.defnInfo d) => do
@@ -109,7 +114,7 @@ partial def closeDomain (env : Environment) (prefix : String) : StateM Graph Uni
         pure (Json.mkObj [("name",toJson (toString n)),("type",Json.null),("body",Json.null)])
     modify fun s => { s with declarations := s.declarations.push j }
 
-def emit (env : Environment) (dispatcher : Name) (opcodes : List Nat) (prefix : String) :
+def emit (env : Environment) (dispatcher : Name) (opcodes : List Nat) (domainPrefix : String) :
     Except String Json := do
   let (ty,body) ← definition env dispatcher
   let rows ← rowTerms body
@@ -122,32 +127,18 @@ def emit (env : Environment) (dispatcher : Name) (opcodes : List Nat) (prefix : 
       let tg ← intern tag
       let en ← intern entry
       out := out.push (Json.mkObj [("selector",toJson opcode),("tagTerm",toJson tg),("entry",toJson en)])
-    closeDomain env prefix
+    closeDomain env domainPrefix
     return (t,r,out)
   let ((t,r,out),state) := job.run {}
   return Json.mkObj [("schema",toJson (1 : Nat)),("dispatcher",toJson (toString dispatcher)),
-    ("domainPrefix",toJson prefix),("type",toJson t),("body",toJson r),
+    ("domainPrefix",toJson domainPrefix),("type",toJson t),("body",toJson r),
     ("rows",Json.arr out),("nodes",Json.arr state.nodes),("declarations",Json.arr state.declarations)]
 
 def writeExport (env : Environment) (path : System.FilePath) (dispatcher : Name)
-    (opcodes : List Nat) (prefix : String) : IO Unit := do
-  match emit env dispatcher opcodes prefix with
+    (opcodes : List Nat) (domainPrefix : String) : IO Unit := do
+  match emit env dispatcher opcodes domainPrefix with
   | .error e => throw (IO.userError e)
   | .ok j => IO.FS.writeFile path (j.compress ++ "\n")
 
 end RootbitPortExport
 
-namespace PortExportFixture
-def shared (x : UInt64) : UInt64 := x + 1
-def first (x : UInt64) : UInt64 := shared x
-def second (x : UInt64) : UInt64 := shared (shared x)
-def rows : List (UInt8 × (UInt64 → UInt64)) := [(7,first),(19,second)]
-end PortExportFixture
-
-run_cmd do
-  let env ← getEnv
-  let some path ← liftIO (IO.getEnv "ROOTBIT_PORT_EXPORT") | throwError "missing ROOTBIT_PORT_EXPORT"
-  liftIO (RootbitPortExport.writeExport env ⟨path ++ "/core-kernel.json"⟩
-    ``Percolator.Core.rows (Percolator.Core.rows.map (fun r => r.1.toNat)) "Percolator.")
-  liftIO (RootbitPortExport.writeExport env ⟨path ++ "/fixture-kernel.json"⟩
-    ``PortExportFixture.rows (PortExportFixture.rows.map (fun r => r.1.toNat)) "PortExportFixture.")
