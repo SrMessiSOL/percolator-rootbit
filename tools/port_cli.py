@@ -343,6 +343,20 @@ def lower(handler, record_source, constants, profile):
 
 
 def main():
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "kernel-word":
+        p = argparse.ArgumentParser(prog="port_cli kernel-word",
+                                    description="Lower one elaborated pure UInt64 entry; not a Solana handler")
+        p.add_argument("graph", type=Path)
+        p.add_argument("--selector", type=int, required=True)
+        p.add_argument("-o","--output", type=Path, required=True)
+        args = p.parse_args(sys.argv[2:])
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from kernel_word import lower as lower_word
+        result = lower_word(json.loads(args.graph.read_text(encoding="utf8")), args.selector)
+        with args.output.open("x", encoding="utf8", newline="\n") as out:
+            out.write(result)
+        return
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("handler", type=Path)
     p.add_argument("--records", required=True, type=Path)

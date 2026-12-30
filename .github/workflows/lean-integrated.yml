@@ -116,6 +116,23 @@ jobs:
           cat "$RUNNER_TEMP/canonical-report/canonical-core.md" >> "$GITHUB_STEP_SUMMARY"
           python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/canonical-report" "$RUNNER_TEMP" | tee "$RUNNER_TEMP/canonical-report/selector-evidence.txt"
           cat "$RUNNER_TEMP/canonical-report/selector-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 5dfdd0d31f801ce659f6239626e278603beb4b1d
+          path: unified
+          persist-credentials: false
+      - name: Replay the same integrated Core on the unified experimental verifier stack
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/unified
+        run: |
+          set -euo pipefail
+          test "$(git -C unified rev-parse HEAD)" = 5dfdd0d31f801ce659f6239626e278603beb4b1d
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r unified/tools/security/z3.lock -r unified/tools/security/litesvm.lock
+          mkdir "$RUNNER_TEMP/unified-report"
+          cp "$RUNNER_TEMP/core-rootbit.elf" "$RUNNER_TEMP/unified-report/core.elf"
+          python -I unified/scale/matrix/field_core.py port "$RUNNER_TEMP/unified-report" | tee "$RUNNER_TEMP/unified-report/core.md"
+          cat "$RUNNER_TEMP/unified-report/core.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: lean-integrated-${{ github.sha }}
@@ -124,4 +141,5 @@ jobs:
             ${{ runner.temp }}/costs.csv
             ${{ runner.temp }}/core-rootbit.elf
             ${{ runner.temp }}/canonical-report/
+            ${{ runner.temp }}/unified-report/
           if-no-files-found: error

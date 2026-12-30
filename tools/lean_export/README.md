@@ -19,3 +19,17 @@ translation of this representation into the existing Rootbit IR and
 verification with the unified compiler. The existing two textual ports
 and exact linked evidence remain unchanged until that translation passes
 their byte and behavioral regression gates.
+
+## First typed scalar lowering
+
+The experimental `port_cli.py kernel-word graph.json --selector N -o case.root`
+mode reads the elaborated kernel DAG, not Lean source. It only accepts pure
+UInt64 functions with explicit types, transparent acyclic named helper
+calls, literal Nat conversion, and the exact UInt64.add/sub/div/mod
+primitives. It emits existing checked Rootbit syntax. Lean wrapping and
+zero-divisor semantics are represented explicitly, not confused with
+Rootbit's checked arithmetic. Unsupported terms are not lowered. The
+synthetic result-account ABI is a local test harness, not a SolanaM handler
+ABI. The independent Lean oracle executes boundary inputs, the unified
+compiler builds exact ELF bytes, and a separate promise certifies each
+result-account state. No Core selector is counted as migrated by this fixture.
