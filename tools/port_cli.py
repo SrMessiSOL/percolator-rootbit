@@ -344,6 +344,27 @@ def lower(handler, record_source, constants, profile):
 
 def main():
     import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "kernel-effects":
+        p = argparse.ArgumentParser(prog="port_cli kernel-effects",
+                                    description="Extract typed SolanaM sequencing; no executable code generation")
+        p.add_argument("graph",type=Path)
+        p.add_argument("--selector",type=int)
+        p.add_argument("-o","--output",type=Path,required=True)
+        args=p.parse_args(sys.argv[2:])
+        here=Path(__file__).resolve().parent
+        sys.path[:0]=[str(here),str(here/"lean_export")]
+        from kernel_effects import plan
+        from validate import check_graph
+        from hashlib import sha256
+        raw=args.graph.read_bytes()
+        graph=json.loads(raw)
+        check_graph(args.graph,{r["selector"] for r in graph["rows"]})
+        result=plan(graph,args.selector)
+        result["graph_sha256"]=sha256(raw).hexdigest()
+        with args.output.open("x",encoding="utf8") as out:
+            json.dump(result,out,indent=2)
+            out.write("\n")
+        return
     if len(sys.argv) > 1 and sys.argv[1] == "kernel-word":
         p = argparse.ArgumentParser(prog="port_cli kernel-word",
                                     description="Lower one elaborated pure UInt64 entry; not a Solana handler")

@@ -33,3 +33,17 @@ synthetic result-account ABI is a local test harness, not a SolanaM handler
 ABI. The independent Lean oracle executes boundary inputs, the unified
 compiler builds exact ELF bytes, and a separate promise certifies each
 result-account state. No Core selector is counted as migrated by this fixture.
+
+## SolanaM sequencing stage
+
+`port_cli.py kernel-effects graph.json -o plan.json` makes the kernel
+monad's sequencing explicit. Canonical SolanaM binds are normalized into
+ordered SSA-style effect nodes with exact result type references. An
+effectful conditional has separate branch sequences and explicit results;
+each value expression retains its original DAG node and de Bruijn
+environment. The checked-dispatch wrapper and verifiedBody specification
+remain attached (proof omitted). Calls to the identified SPL transfer and
+initialization operations remain unresolved, as do all other leaf calls.
+This is an importer-internal plan, not a second Rootbit language or an
+executable translation. The pinned Core export is used for the CI test;
+a fresh upstream export should be checked again before using a new revision.

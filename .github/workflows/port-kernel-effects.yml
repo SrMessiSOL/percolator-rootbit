@@ -1,0 +1,47 @@
+name: Elaborated SolanaM effect plan
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'tools/kernel_effects.py'
+      - 'tools/kernel_word.py'
+      - 'tools/port_cli.py'
+      - 'tools/lean_export/**'
+      - 'tests/test_kernel_effects.py'
+      - '.github/workflows/port-kernel-effects.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Recover the pinned upstream Lean acquisition artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/kernel-effects"
+          gh run download 52843186502 --repo "$GITHUB_REPOSITORY" --name lean-kernel-port-631ac6eb70cccb3305536fae899bbacccbb051e8 --dir "$RUNNER_TEMP/kernel-effects"
+          echo "82f589224f2f42f79e23ce52487577196c0fe384d1c532b6432f8deb85f2f52a  $RUNNER_TEMP/kernel-effects/core-kernel.json" | sha256sum -c -
+      - name: Normalize typed SolanaM sequencing and CPI call boundaries
+        run: |
+          set -euo pipefail
+          python -I tests/test_kernel_effects.py "$RUNNER_TEMP/kernel-effects" | tee "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
+          cat "$RUNNER_TEMP/kernel-effects/summary-effects.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kernel-effects-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/kernel-effects/effect-plan.json
+            ${{ runner.temp }}/kernel-effects/effect-summary.json
+            ${{ runner.temp }}/kernel-effects/summary-effects.txt
+          if-no-files-found: error
