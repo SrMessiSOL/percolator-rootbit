@@ -47,6 +47,20 @@ is 168 snapshots; with the previous Rootbit build, 252. The signed history
 still covers 23 selectors. Neither the count nor this monitor establishes
 the full Lean theorem for arbitrary histories.
 
+## Separate resource-budget evidence
+
+In the integrated run, three successful operations from the continuous
+history are also replayed from their complete recorded pre-states in fresh
+local banks with fixed budgets of 1,000, 10,000 and 200,000 CU. Each budget
+uses identical signed messages across the reference, candidate and prior
+image. A committed execution must reproduce the original post-state. A
+rejection must restore the entire watched state except the payer's fee.
+The 200,000 CU control must commit. The observer checks each result.
+Report commits, rejections and consumed CU per ceiling separately, whether
+or not the builds agree. Do not conflate these new messages with the 84
+continuous transactions or claim equivalence at arbitrary budgets.
+These controlled histories test resource behavior, not production workloads.
+
 ## Remaining review boundary
 
 No universal proof is claimed. The check assumes the complete enumerated
