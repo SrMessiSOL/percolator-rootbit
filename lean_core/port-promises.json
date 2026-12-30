@@ -1,0 +1,57 @@
+{
+  "14": {
+    "file": "start_wind_down.root",
+    "allow": [
+      "tag == 14",
+      "market.lamports != 0",
+      "market.magic == 1347701581",
+      "market.status == 0",
+      "clock > market.last_slot + market.max_age"
+    ],
+    "set": {
+      "market.status": "1"
+    },
+    "event": [
+      "14",
+      "clock",
+      "market.last_slot",
+      "0",
+      "0"
+    ],
+    "frame": [
+      [
+        "market",
+        "status",
+        4,
+        1
+      ]
+    ]
+  },
+  "22": {
+    "file": "set_matcher.root",
+    "allow": [
+      "tag == 22",
+      "portfolio.lamports != 0",
+      "portfolio.magic == 1330398800",
+      "portfolio.trader == authority.key"
+    ],
+    "set": {
+      "portfolio.matcher": "context.key"
+    },
+    "event": [
+      "22",
+      "clock",
+      "0",
+      "0",
+      "0"
+    ],
+    "frame": [
+      [
+        "portfolio",
+        "matcher",
+        72,
+        32
+      ]
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 """Strict first lowering of the LeanSVM Handler DSL to canonical Rootbit source.
 
-Only the exact single-target, key-copy, clock-event form is implemented.
+Fixed marked records, key copies and scalar snapshots with checked clock guards are supported.
 A completed lowering is not a certification: the shared compiler, ABI profile
 and differential execution are checked separately. No fallback or code stubs.
 """
@@ -87,12 +87,12 @@ accounts (?P<group>\w+) := (?P<roles>\w+(?:,\s*\w+)*)
 def numeric_constant(source, name):
     # Only literal definitions in this supported source subset.
     key = name.split(".")[-1]
-    matches = re.findall(r"(?m)^\s*def " + re.escape(key) + r"\s*:\s*UInt64\s*:=\s*([0-9_]+)\s*$", source)
+    matches = re.findall(r"(?m)^\s*def " + re.escape(key) + r"\s*:\s*UInt(?:8|16|32|64)\s*:=\s*([0-9_]+)\s*$", source)
     require(len(matches) == 1, "missing/ambiguous numeric constant: " + name)
     return int(matches[0].replace("_", ""))
 
 
-def lower(handler, record_source, constants, profile):
+def lower_key(handler, record_source, constants, profile):
     src, rs, cs = map(clean, (handler, record_source, constants))
     start = re.search(r"(?m)^accounts\b", src)
     require(start is not None, "no accounts form")
@@ -149,6 +149,197 @@ def lower(handler, record_source, constants, profile):
         f"{target}.{dest} = {source}.key", "let now:u64 = clock_slot()",
         f"log64({tag}, now, 0, 0, 0)", "accept"]
     return "\n".join(result) + "\n"
+
+
+
+# A scalar snapshot has a fixed schema, resolved from its Lean structure.
+# All names/offsets are discovered in the declared record. The profile only
+# selects the existing Rootbit ABI names and names of unused byte ranges.
+def lower_scalar(handler, record_source, constants, profile):
+    import ast
+
+    src, rs, cs = map(clean, (handler, record_source, constants))
+    start = re.search(r"(?m)^accounts\b", src)
+    require(start is not None, "no accounts form")
+    for line in src[:start.start()].splitlines():
+        line = line.strip()
+        require(not line or re.fullmatch(r"(?:import|namespace|open)\s+[\w. ()]+|set_option autoImplicit false", line), "unsupported preamble")
+    body = re.sub(r"\s+end [\w.]+\s*$", "", src[start.start():].strip())
+    body = re.sub(r"\s+", " ", body).strip()
+    shape = re.fullmatch(
+        r"accounts (?P<group>\w+) := (?P<target>\w+) "
+        r"structure (?P<snapshot>\w+) where (?P<schema>.*?) "
+        r"open (?P=group) in @\[inline\] def (?P<handler>\w+) \(_ : UInt64\) : "
+        r"Handler 1 \(Fin (?P=group)\.count\) 1 (?P=snapshot) Unit where "
+        r"targets := fun _ => (?P=target) "
+        r"specs := \[\((?P=target), (?P<record>\w+)\.account \{ writable := true \}\)\] "
+        r"errAlias := (?P<alias>[\w.]+) read := do (?P<read>.*?) "
+        r"compute := fun (?P<value>\w+) (?P<clock>\w+) => Scalar\.require \((?P<guard>.*?)\) (?P<error>[\w.]+) "
+        r"fields := fun _ (?P=value) _ _ => (?P=record)\.set \[(?P<writes>.*?)\] "
+        r"event := fun (?P=value) (?P<clock_event>\w+) _ => ⟨(?P<event>.*?)⟩ "
+        r"def \w+ \(input : Ptr\) : SolanaM Unit := dsl_entry exactly (?P=handler) LeanSVM\.getClockSlot 1 input", body)
+    require(shape is not None, "unsupported scalar snapshot handler")
+    g = shape.groupdict()
+    marker, magicerr, fields, size = records(rs)[g["record"]]
+    require(marker is not None, "marked record required")
+    field = {n: (t, at) for n, t, at in fields}
+    require(profile["roles"].keys() == {g["target"]}, "ABI role map")
+    role = profile["roles"][g["target"]]
+    require(g["alias"] == profile["alias_symbol"] and numeric_constant(cs, g["alias"]) == profile["alias_code"], "alias policy changed")
+    aliases = profile["fields"]
+    require(set(aliases) <= set(field) and "magic" not in aliases, "unknown field alias")
+    require(all(re.fullmatch(ID, v) for v in [profile["program"], role, *aliases.values(), *profile["gaps"]]), "invalid identifier")
+    require(len(set(aliases.values())) == len(aliases), "duplicate field alias")
+    used = set()
+    def ref(name):
+        require(name in aliases, "missing alias for referenced scalar field: " + name)
+        used.add(name)
+        return role + "." + aliases[name]
+    def constant(raw, kind=None):
+        v = int(raw) if raw.isdecimal() else numeric_constant(cs, raw)
+        require(0 <= v < 2**(8 * WIDTH[kind or "u64"]), "constant outside type")
+        return str(v)
+    declarations = []
+    schema_text = g["schema"]
+    for m in re.finditer(r"\(([\w ]+) : UInt(8|16|32|64)\)", schema_text):
+        declarations.extend((name, "u"+m[2]) for name in m[1].split())
+    require(re.sub(r"\([\w ]+ : UInt(?:8|16|32|64)\)", "", schema_text).strip() == ""
+            and declarations and len({n for n, _ in declarations}) == len(declarations), "unsupported snapshot schema")
+    record, target = re.escape(g["record"]), re.escape(g["target"])
+    read = g["read"]
+    expected_prefix = "check ((← ixLen) == 1) Err.invalidInstructionData "
+    require(read.startswith(expected_prefix), "expected exact instruction length")
+    read = read[len(expected_prefix):]
+    guard_lines = []
+    check_pattern = re.compile(r"check \(\(← "+record+r"\.q\.(\w+) "+target+r"\) (==|!=|<=|>=|<|>) ([\w.]+)\) ([\w.]+) ")
+    while (m := check_pattern.match(read)):
+        name, op, val, err = m.groups()
+        kind, _ = field[name]
+        require(kind != "pubkey", "expected scalar read")
+        guard_lines.append(f"require {ref(name)} {op} {constant(val, kind)} else {numeric_constant(cs, err)}")
+        read = read[m.end():]
+    words = {}
+    word_pattern = re.compile(r"let (\w+) ← word "+target+r" (\d+) ")
+    while (m := word_pattern.match(read)):
+        require(m[1] not in words, "duplicate word binding")
+        at = int(m[2])
+        require(at % 8 == 0 and at + 8 <= size, "invalid word read")
+        words[m[1]] = at
+        read = read[m.end():]
+    tup = re.fullmatch(r"return ⟨(.*)⟩", read)
+    require(tup is not None, "expected fixed snapshot")
+    values = [x.strip() for x in tup[1].split(",")]
+    require(len(values) == len(declarations), "snapshot arity")
+    snapshot = {}
+    for (name, typ), expr in zip(declarations, values, strict=True):
+        m = re.fullmatch(r"← "+record+r"\.q\.(\w+) "+target, expr)
+        if m:
+            original = m[1]
+            require(field[original][0] == typ, "snapshot type mismatch")
+        else:
+            m = re.fullmatch(r"\((\w+) >>> (\d+)\)\.toUInt(8|16|32)", expr)
+            require(m is not None and m[1] in words and "u"+m[3] == typ and int(m[2]) % 8 == 0
+                    and int(m[2])+8*WIDTH[typ] <= 64, "unsupported packed scalar projection")
+            at = words[m[1]] + int(m[2])//8
+            keys = [n for n, (kind, pos) in field.items() if kind == typ and pos == at]
+            require(len(keys) == 1, "projection is not a declared record field")
+            original = keys[0]
+        snapshot[name] = (original, typ)
+    # Translate expressions with a small typed AST. Only ordered unsigned
+    # conjunctions and checked subtraction are implemented; no opaque code.
+    def term(node, clock):
+        if isinstance(node, ast.Constant):
+            require(type(node.value) is int, "expected numeric literal")
+            return constant(str(node.value)), "u64"
+        if isinstance(node, ast.Name):
+            require(node.id == clock, "unknown scalar name")
+            return "now", "u64"
+        if isinstance(node, ast.Attribute):
+            require(isinstance(node.value, ast.Name) and node.value.id == g["value"]
+                    and node.attr in snapshot, "unknown snapshot member")
+            name, typ = snapshot[node.attr]
+            return ref(name), typ
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub):
+            lhs, lt = term(node.left, clock)
+            rhs, rt = term(node.right, clock)
+            require(lt == rt == "u64" and not isinstance(node.left, ast.BinOp)
+                    and not isinstance(node.right, ast.BinOp), "unsupported subtraction")
+            return lhs+" - "+rhs, "u64"
+        raise ValueError("unsupported scalar term")
+    def predicate(node):
+        require(isinstance(node, ast.Compare) and len(node.ops) == 1, "expected scalar comparison")
+        a, at = term(node.left, g["clock"])
+        b, bt = term(node.comparators[0], g["clock"])
+        op = {ast.Lt:"<", ast.LtE:"<=", ast.Gt:">", ast.GtE:">=", ast.Eq:"==", ast.NotEq:"!="}.get(type(node.ops[0]))
+        require(op and at == bt, "incompatible scalar guard")
+        return f"{a} {op} {b}"
+    guard = ast.parse(g["guard"].replace("&&", " and "), mode="eval").body
+    clauses = guard.values if isinstance(guard, ast.BoolOp) and isinstance(guard.op, ast.And) else [guard]
+    compute_lines = [f"require {predicate(clause)} else {numeric_constant(cs, g['error'])}" for clause in clauses]
+    writes = []
+    for entry in g["writes"].split(","):
+        # Header writes are emitted as one scalar field assignment only when
+        # the two remaining header members are proven identical projections
+        # of their initial record values, not simply discarded.
+        w = re.fullmatch(r"\.header ([\w.]+) (\w+)\.(\w+) (\w+)\.(\w+)", entry.strip())
+        if w:
+            members = [(n, t, at) for n, t, at in fields if 4 <= at < 8]
+            require([(t, at) for _, t, at in members] == [("u8",4),("u8",5),("u16",6)], "unsupported packed header")
+            changed, reserved, high = (row[0] for row in members)
+            require(w[2] == w[4] == g["value"] and snapshot[w[3]][0] == reserved and snapshot[w[5]][0] == high,
+                    "header preservation not established")
+            writes.append((changed, constant(w[1], "u8")))
+            continue
+        w = re.fullmatch(r"\.(\w+) ([\w.]+)", entry.strip())
+        require(w is not None and w[1] in field and field[w[1]][0] != "pubkey", "unsupported scalar write")
+        if "." in w[2] and w[2].split(".")[0] == g["value"]:
+            value, kind = term(ast.parse(w[2], mode="eval").body, g["clock"])
+            require(kind == field[w[1]][0], "scalar assignment type")
+        else:
+            value = constant(w[2], field[w[1]][0])
+        writes.append((w[1], value))
+    require(writes and len({n for n, _ in writes}) == len(writes), "duplicate or missing writes")
+    # A snapshot is immutable. An event or later assignment may not
+    # reference an already-written source field in this frontend subset.
+    changed = {n for n, _ in writes}
+    for _, value in writes:
+        require(all(value != role+"."+aliases.get(n, n) for n in changed), "read after write requires snapshot materialization")
+    updates = [f"{ref(name)} = {value}" for name, value in writes]
+    args = [x.strip() for x in g["event"].split(",")]
+    require(len(args) == 5 and args[0].isdecimal() and 0 <= int(args[0]) <= 255, "invalid event")
+    for x in args[1:]:
+        if x.startswith(g["value"]+"."):
+            require(snapshot[x.split(".")[1]][0] not in changed, "event requires saved pre-state")
+    event = [term(ast.parse(x, mode="eval").body, g["clock_event"])[0] for x in args]
+    require(used == set(aliases), "unreferenced or missing ABI field alias")
+    members = []
+    cursor, gaps = 0, iter(profile["gaps"])
+    for name, kind, at in fields:
+        if name != "magic" and name not in aliases:
+            continue
+        if cursor < at:
+            members.append((next(gaps), "opaque"+str(at-cursor)))
+        members.append((aliases.get(name,name), kind))
+        cursor = at+WIDTH[kind]
+    if cursor < size:
+        members.append((next(gaps), "opaque"+str(size-cursor)))
+    require(next(gaps,None) is None and len({x for x,_ in members}) == len(members), "unexpected ABI gaps")
+    return "\n".join([
+        "program "+profile["program"], "checked integers", "input tag:u8",
+        f"account {role} mut owned "+" ".join(f"{n}:{t}" for n,t in members),
+        f"require tag == {args[0]} else {profile['instruction_error']}",
+        f"require {role}.lamports != 0 else {profile['rent_error']}",
+        f"require {role}.magic == {int.from_bytes(marker.encode('ascii'),'little')} else {numeric_constant(cs,magicerr)}",
+        *guard_lines, "let now:u64 = clock_slot()", *compute_lines, *updates,
+        "log64("+", ".join(event)+")", "accept", ""])
+
+
+def lower(handler, record_source, constants, profile):
+    # Dispatch on the accepted structural grammar, never on project or
+    # selector names. A malformed key handler must not fall back to another.
+    if "gaps" in profile:
+        return lower_scalar(handler, record_source, constants, profile)
+    return lower_key(handler, record_source, constants, profile)
 
 
 def main():

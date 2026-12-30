@@ -89,5 +89,46 @@ def reconcile(before, after, receipts, *, token, mint, failed):
     return (count, len(initialized), 0)
 
 
+def prove_composition():
+    """Inductive receipt contract, conditional on atomic bank and SPL semantics.
+
+    A verified transfer step preserves total balance and coverage when its
+    corresponding liability change matches the vault change. A sequence is
+    covered by induction over the number of successful receipt steps; if the
+    enclosing transaction rolls back its committed state is the pre-state.
+    This model does not establish that an arbitrary callee obeys the contract.
+    """
+    from z3 import And, If, Ints, Bool, Solver, Not, sat, unsat
+    outside, vault, liability, qty, initial_total, initial_surplus = Ints(
+        "outside vault liability qty initial_total initial_surplus")
+    incoming, commits = Bool("incoming"), Bool("commits")
+    n_out = If(incoming, outside-qty, outside+qty)
+    n_vault = If(incoming, vault+qty, vault-qty)
+    n_liability = If(incoming, liability+qty, liability-qty)
+    valid = And(0 <= outside, outside <= MAX, 0 <= vault, vault <= MAX,
+                0 <= liability, liability <= vault, 0 <= qty, qty <= MAX,
+                initial_total == outside+vault, initial_surplus == vault-liability,
+                If(incoming, And(qty <= outside, qty <= MAX-vault),
+                   And(qty <= liability, qty <= MAX-outside)))
+    final_out = If(commits,n_out,outside)
+    final_vault = If(commits,n_vault,vault)
+    final_liability = If(commits,n_liability,liability)
+    expected = And(0 <= final_out, final_out <= MAX, 0 <= final_vault, final_vault <= MAX,
+                   0 <= final_liability, final_liability <= final_vault,
+                   final_out+final_vault == initial_total,
+                   final_vault-final_liability == initial_surplus,
+                   If(commits, True, And(final_out == outside, final_vault == vault,
+                                          final_liability == liability)))
+    for direction in (incoming, Not(incoming)):
+        for decision in (commits, Not(commits)):
+            s = Solver()
+            s.add(valid,direction,decision,qty > 0)
+            assert s.check() == sat, "empty composition domain"
+            s.add(Not(expected))
+            assert s.check() == unsat, "composition invariant"
+    print("CPI composition model: 4 non-vacuous receive/pay commit/rollback induction cases proved")
+
+
 if __name__ == "__main__":
     prove()
+    prove_composition()

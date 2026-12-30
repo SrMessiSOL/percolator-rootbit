@@ -51,6 +51,12 @@ jobs:
             --profile port/lean_core/port-profile.json -o "$RUNNER_TEMP/generated-set-matcher.root"
           cmp "$RUNNER_TEMP/generated-set-matcher.root" port/lean_core/set_matcher.root
           python -I port/tests/test_port_cli.py "$RUNNER_TEMP/generated-synthetic.root"
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/StartWindDown.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-clock-profile.json -o "$RUNNER_TEMP/generated-start-wind-down.root"
+          cmp "$RUNNER_TEMP/generated-start-wind-down.root" port/lean_core/start_wind_down.root
+          python -I port/tests/test_clock_port.py "$RUNNER_TEMP/generated-clock-synthetic.root"
           python -I port/lean_core/cpi_receipts.py
           echo 'Generated Lean handler equals the checked-in source byte for byte; CPI model obligations discharged.' >> "$GITHUB_STEP_SUMMARY"
       - name: Reproduce the previous ELF using the unchanged compiler defaults
@@ -102,11 +108,14 @@ jobs:
           python -m pip install --no-deps --only-binary=':all:' --require-hashes -r canonical/tools/security/z3.lock -r canonical/tools/security/litesvm.lock
           mkdir "$RUNNER_TEMP/canonical-report"
           python canonical/rootbit.py build "$RUNNER_TEMP/generated-synthetic.root" -o "$RUNNER_TEMP/canonical-report/synthetic-port.so"
-          cp "$RUNNER_TEMP/generated-set-matcher.root" "$RUNNER_TEMP/canonical-report/"
+          python canonical/rootbit.py build "$RUNNER_TEMP/generated-clock-synthetic.root" -o "$RUNNER_TEMP/canonical-report/clock-synthetic-port.so"
+          cp "$RUNNER_TEMP/generated-set-matcher.root" "$RUNNER_TEMP/generated-start-wind-down.root" "$RUNNER_TEMP/canonical-report/"
           python canonical/rootbit.py certify canonical/scale/promises/decision.promise > "$RUNNER_TEMP/canonical-report/decision-certification.json"
           cp "$RUNNER_TEMP/core-rootbit.elf" "$RUNNER_TEMP/canonical-report/core.elf"
           python -I canonical/scale/matrix/field_core.py port "$RUNNER_TEMP/canonical-report" | tee "$RUNNER_TEMP/canonical-report/canonical-core.md"
           cat "$RUNNER_TEMP/canonical-report/canonical-core.md" >> "$GITHUB_STEP_SUMMARY"
+          python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/canonical-report" "$RUNNER_TEMP" | tee "$RUNNER_TEMP/canonical-report/selector-evidence.txt"
+          cat "$RUNNER_TEMP/canonical-report/selector-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: lean-integrated-${{ github.sha }}
