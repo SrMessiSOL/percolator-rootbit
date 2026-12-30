@@ -1,5 +1,6 @@
 """One persistent bank per ELF. Build the full economic state through public instructions."""
 from struct import pack, pack_into, unpack_from
+from solders.compute_budget import set_compute_unit_limit
 
 from check import (Account, AccountMeta, FailedTransactionMetadata, Instruction, Keypair,
                    LiteSVM, Pubkey, SLOT, Transaction, create_account)
@@ -11,7 +12,7 @@ CAPITAL = 10_000
 RENT = 10**8
 
 
-def economic_path(image, lean, *, baseline=None, costs=None):
+def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False):
     # Disposable local keys. Never use these deterministic seeds on a network.
     wallets = [Keypair.from_seed(bytes([i]) * 32) for i in range(121, 139)]
     keys = [w.pubkey() for w in wallets]
@@ -63,6 +64,7 @@ def economic_path(image, lean, *, baseline=None, costs=None):
     receipts = []
     covered = set()
     audited = []
+    budget_rows = []
     self_check()
 
     def submit(name, instructions, failure=None):
@@ -72,8 +74,10 @@ def economic_path(image, lean, *, baseline=None, costs=None):
         tx = Transaction.new_signed_with_payer(instructions, payer, signed, banks[0].latest_blockhash())
         assert len(bytes(tx)) <= 1232, (name, len(bytes(tx)))
         rows = []
+        starts = []
         for vm in banks:
             before = states(vm)
+            starts.append(before)
             result = vm.send_transaction(tx)
             failed = isinstance(result, FailedTransactionMetadata)
             err = result.err() if failed else None
@@ -91,6 +95,46 @@ def economic_path(image, lean, *, baseline=None, costs=None):
             rows.append((after, err, meta.fee(), logs, trace(tx, meta), meta.return_data(), meta.compute_units_consumed()))
         for row in rows[1:]:
             assert rows[0][:-1] == row[:-1], (name, rows[0][1], row[1])
+        if budget_checks and name in ("match three markets", "refresh both owners", "close positions"):
+            # These three valid operations occur at SLOT + 1. Reuse all
+            # original pre-state snapshots in fresh, disposable local banks.
+            # Different CU ceilings are new signed messages; never fold these
+            # observations into the original differential or CU totals.
+            assert failure is None
+            binaries = [lean, image] + ([baseline] if baseline is not None else [])
+            reply = responder(True)
+            for limit in (1_000, 10_000, 200_000):
+                trials = []
+                for binary, before, expected in zip(binaries, starts, rows, strict=True):
+                    scratch = LiteSVM()
+                    scratch.warp_to_slot(SLOT + 1)
+                    scratch.add_program(program, binary)
+                    scratch.add_program(matcher, reply)
+                    for key, account in before.items():
+                        if account is not None:
+                            scratch.set_account(key, account)
+                    trials.append(scratch)
+                limited = Transaction.new_signed_with_payer(
+                    [set_compute_unit_limit(limit), *instructions], payer, signed,
+                    trials[0].latest_blockhash())
+                assert len(bytes(limited)) <= 1232
+                outcomes = []
+                for scratch, before, expected in zip(trials, starts, rows, strict=True):
+                    result = scratch.send_transaction(limited)
+                    rejected = isinstance(result, FailedTransactionMetadata)
+                    meta = result.meta() if rejected else result
+                    after = states(scratch)
+                    assert after[payer].lamports == before[payer].lamports - meta.fee()
+                    if rejected:
+                        assert after == {**before, payer: after[payer]}, (name, limit)
+                    else:
+                        assert after == expected[0], (name, limit)
+                    check_snapshot(after, program=program, dex=dex, vault=vault,
+                                   mint=mint, token=TOKEN)
+                    outcomes.append(("reject" if rejected else "commit", meta.compute_units_consumed()))
+                if limit == 200_000:
+                    assert all(result == "commit" for result, _ in outcomes), (name, limit)
+                budget_rows.append((name, limit, tuple(outcomes)))
         if costs is not None:
             costs.append((name, failure is not None, len(bytes(tx)), rows[1][-1], rows[0][-1],
                           rows[2][-1] if baseline is not None else None))
@@ -212,4 +256,9 @@ def economic_path(image, lean, *, baseline=None, costs=None):
     assert peaks[0] >= 3 and peaks[1] >= 3 and peaks[2] >= 6 and peaks[3] > 0, peaks
     print(f"Independent history promises checked on {len(audited)} bank snapshots; "
           f"peak markets, portfolios, places and recorded money: {peaks}", flush=True)
+    if budget_checks:
+        assert len(budget_rows) == 9
+        print("Separate compute-ceiling replays (Lean, Rootbit, previous if supplied):")
+        for name, limit, outcomes in budget_rows:
+            print(f"{name} | {limit} CU | {outcomes}", flush=True)
     return receipts, covered
