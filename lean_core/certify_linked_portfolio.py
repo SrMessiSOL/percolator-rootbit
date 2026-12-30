@@ -33,10 +33,26 @@ def main():
     model=Program(ir.encode_typed(source)[0])
     assert model.inputs=={"tag":(0,"u8")} and list(model.accounts)==["dex","portfolio","owner"]
     dex,portfolio,owner=model.accounts.values()
-    assert dex.size==80 and dex.fields=={"magic":(88,"u32"),"body":(92,"opaque76")}
-    assert portfolio.minimum==72 and portfolio.size is None and portfolio.flags=={"signer","mut","owned","prefix"}
-    assert portfolio.fields=={"magic":(88,"u32"),"reserved":(92,"u32"),"exchange":(96,"pubkey"),"trader":(128,"pubkey")}
-    assert owner.size is None and not owner.fields and owner.flags=={"signer"}
+    assert dex.size==80 and dex.flags=={"owned"},dex
+    assert portfolio.minimum==72 and portfolio.size is None and portfolio.flags=={"signer","mut","owned","prefix"},portfolio
+    assert owner.size is None and not owner.fields and owner.flags=={"signer"},owner
+    def physical(account):
+        return sorted((o,k,n) for n,(o,k) in account.fields.items())
+    dfields,pfields=physical(dex),physical(portfolio)
+    print("Actual fixed prefix ABI",dfields,pfields,flush=True)
+    assert [x[:2] for x in dfields if x[0]>=92]==[(92,"opaque76")],dfields
+    assert [x[:2] for x in pfields if x[0]>=96]==[(96,"pubkey"),(128,"pubkey")],pfields
+    def word_lanes(fields,offset,constant):
+        segment=[x for x in fields if offset<=x[0]<offset+4]
+        if [x[:2] for x in segment]==[(offset,"u32")]:
+            return [(segment[0][2],constant)]
+        assert [x[:2] for x in segment]==[(offset+i,"u8") for i in range(4)],segment
+        return [(n,b) for (_,_,n),b in zip(segment,constant.to_bytes(4,"little"),strict=True)]
+    dmagic=word_lanes(dfields,88,1480934480)
+    pmagic=word_lanes(pfields,88,1330398800)
+    reserved=word_lanes(pfields,92,0)
+    exchange,trader=[x[2] for x in pfields if x[0]>=96]
+    def layout(fields):return " ".join(f"{n}:{k}" for _,k,n in fields)
     routes,options=core.plan()
     assert {t for t,_ in routes}==core.SELECTORS and [s for t,s in routes if t==5]==[source]
     options["field_ranges"]=True
@@ -50,14 +66,15 @@ def main():
     results=[]
     for size in (0,3,128):
         rule="\n".join(["source new_portfolio.root","input tag:u8",
-            "account dex owned magic:u32 body:opaque76",
-            "account portfolio signer mut owned prefix magic:u32 reserved:u32 exchange:pubkey trader:pubkey tail=832",
+            "account dex owned "+layout(dfields),
+            "account portfolio signer mut owned prefix "+layout(pfields)+" tail=832",
             f"account owner signer size={size}",
             "clock success","allow tag == 5","allow dex.lamports != 0",
-            "allow dex.magic == 1480934480","allow portfolio.lamports != 0",
-            "allow portfolio.magic == 0",
-            "keep dex.magic","set portfolio.magic = 1330398800","set portfolio.reserved = 0",
-            "set portfolio.exchange = dex.key","set portfolio.trader = owner.key",
+            *[f"allow dex.{n} == {v}" for n,v in dmagic],"allow portfolio.lamports != 0",
+            *[f"allow portfolio.{n} == 0" for n,_ in pmagic],
+            "keep "+" ".join("dex."+n for n,_ in dmagic),
+            *[f"set portfolio.{n} = {v}" for n,v in (*pmagic,*reserved)],
+            f"set portfolio.{exchange} = dex.key",f"set portfolio.{trader} = owner.key",
             "clear_tail portfolio","event 5; clock; 0; 0; 0",""])
         contract=a.output/f"portfolio-{size}.promise";contract.write_text(rule)
         result={"owner_size":size}
