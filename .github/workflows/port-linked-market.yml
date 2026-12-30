@@ -1,0 +1,42 @@
+name: Linked Core market creation ELF promise
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'lean_core/certify_linked_market.py'
+      - 'lean_core/create_market.root'
+      - '.github/workflows/port-linked-market.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 035de8f38f5cff4b25dc7c3155f5143781b657cb
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Certify independent market initialization and complete fixed region
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/certify_linked_market.py rootbit "$RUNNER_TEMP/market-elf" | tee "$RUNNER_TEMP/market-summary.txt"
+          cat "$RUNNER_TEMP/market-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: market-elf-${{ github.sha }}
+          path: ${{ runner.temp }}/market-elf/
+          if-no-files-found: error

@@ -12,7 +12,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-PIN = "28db0ad7e42b22e3c2ea888ab9921789070fb687"
+PIN = "035de8f38f5cff4b25dc7c3155f5143781b657cb"
 MAGIC = 1347701581
 
 
