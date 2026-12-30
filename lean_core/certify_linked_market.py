@@ -13,7 +13,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-PIN = "0fe2c50289455996b50092bc4ba7091d849761de"
+PIN = "449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
 FIELD_SHA = "e813edca29272d99c02fe42fba936bb981dbe5f04ffe51908a4f18b64fd401d8"
 
 
@@ -131,8 +131,8 @@ def main():
     assert proof["elf_sha256"]==FIELD_SHA
     elf=a.output/"full-core.elf";elf.write_bytes(image)
     results={}
-    for label,run in (("linked",lambda:certify_linked(contract,elf,selector=2,back_edge_limit=32)),
-                      ("standalone",lambda:certify(contract,back_edge_limit=32))):
+    for label,run in (("linked",lambda:certify_linked(contract,elf,selector=2,back_edge_limit=32,partition_admission=True)),
+                      ("standalone",lambda:certify(contract,back_edge_limit=32,partition_admission=True))):
         try: _,report=run()
         except (ValueError,TypeError,KeyError,IndexError) as exc:
             report={"status":"inconclusive","reason":str(exc)}

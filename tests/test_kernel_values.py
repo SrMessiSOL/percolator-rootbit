@@ -26,7 +26,7 @@ def main():
 
     compiler=Path(sys.argv[2]).resolve()
     sys.path.insert(0,str(compiler))
-    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()=="0fe2c50289455996b50092bc4ba7091d849761de"
+    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()=="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
     from rb import ir
     from rb.compiler import compile_program
     from rb.semantics import analyze
@@ -204,7 +204,7 @@ def fixture_cpi(compiler):
     """Generic typed-storage test without waiting for upstream Lean elaboration."""
     compiler=Path(compiler).resolve()
     sys.path[:0]=[str(compiler),str(Path(__file__).resolve().parents[1]/"tools")]
-    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()=="0fe2c50289455996b50092bc4ba7091d849761de"
+    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()=="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
     from kernel_values import emit_from_ssa
     from kernel_cpi import SIGNED,TOKEN
     from rb import ir

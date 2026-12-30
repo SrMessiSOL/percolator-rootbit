@@ -10,7 +10,7 @@ def main():
     folder=Path(sys.argv[1])
     compiler=Path(sys.argv[2]).resolve()
     commit=subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()
-    assert commit=="0fe2c50289455996b50092bc4ba7091d849761de"
+    assert commit=="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
     port=Path(__file__).resolve().parents[1]
     sys.path[:0]=[str(port/"tools"),str(compiler)]
     from kernel_cpi import CpiContracts,emit_transaction_invoke,emit_positional_invoke,TOKEN
