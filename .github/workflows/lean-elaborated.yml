@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 035de8f38f5cff4b25dc7c3155f5143781b657cb
+          ref: 0fe2c50289455996b50092bc4ba7091d849761de
           path: unified
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -80,6 +80,7 @@ jobs:
           python -I port/tests/test_kernel_values.py "$RUNNER_TEMP/kernel-export" unified | tee "$RUNNER_TEMP/kernel-export/scalar-summary.txt"
           cat "$RUNNER_TEMP/kernel-export/scalar-summary.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
         with:
           name: lean-kernel-port-${{ github.sha }}
           path: ${{ runner.temp }}/kernel-export/

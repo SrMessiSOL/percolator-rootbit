@@ -166,7 +166,7 @@ def emit_signed_positions(contract,roles,bind):
 
     Supports one repeated writable source/authority, a little-endian
     constant word seed expressible as UTF-8, one account-key seed, and
-    one explicit byte bump. All positional and scalar coordinates come
+    one explicit byte bump bound to a declared owned u8 account field. All positional and scalar coordinates come
     from the source descriptions. It is not a PDA or CPI theorem.
     """
     import json,re
@@ -206,6 +206,11 @@ def emit_signed_positions(contract,roles,bind):
                 "unresolved scalar")
         return v
     bump=scalar(seed[2]["ref"],"u8")
+    # Existing Rootbit sign_with accepts an owned byte field, not an SSA
+    # input/local. The client must bind physical storage explicitly; the
+    # compiler verifies ownership and exact u8 layout on the generated source.
+    require(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*",bump)
+            and bump.split(".",1)[0] in roles.values(),"signed CPI bump needs a typed account field binding")
     payload=contract["payload"]
     require([x["kind"] for x in payload]==["u8","u64","u8"] and payload[0]["literal"]==12,
             "unsupported signed payload")
