@@ -119,7 +119,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 42a67cef2369471736977c9205d79a11b7125ccc
+          ref: bd98a75ae0b75ef76ed8fdad876588b56b3e123e
           path: unified
           persist-credentials: false
       - name: Replay the same integrated Core on the unified experimental verifier stack
@@ -127,7 +127,7 @@ jobs:
           ROOTBIT_HOME: ${{ github.workspace }}/unified
         run: |
           set -euo pipefail
-          test "$(git -C unified rev-parse HEAD)" = 42a67cef2369471736977c9205d79a11b7125ccc
+          test "$(git -C unified rev-parse HEAD)" = bd98a75ae0b75ef76ed8fdad876588b56b3e123e
           python -m pip install --no-deps --only-binary=':all:' --require-hashes -r unified/tools/security/z3.lock -r unified/tools/security/litesvm.lock
           mkdir "$RUNNER_TEMP/unified-report"
           cp "$RUNNER_TEMP/core-rootbit.elf" "$RUNNER_TEMP/unified-report/core.elf"

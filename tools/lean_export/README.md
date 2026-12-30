@@ -47,3 +47,14 @@ initialization operations remain unresolved, as do all other leaf calls.
 This is an importer-internal plan, not a second Rootbit language or an
 executable translation. The pinned Core export is used for the CI test;
 a fresh upstream export should be checked again before using a new revision.
+
+The CPI descriptor stage independently records canonical SPL program ID,
+ordered account metas, wire payload widths and signer seeds for the pinned
+LeanSVM TransferChecked (including its signed form) and InitializeAccount3
+APIs. It requires a preceding token-program check of the same SSA handle on
+all represented paths; callee identity at invocation, privilege forwarding,
+argument lowering and callee effects still need proof. Once a typed
+resolver supplies concrete Rootbit roles/values, the direct transaction
+signer and initialization forms emit ordinary `invoke` source. The
+independent fixture bindings are not generated Core bindings. PDA seed
+lowering refuses to guess. No Core CPI is counted as certified.

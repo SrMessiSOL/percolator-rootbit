@@ -4,6 +4,8 @@ on:
     branches: [develop]
     paths:
       - 'tools/kernel_effects.py'
+      - 'tools/kernel_cpi.py'
+      - 'tests/test_kernel_cpi.py'
       - 'tools/kernel_word.py'
       - 'tools/port_cli.py'
       - 'tools/lean_export/**'
@@ -21,6 +23,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: bd98a75ae0b75ef76ed8fdad876588b56b3e123e
+          path: unified
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
@@ -36,6 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           python -I tests/test_kernel_effects.py "$RUNNER_TEMP/kernel-effects" | tee "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
+          python -I tests/test_kernel_cpi.py "$RUNNER_TEMP/kernel-effects" unified | tee -a "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
           cat "$RUNNER_TEMP/kernel-effects/summary-effects.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
