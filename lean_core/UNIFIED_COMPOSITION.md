@@ -1,6 +1,6 @@
 # Composed verification and positional CPI lowering
 
-Compiler pin: b153d3b772727ef245897a57ee32914866ba25b9, descended from the unified #125 compiler and
+Compiler pin: 4b7d8c60bcc6a8b56e73245a1b83bfea3b73f582, descended from the unified #125 compiler and
 [composition #126](https://github.com/SrMessiSOL/rootbit/pull/126).
 The historical baselines and expected full-ELF hash remain unchanged
 on purpose. If a new compiler produces different bytes, the old

@@ -5,6 +5,9 @@ on:
     paths:
       - 'tools/lean_export/**'
       - '.github/workflows/lean-elaborated.yml'
+      - 'tools/kernel_values.py'
+      - 'tests/test_kernel_values.py'
+      - 'tools/port_cli.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,6 +45,7 @@ jobs:
           cat tools/lean_export/Export.lean tools/lean_export/Fixture.lean > RootbitPortFixture.lean
           lean -DmaxRecDepth=100000 -DmaxHeartbeats=0 RootbitPortFixture.lean
           python3 -I tools/lean_export/validate.py "$ROOTBIT_PORT_EXPORT" --fixture-only
+          python3 -I tests/test_kernel_values.py "$ROOTBIT_PORT_EXPORT"
       - name: Elaborate upstream dispatcher and pinned dependency
         working-directory: lean-reference
         run: |
@@ -60,6 +64,21 @@ jobs:
           lake env lean -DmaxRecDepth=100000 -DmaxHeartbeats=0 RootbitPortExport.lean
           python3 -I ../port/tools/lean_export/validate.py "$ROOTBIT_PORT_EXPORT" | tee "$ROOTBIT_PORT_EXPORT/summary.txt"
           cat "$ROOTBIT_PORT_EXPORT/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 4b7d8c60bcc6a8b56e73245a1b83bfea3b73f582
+          path: unified
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Resolve actual Core record projections and exercise positional CPI fixtures
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r unified/tools/security/z3.lock -r unified/tools/security/litesvm.lock
+          python -I port/tests/test_kernel_values.py "$RUNNER_TEMP/kernel-export" unified | tee "$RUNNER_TEMP/kernel-export/scalar-summary.txt"
+          cat "$RUNNER_TEMP/kernel-export/scalar-summary.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: lean-kernel-port-${{ github.sha }}

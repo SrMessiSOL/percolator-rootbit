@@ -12,6 +12,7 @@ structure Graph where
   ids : Std.HashMap Expr Nat := {}
   references : Array Name := #[]
   declarations : Array Json := #[]
+  constructors : Array Json := #[]
 
 private def node (kind : String) (fields : List (String × Json) := []) : Json :=
   Json.mkObj (("kind", toJson kind) :: fields)
@@ -107,6 +108,12 @@ partial def closeDomain (env : Environment) (domainPrefix : String) : StateM Gra
         let t ← intern d.type
         let b ← intern d.value
         pure (Json.mkObj [("name",toJson (toString n)),("type",toJson t),("body",toJson b)])
+      | some (.ctorInfo c) => do
+        let t ← intern c.type
+        modify fun s => { s with constructors := s.constructors.push (Json.mkObj
+          [("name",toJson (toString n)),("inductive",toJson (toString c.induct)),
+           ("parameters",toJson c.numParams),("fields",toJson c.numFields),("type",toJson t)]) }
+        pure (Json.mkObj [("name",toJson (toString n)),("type",toJson t),("body",Json.null)])
       | some c => do
         let t ← intern c.type
         pure (Json.mkObj [("name",toJson (toString n)),("type",toJson t),("body",Json.null)])
@@ -115,7 +122,7 @@ partial def closeDomain (env : Environment) (domainPrefix : String) : StateM Gra
     modify fun s => { s with declarations := s.declarations.push j }
 
 def emit (env : Environment) (dispatcher : Name) (opcodes : List Nat) (domainPrefix : String) :
-    Except String Json := do
+    Except String (Json × Json) := do
   let (ty,body) ← definition env dispatcher
   let rows ← rowTerms body
   unless rows.length == opcodes.length do throw "elaborated rows and evaluated opcode count differ"
@@ -130,15 +137,20 @@ def emit (env : Environment) (dispatcher : Name) (opcodes : List Nat) (domainPre
     closeDomain env domainPrefix
     return (t,r,out)
   let ((t,r,out),state) := job.run {}
-  return Json.mkObj [("schema",toJson (1 : Nat)),("dispatcher",toJson (toString dispatcher)),
+  let graph := Json.mkObj [("schema",toJson (1 : Nat)),("dispatcher",toJson (toString dispatcher)),
     ("domainPrefix",toJson domainPrefix),("type",toJson t),("body",toJson r),
     ("rows",Json.arr out),("nodes",Json.arr state.nodes),("declarations",Json.arr state.declarations)]
+  let constructors := Json.mkObj [("schema",toJson (1 : Nat)),("dispatcher",toJson (toString dispatcher)),
+    ("constructors",Json.arr state.constructors)]
+  return (graph,constructors)
 
 def writeExport (env : Environment) (path : System.FilePath) (dispatcher : Name)
     (opcodes : List Nat) (domainPrefix : String) : IO Unit := do
   match emit env dispatcher opcodes domainPrefix with
   | .error e => throw (IO.userError e)
-  | .ok j => IO.FS.writeFile path (j.compress ++ "\n")
+  | .ok (j,ctors) => do
+    IO.FS.writeFile path (j.compress ++ "\n")
+    IO.FS.writeFile ⟨path.toString ++ ".constructors.json"⟩ (ctors.compress ++ "\n")
 
 end RootbitPortExport
 

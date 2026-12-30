@@ -349,6 +349,7 @@ def main():
                                     description="Extract typed SolanaM sequencing; no executable code generation")
         p.add_argument("graph",type=Path)
         p.add_argument("--selector",type=int)
+        p.add_argument("--constructors",type=Path,help="constructor metadata from the same Lean export")
         p.add_argument("-o","--output",type=Path,required=True)
         args=p.parse_args(sys.argv[2:])
         here=Path(__file__).resolve().parent
@@ -361,6 +362,13 @@ def main():
         check_graph(args.graph,{r["selector"] for r in graph["rows"]})
         result=plan(graph,args.selector)
         result["graph_sha256"]=sha256(raw).hexdigest()
+        if args.constructors is not None:
+            from kernel_values import bind_scalar_origins
+            data=args.constructors.read_bytes()
+            constructors=json.loads(data)
+            for entry in result["entries"]:
+                bind_scalar_origins(graph,constructors,entry)
+            result["constructors_sha256"]=sha256(data).hexdigest()
         with args.output.open("x",encoding="utf8") as out:
             json.dump(result,out,indent=2)
             out.write("\n")
