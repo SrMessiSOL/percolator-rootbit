@@ -69,7 +69,7 @@ def takeover(call, state, pid, signed, writable, slot):
         return None
     ids, books, available, young = {}, {}, {}, {}
     for key in markets:
-        if not valid(state[key], pid, 456, b"MKTP"):
+        if not valid(state[key], pid, 472, b"MKTP"):
             return None
         book = state[key].data
         if book[16:48] != bytes(dex) or word(book, 8) <= max(ids.keys(), default=0):

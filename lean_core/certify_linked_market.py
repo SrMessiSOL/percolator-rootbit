@@ -37,12 +37,13 @@ def main():
     model = Program(ir.encode_typed(source)[0])
     words = "im mm liq trade move oi age minimum funding front".split()
     keys = "reward insurer provider refund".split()
-    assert model.inputs == {"tag": (0, "u8"), **{n: (1+8*i, "u64") for i,n in enumerate(words)},
+    assert model.input_size == 217
+    assert model.inputs == {"tag": (0, "u8"), "min_buffer": (209, "u64"), **{n: (1+8*i, "u64") for i,n in enumerate(words)},
                             **{n: (81+32*i, "pubkey") for i,n in enumerate(keys)}}
     assert list(model.accounts) == ["dex", "market", "mint", "oracle"]
     dex, market, mint, oracle = model.accounts.values()
     assert dex.size == 80 and dex.flags == {"mut", "owned"}
-    assert market.size == 456 and market.flags == {"signer", "mut", "owned"}
+    assert market.size == 472 and market.flags == {"signer", "mut", "owned"}
     assert all(x.size is None and not x.flags and not x.fields for x in (mint, oracle))
 
     # The model states offsets in account data, independent of typed IR names.
@@ -81,7 +82,7 @@ def main():
     def layout(fields, region=None):
         return " ".join(f"{name}:{'words128' if name==region else kind}" for _,kind,name in fields)
     empty=lane(mfields,320,"opaque128")
-    # Independently require all 456 bytes to be covered by the declared layout;
+    # Independently require all 472 bytes to be covered by the declared layout;
     # every named market field is assigned exactly once in the promise parser.
     settings = "im mm liq trade move oi minimum age funding".split()
     neutral=2**62
@@ -89,7 +90,8 @@ def main():
                (80,"pubkey","reward"),(112,"pubkey","insurer"),(144,"pubkey","provider"),(176,"pubkey","refund")]
     outputs += [(208+8*i,"u64",v) for i,v in enumerate(settings)]
     outputs += [(280,"u64","0"),(288,"u64","clock"),(296,"u64",str(neutral)),(304,"u64",str(neutral)),
-                (312,"u64",str(neutral)),(448,"u64",str(neutral))]
+                (312,"u64",str(neutral)),(448,"u64",str(neutral)),
+                (456,"u64","0"),(464,"u64","min_buffer")]
     maxword=2**64-1
     step="(5 * move + (12 * move * move + 9999) // 10000)"
     # ceil((10000+liq)*step/10000)+liq <= mm exactly iff this relation holds.
@@ -103,7 +105,7 @@ def main():
                  "allow move >= 1","allow move <= 1500","allow "+margin,
                  "allow mm + move <= im","allow age >= 1","allow age <= 1512000",
                  "allow minimum > 0","allow minimum <= 100000000000000000","allow oi > 0",
-                 "allow oi <= 10000000000000","allow trade <= 1000","allow front <= 10000",
+                 "allow oi <= 10000000000000","allow trade <= 1000","allow front <= 10000","allow min_buffer <= 10000",
                  "allow funding == 0 or (((funding // 4294967296) % 65536 >= 1) and ((funding // 4294967296) % 65536 <= 1000))",
                  "allow reward != 0 or (trade == 0 and insurer != 0)","allow refund != 0"]
     # Check small fields by byte ranges, irrespective of narrow typed-IR lanes.
@@ -115,7 +117,7 @@ def main():
                *[f"set market.{lane(mfields,at,k)} = {value}" for at,k,value in outputs],
                "clear_words market."+empty, f"event 2; clock; dex.{dserial}; 0; 0"]
     contract_text="\n".join(["source create_market.root",
-              "input tag:u8 "+" ".join(n+":u64" for n in words)+" "+" ".join(n+":pubkey" for n in keys),
+              "input tag:u8 "+" ".join(n+":u64" for n in words)+" "+" ".join(n+":pubkey" for n in keys)+" min_buffer:u64",
               "account dex mut owned "+layout(dfields),
               "account market signer mut owned "+layout(mfields,empty),
               "account mint size=82","account oracle size=0",*admission,*effects,""])

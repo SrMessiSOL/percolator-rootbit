@@ -25,19 +25,20 @@ def make_promise(generated_path, output_path):
     assert source == (here/contract["file"]).read_bytes()
     assert contract["allow"] == ["tag == 14","market.lamports != 0","market.magic == 1347701581",
                                  "market.status == 0","clock > market.last_slot + market.max_age"]
-    assert contract["set"] == {"market.status":"1"}
+    assert contract["set"] == {"market.status":"1", "market.wind_down_slot":"clock"}
     assert contract["event"] == ["14","clock","market.last_slot","0","0"]
     program = Program(ir.encode(source.decode("utf8")))
     assert program.input_size == 1 and program.inputs == {"tag":(0,"u8")}
     name, = program.accounts
     assert name == "market"
     account = program.accounts[name]
-    assert account.flags == {"mut","owned"} and account.size == 456
+    assert account.flags == {"mut","owned"} and account.size == 472
     fields = sorted((offset,kind,k) for k,(offset,kind) in account.fields.items())
     header = [(offset,kind,k) for offset,kind,k in fields if offset < 92]
     rest = [(offset,kind,k) for offset,kind,k in fields if offset >= 92]
     assert rest == [(92,"u8","status"),(93,"opaque259","rules"),(352,"u64","max_age"),
-                    (360,"opaque16","pricing"),(376,"u64","last_slot"),(384,"opaque160","rest")],rest
+                    (360,"opaque16","pricing"),(376,"u64","last_slot"),(384,"opaque160","rest"),
+                    (544,"u64","wind_down_slot"),(552,"opaque8","reserve")],rest
     # The source field magic:u32 is physically represented by four little
     # endian bytes (or a single u32 in a future compatible physical layout).
     if len(header) == 4:
@@ -51,12 +52,12 @@ def make_promise(generated_path, output_path):
     generated = output_path/"start-wind-down.root"
     generated.write_bytes(source)
     promise = output_path/"start-wind-down.promise"
-    keep = ["market."+n for _,k,n in fields if not k.startswith("opaque") and n != "status"]
+    keep = ["market."+n for _,k,n in fields if not k.startswith("opaque") and n not in {"status","wind_down_slot"}]
     rule = ["source "+generated.name,"input tag:u8",
             "account market mut owned "+" ".join(f"{n}:{k}" for _,k,n in fields),
             "clock success", "allow tag == 14","allow market.lamports != 0",*magic_rules,
             "allow market.status == 0","allow clock > market.last_slot + market.max_age",
-            "set market.status = 1","keep "+" ".join(keep),
+            "set market.status = 1","set market.wind_down_slot = clock","keep "+" ".join(keep),
             "event 14; clock; market.last_slot; 0; 0",""]
     promise.write_text("\n".join(rule))
     return source, promise

@@ -27,7 +27,7 @@ def update(call, state, pid, signed, writable, now):
     if len(call.keys) != 2 or len(set(call.keys)) != 2 or len(call.data) != 9:
         return None
     market, signer = call.keys
-    if not (market in writable and signer in signed and valid(state[market], pid, 456, b"MKTP")):
+    if not (market in writable and signer in signed and valid(state[market], pid, 472, b"MKTP")):
         return None
     m = bytearray(state[market].data)
     price = word(call.data, 1)

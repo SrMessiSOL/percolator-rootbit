@@ -1,7 +1,7 @@
 program claim_resolved
 checked integers
 input tag:u8 slot:u8
-account resolution mut owned magic:u32 status:u8 pad:opaque3 mid:u64 exchange:pubkey terms:opaque256 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 numerator:u64 denominator:u64 tail:opaque32
+account resolution mut owned magic:u32 status:u8 pad:opaque3 mid:u64 exchange:pubkey terms:opaque256 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 numerator:u64 denominator:u64 tail:opaque32 wind_down_terms:opaque16
 account portfolio mut owned prefix magic:u32 reserved:u32 exchange:pubkey trader:pubkey matcher:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64
 require resolution.lamports != 0 else 31
 require resolution.magic == 1347701581 else 100

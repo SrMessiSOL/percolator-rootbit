@@ -2,7 +2,7 @@ program withdraw_pot
 checked integers
 input tag:u8 asked:u64
 account dex owned magic:u32 vault_bump:u8 decimals:u8 reserved:u16 quote:pubkey vault_address:pubkey serial:u64
-account market mut owned magic:u32 prefix_bytes:opaque12 exchange:pubkey oracle:pubkey reward_key:pubkey insurance_key:pubkey buffer_key:pubkey terms:opaque192 insurance:u64 profits:opaque16 buffer:u64 rewards:u64 tail:opaque48
+account market mut owned magic:u32 status:u8 flags:u8 front:u16 mid:u64 exchange:pubkey oracle:pubkey reward_key:pubkey insurance_key:pubkey buffer_key:pubkey terms:opaque104 mark:u64 pricing:opaque32 longs:u64 shorts:u64 open_counts:opaque24 pool:u64 insurance:u64 gains:u64 lent:u64 buffer:u64 rewards:u64 tail:opaque56 min_buffer:u64
 account authority signer
 account destination mut
 account mint
@@ -41,10 +41,55 @@ require vault.lamports != 0 else 31
 require amount > 0 else 103
 require amount <= held else 108
 let left:u64 = held - amount
+let most:u64 = 18446744073709551615
 if tag == 9
+    # Insurers may withdraw only the part that leaves payable gains covered.
+    # Count both pool limits even on a resolved market, as in Settle.poolFunds.
+    var protected_gains:u64 = market.gains
+    if market.status == 2
+        protected_gains = 0
+    end
+    for pass_index in 0..2
+        var capital:u64 = held
+        if pass_index == 1
+            capital = left
+        end
+        var insured:u64 = most
+        if capital <= most - market.lent
+            insured = capital + market.lent
+        end
+        let limit:u128 = u128(insured) * u128(market.front) / 10000
+        require limit <= u128(most) else 34
+        var credit:u64 = 0
+        if limit > u128(market.lent)
+            credit = u64(limit) - market.lent
+            if credit > capital
+                credit = capital
+            end
+        end
+        require market.pool <= most - credit else 34
+        let funds:u64 = market.pool + credit
+        if pass_index == 0
+            if funds < protected_gains
+                protected_gains = funds
+            end
+        else
+            require protected_gains <= funds else 108
+        end
+    done
     market.insurance = left
 else
     if tag == 25
+        # The larger side determines open value. Both divisions round upward.
+        var contracts:u64 = market.longs
+        if market.shorts > contracts
+            contracts = market.shorts
+        end
+        let worth:u128 = (u128(contracts) * u128(market.mark) + 999999) / 1000000
+        require worth <= u128(most) else 34
+        let needed:u128 = (worth * u128(market.min_buffer) + 9999) / 10000
+        require needed <= u128(most) else 34
+        require needed <= u128(left) else 108
         market.buffer = left
     else
         market.rewards = left

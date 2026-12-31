@@ -27,7 +27,7 @@ for i in 0..8
     if load8(portfolio, base) != 0
         let side:u64 = load8(portfolio, base + 1)
         if side != 0
-            lookup m = markets[load_key(portfolio, base + 16)] size 456 else 122
+            lookup m = markets[load_key(portfolio, base + 16)] size 472 else 122
                 require m.lamports != 0 else 31
                 require load32(m, 0) == 1347701581 else 100
                 var index:u64 = load64(m, 312)

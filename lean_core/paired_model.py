@@ -34,7 +34,7 @@ def paired_trade(call, state, pid, signed, writable, slot):
     stale = False
     previous = 0
     for i, key in enumerate(books):
-        if not valid(state[key], pid, 456, b"MKTP"):
+        if not valid(state[key], pid, 472, b"MKTP"):
             return None
         market = bytearray(state[key].data)
         mid, mark = word(market, 8), word(market, 280)

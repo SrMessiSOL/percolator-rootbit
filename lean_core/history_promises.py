@@ -64,7 +64,7 @@ def check_snapshot(accounts, *, program, dex, vault, mint, token):
             continue
         require(account.lamports > 0, "live record lamports")
         data = account.data
-        if len(data) == 456 and data[:4] == b"MKTP":
+        if len(data) == 472 and data[:4] == b"MKTP":
             require(data[16:48] == bytes(dex), "market DEX")
             markets[bytes(key)] = data
         elif len(data) == 904 and data[:4] == b"PFLO":
@@ -106,6 +106,8 @@ def check_snapshot(accounts, *, program, dex, vault, mint, token):
             sums[2] += pnl
 
     for key, data in markets.items():
+        require(word(data, 464) <= 10_000, "minimum buffer bounds")
+        require(data[4] != 0 or word(data, 456) == 0, "active market has no wind-down timestamp")
         paid.append(sum(word(data, offset) for offset in (360, 368, 392, 400)))
         oi_long, oi_short, raw_long, raw_short = (
             word(data, offset) for offset in (320, 328, 336, 344))

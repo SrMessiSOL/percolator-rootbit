@@ -43,14 +43,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/kernel-effects"
-          gh run download 52843186502 --repo "$GITHUB_REPOSITORY" --name lean-kernel-port-631ac6eb70cccb3305536fae899bbacccbb051e8 --dir "$RUNNER_TEMP/kernel-effects"
+          gh run download 52866118008 --repo "$GITHUB_REPOSITORY" --name lean-kernel-port-a86b5404f0b4131959eadc05a6e4082127c14d0f --dir "$RUNNER_TEMP/kernel-effects"
           echo "82f589224f2f42f79e23ce52487577196c0fe384d1c532b6432f8deb85f2f52a  $RUNNER_TEMP/kernel-effects/core-kernel.json" | sha256sum -c -
+          echo "7d17309c824c74f88c85908aae9092d2070fe6f1281ed6b4fdca77c588681a15  $RUNNER_TEMP/kernel-effects/core-kernel.json.constructors.json" | sha256sum -c -
+          echo "9c70397fe471cc809232e5fc1a519dfbc31107006e308430a7fdc1380000bf2f  $RUNNER_TEMP/kernel-effects/fixture-kernel.json" | sha256sum -c -
+          echo "7efa1032bcb2be3ea7cd23c04da34abb1eaa31df6aa5931f094573a2fec4479b  $RUNNER_TEMP/kernel-effects/fixture-kernel.json.constructors.json" | sha256sum -c -
       - name: Normalize typed SolanaM sequencing and CPI call boundaries
         run: |
           set -euo pipefail
           python -I tests/test_kernel_effects.py "$RUNNER_TEMP/kernel-effects" | tee "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
           python -I tests/test_kernel_cpi.py "$RUNNER_TEMP/kernel-effects" unified | tee -a "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
           python -I tests/test_kernel_values.py --fixture-cpi unified | tee -a "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
+          python -I tests/test_kernel_values.py "$RUNNER_TEMP/kernel-effects" unified | tee -a "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
           cat "$RUNNER_TEMP/kernel-effects/summary-effects.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

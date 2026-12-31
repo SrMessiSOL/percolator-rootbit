@@ -3,7 +3,7 @@ checked integers
 input tag:u8
 account exchange owned magic:u32 tail:opaque76
 account portfolio mut owned prefix magic:u32 pad:u32 exchange:pubkey roles:opaque64 capital:u64 locked:u64 mm:u64 im:u64
-account books remaining group 253 market owned magic:u32 status:u8 flags:u8 front:u16 mid:u64 dex:pubkey parties:opaque160 im:u64 mm:u64 terms:opaque32 minimum:u64 age:u64 config:u64 mark:u64 last:u64 premium:u64 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 lent:u64 buffer:u64 tail:opaque56
+account books remaining group 253 market owned magic:u32 status:u8 flags:u8 front:u16 mid:u64 dex:pubkey parties:opaque160 im:u64 mm:u64 terms:opaque32 minimum:u64 age:u64 config:u64 mark:u64 last:u64 premium:u64 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 lent:u64 buffer:u64 tail:opaque56 wind_down_slot:u64 reserve:opaque8
 require exchange.lamports != 0 else 31
 require exchange.magic == 1480934480 else 100
 require portfolio.lamports != 0 else 31
@@ -304,6 +304,7 @@ for k in 0..len(books)
             market.legs = market.legs - 1
             let left:u64 = own - closed
             let outstanding:u64 = basis - size
+            let prior_status:u64 = u64(market.status)
             if market.buffer == 0
                 market.status = 1
             end
@@ -317,6 +318,12 @@ for k in 0..len(books)
                     if threshold < other_basis
                         market.status = 1
                     end
+                end
+            end
+            # An already winding-down market keeps its first slot.
+            if prior_status == 0
+                if market.status == 1
+                    market.wind_down_slot = now
                 end
             end
             if market.status == 0

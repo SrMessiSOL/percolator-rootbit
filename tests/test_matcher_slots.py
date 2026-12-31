@@ -99,7 +99,7 @@ class SparseBooks(unittest.TestCase):
         import integrated
         import matcher_scale as ms
         cls.ms = ms
-        lean = integrated.check.reference(integrated.HERE / "fixtures/core-54c7ebe.elf")
+        lean = integrated.check.reference(integrated.HERE / "fixtures/core-521fd3c.elf")
         image = IMAGE.read_bytes() if IMAGE else integrated.build()
         if sha256(image).hexdigest() != integrated.ELF_SHA:
             raise ValueError("wrong integrated Core image")

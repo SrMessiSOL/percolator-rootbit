@@ -51,7 +51,7 @@ def trade(call, state, pid, signed, writable, slot):
     dex, bid, ask, buyer, seller, market = call.keys
     if tag != 11 or not {buyer, seller} <= signed or not {bid, ask, market} <= writable:
         return None
-    if not valid(state[dex], pid, 80, b"PDEX") or not valid(state[market], pid, 456, b"MKTP"):
+    if not valid(state[dex], pid, 80, b"PDEX") or not valid(state[market], pid, 472, b"MKTP"):
         return None
     m = bytearray(state[market].data)
     number, mark = word(m, 8), word(m, 280)

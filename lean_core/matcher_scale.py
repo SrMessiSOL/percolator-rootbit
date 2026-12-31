@@ -55,7 +55,7 @@ def state(markets, positions, nonce=0, quoted=()):
     }
     for i, market in enumerate(markets):
         size = abs(positions[i])
-        row = bytearray(456)
+        row = bytearray(472)
         pack_into("<4s4xQ32s", row, 0, b"MKTP", i+1, dex)
         pack_into("<14Q", row, 208, 380, 80, 1, 0, 500, 10**13, 1, 100, 500 << 32, MARK,
                   SLOT, ZERO, ZERO, ZERO)
@@ -210,7 +210,7 @@ def compare(image, reference, *, baseline=None):
 
 if __name__ == "__main__":
     import integrated
-    reference = integrated.check.reference(integrated.HERE / "fixtures" / "core-54c7ebe.elf")
+    reference = integrated.check.reference(integrated.HERE / "fixtures" / "core-521fd3c.elf")
     report = compare(integrated.build(), reference)
     print("markets,orders,first,case,wire_bytes,rootbit_cu,lean_cu")
     for row in report.pop("rows"):

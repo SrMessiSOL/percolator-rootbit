@@ -50,6 +50,11 @@ def histories(wallets, pid):
     # Historical exclusions from trade_limits, kept byte-for-byte.
     yield trial("pending settlement", [closing], positioned, gain)
     yield trial("side cut", [closing], positioned, cut)
+    # Even if the last trade closes every position, the wind-down slot
+    # must have passed. A premature resolution reverts that trade too.
+    resolve = replace(closing, data=b"\x10", keys=(market,), signed=(), writable=(market,))
+    yield trial("close and resolve next slot", [closing, resolve], positioned, (market, 456, SLOT - 1))
+    yield trial("close and resolve same slot", [closing, resolve], positioned, (market, 456, SLOT), fail=1)
     yield trial("active unpaid gain", [closing], positioned, active, gain)
     yield trial("release unpaid from pool", [closing], positioned, active, gain, (market, 360, 1000))
     yield trial("gain just short of payment", [closing], positioned, active, gain, (market, 360, 999))

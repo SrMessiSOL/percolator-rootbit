@@ -10,7 +10,7 @@ from scale.matrix.lean_init import Case, LiteSVM, cases, execute, require
 
 
 HERE = Path(__file__).resolve().parent
-REFERENCE = "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf"
+REFERENCE = "2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89"
 SOURCE = (HERE / "init_dex.root").read_text(encoding="utf-8")
 ROUTES = [(0, SOURCE)]
 ERRORS = {
@@ -90,7 +90,7 @@ def precedence_cases(rent):
 
 
 def measure(image, *, precedence=False):
-    reference = (HERE / "fixtures/core-54c7ebe.elf").read_bytes()
+    reference = (HERE / "fixtures/core-521fd3c.elf").read_bytes()
     require(sha256(reference).hexdigest() == REFERENCE, "wrong Lean ELF")
     rent = LiteSVM().minimum_balance_for_rent_exemption(165)
     rows = []

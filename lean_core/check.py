@@ -38,7 +38,7 @@ from paired_cases import paired_cases
 from liquidation_cases import liquidation_cases
 
 
-LEAN_SHA = "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf"
+LEAN_SHA = "2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89"
 ROOTBIT_SHA = "87d1cb4bdf1f8c79edbc48be234c1eeb07422dbb2433760334c25110e3c82ba5"
 DEPOSIT = 10**8
 SLOT = 500_000_000
@@ -167,13 +167,13 @@ def compile_core():
         assert len(groups) == {(10,): 1, (12,): 2}.get(tags, 0)
         for pass_index, group in enumerate(groups):
             assert tuple(group[k] for k in ("account", "capacity", "size", "stride", "validate")) == (
-                "market", 253, 456, 10792, pass_index == 0)
+                "market", 253, 472, 10808, pass_index == 0)
         lookups = handler["lookups"]
         assert len(lookups) == int(tags == (7,))
         if lookups:
             lookup, = lookups
             assert tuple(lookup[k] for k in ("account", "source", "tail", "capacity", "size")) == (
-                "m", "portfolio", "markets", 248, 456)
+                "m", "portfolio", "markets", 248, 472)
             assert tuple(lookup["induction"][k] for k in ("count", "stride", "offset", "extent")) == (
                 8, 96, 152, 904)
         observed = {}
@@ -212,8 +212,8 @@ def compile_core():
 def reference(path):
     # Reject other program revisions and padding. The pin covers the raw ELF.
     image = path.read_bytes()
-    if len(image) != 265_912 or sha256(image).hexdigest() != LEAN_SHA:
-        raise ValueError("expected the unpadded Lean Core ELF from percolator-lean 54c7ebe")
+    if len(image) != 255_712 or sha256(image).hexdigest() != LEAN_SHA:
+        raise ValueError("expected the unpadded Lean Core ELF from percolator-lean 521fd3c")
     print(f"Lean {len(image)} bytes, SHA256 {LEAN_SHA}")
     return image
 
@@ -289,7 +289,7 @@ def cases(dex, pfl, owner, other, ctx, pid):
     down = Call(b"\x0e", (market_key,), (), (market_key,))
 
     def market_trial(label, *, last=SLOT - 91, age=90, flag=0, marker=b"MKTP",
-                     size=456, program=pid, calls=(down,), fail=0):
+                     size=472, program=pid, calls=(down,), fail=0):
         body = bytearray(marker + bytes([flag]) + dirty[5:size])
         body[264:272] = age.to_bytes(8, "little")
         body[288:296] = last.to_bytes(8, "little")
@@ -312,8 +312,8 @@ def cases(dex, pfl, owner, other, ctx, pid):
     yield market_trial("already winding down", flag=1)
     yield market_trial("resolved", flag=2)
     yield market_trial("wrong market marker", marker=b"MKTA")
-    yield market_trial("short market", size=455)
-    yield market_trial("long market", size=457)
+    yield market_trial("short market", size=471)
+    yield market_trial("long market", size=473)
     yield market_trial("wrong market owner", program=other)
     yield market_trial("read only market", calls=[replace(down, writable=())])
     yield market_trial("missing market", calls=[replace(down, keys=())])
@@ -452,7 +452,7 @@ def run_sample(images, *, strict=False, limits=trade_limits):
                          sum(a for a, _ in failed_costs), sum(b for _, b in failed_costs)))
         rows.append((label, len(costs), sum(a < b for a, b in costs),
                      sum(a for a, _ in costs), sum(b for _, b in costs)))
-    assert (commits, rejects) == (386, 444), (commits, rejects)
+    assert (commits, rejects) == (393, 457), (commits, rejects)
     print("\n## Signed successful histories\n")
     print("| Workload | Cases | Rootbit lower | Rootbit CU | Lean CU |")
     print("|---|---:|---:|---:|---:|")
@@ -467,7 +467,7 @@ def run_sample(images, *, strict=False, limits=trade_limits):
         print("| " + " | ".join(map(str, row)) + " |")
     print()
     print(f"{commits} commits, {rejects} rollbacks against the independent acceptance/state model")
-    print("Lean Core 54c7ebe matched outcomes, accounts, fees, return data and errors in this sample")
+    print("Lean Core 521fd3c matched outcomes, accounts, fees, return data and errors in this sample")
     print("Exact application logs and SPL transfer instructions matched, including rollback traces")
     limits(images, wallets, program, DEPOSIT, SLOT)
     gaps = list(error_gaps(histories))

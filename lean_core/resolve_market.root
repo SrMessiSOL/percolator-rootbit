@@ -1,7 +1,7 @@
 program resolve_market
 checked integers
 input tag:u8
-account market mut owned magic:u32 status:u8 info:opaque75 reward_key:opaque32 insurance_key:opaque32 buffer_key:opaque32 terms:opaque144 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 numerator:u64 denominator:u64 tail:opaque32
+account market mut owned magic:u32 status:u8 info:opaque75 reward_key:opaque32 insurance_key:opaque32 buffer_key:opaque32 terms:opaque144 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 numerator:u64 denominator:u64 tail:opaque32 wind_down_slot:u64 reserve:opaque8
 require tag == 16 else 30
 require market.lamports != 0 else 31
 require market.magic == 1347701581 else 100
@@ -12,6 +12,7 @@ require market.long_raw == 0 else 119
 require market.short_raw == 0 else 119
 require market.legs == 0 else 119
 let now:u64 = clock_slot()
+require market.wind_down_slot < now else 101
 let gains:u64 = market.gains
 var numerator:u64 = gains
 if market.pool < gains

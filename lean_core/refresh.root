@@ -3,7 +3,7 @@ checked integers
 input tag:u8
 account exchange owned magic:u32 tail:opaque76
 account portfolio mut owned prefix magic:u32 pad:u32 exchange:pubkey roles:opaque64 capital:u64 locked:u64 mm:u64 im:u64
-account books remaining group 253 market owned magic:u32 status:u8 flags:u8 front:u16 mid:u64 dex:pubkey parties:opaque160 im:u64 mm:u64 terms:opaque32 minimum:u64 config:opaque16 mark:u64 time:opaque16 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 lent:u64 tail:opaque64
+account books remaining group 253 market owned magic:u32 status:u8 flags:u8 front:u16 mid:u64 dex:pubkey parties:opaque160 im:u64 mm:u64 terms:opaque32 minimum:u64 config:opaque16 mark:u64 time:opaque16 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 pool:u64 insurance:u64 gains:u64 lent:u64 tail:opaque64 wind_down_terms:opaque16
 require exchange.lamports != 0 else 31
 require exchange.magic == 1480934480 else 100
 require portfolio.lamports != 0 else 31

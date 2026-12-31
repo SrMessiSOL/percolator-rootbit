@@ -16,7 +16,7 @@ def price_cases(dex, market, owner, other, pid, deposit, now):
     base = Call(pack("<BQ", 4, 1_000_100), (market, owner), (owner,), (market,))
 
     def sample(name, *, price=None, calls=None, fail=None, auth=owner, status=0, marker=b"MKTP",
-               owner_id=pid, length=456, cfg=200 << 32, old=10**6, move=100, age=2,
+               owner_id=pid, length=472, cfg=200 << 32, old=10**6, move=100, age=2,
                oi=(10**6, 10**6), raw=(10**6, 10**6), k=(C, C), rem=(0, 0),
                premium=0, since=2, owed=0):
         m = bytearray(book(dex, now, status=status))
@@ -70,7 +70,7 @@ def price_cases(dex, market, owner, other, pid, deposit, now):
     yield sample("inactive", status=1, fail=0)
     yield sample("resolved", status=2, fail=0)
     yield sample("wrong owner", owner_id=other, fail=0)
-    yield sample("wrong size", length=455, fail=0)
+    yield sample("wrong size", length=471, fail=0)
     yield sample("marker", marker=b"MKTA", fail=0)
     yield sample("writable", calls=[replace(base, writable=())], fail=0)
     yield sample("short input", calls=[replace(base, data=base.data[:-1])], fail=0)

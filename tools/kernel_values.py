@@ -4,6 +4,7 @@ Constructor identities/arity come from ConstantInfo.ctorInfo in the same
 checked environment, never from a guessed '.mk' suffix. This pass resolves
 scalar producers, not their physical account storage or runtime effects.
 """
+import re
 from kernel_word import KernelWord,require
 
 TYPES={"u8":"UInt8","u32_le":"UInt32","u64":"UInt64"}
@@ -77,7 +78,43 @@ class KernelValues(KernelWord):
         require(type(i) is int and 0<=i<len(args),"projection index outside constructor")
         return self.ref(args[i],value["environment"]),{"constructor":c["name"],"field_index":i}
 
-    def resolve(self,ref,kind,rows,depth=0,trace=()):
+    def canonical_beq(self,instance,ty):
+        # Lean 4.36 derives primitive BEq through the linear order package.
+        # A local BEq instance could give the same syntax different semantics.
+        for name in ("Std.PreorderPackage.toBEq",
+                     "Std.LinearPreorderPackage.toPreorderPackage",
+                     "Std.LinearOrderPackage.toLinearPreorderPackage"):
+            h,args=self.split(instance)
+            if (h.get("kind")!="const" or h["name"]!=name or len(args)!=2
+                    or not self.constant(args[0],ty)):
+                return False
+            instance=args[1]
+        return self.constant(instance,"instLinearOrderPackage"+ty)
+
+    def choice(self,args,env,kind,rows,depth,trace):
+        """One pure word selection. Keep both producers and the exact test."""
+        ty=TYPES[kind]
+        if len(args)!=5 or not self.constant(args[0],ty):return None
+        _,condition,decision,yes,no=args
+        h,eq=self.split(condition)
+        if (h.get("kind")!="const" or h["name"]!="Eq" or len(eq)!=3
+                or not self.constant(eq[0],"Bool") or not self.constant(eq[2],"Bool.true")):
+            return None
+        h,da=self.split(decision)
+        if h.get("kind")!="const" or h["name"]!="instDecidableEqBool" or da!=eq[1:]:
+            return None
+        h,beq=self.split(eq[1])
+        if (h.get("kind")!="const" or h["name"]!="BEq.beq" or len(beq)!=4
+                or not self.constant(beq[0],ty) or not self.canonical_beq(beq[1],ty)):
+            return None
+        operands=[self.resolve(self.ref(i,env),kind,rows,depth+1,allow_choice=False)
+                  for i in (*beq[2:],yes,no)]
+        if any(o is None for o in operands):return None
+        lhs,rhs,on_true,on_false=operands
+        return {"kind":"select-eq","type":ty,"lhs":lhs,"rhs":rhs,
+                "then":on_true,"otherwise":on_false,"projection_trace":list(trace)}
+
+    def resolve(self,ref,kind,rows,depth=0,trace=(),allow_choice=True):
         require(depth<64,"scalar reduction budget")
         ref=self.unwrap(ref,rows)
         var=self.variable(ref)
@@ -89,12 +126,14 @@ class KernelValues(KernelWord):
         selected=self.project(ref,rows)
         if selected is not None:
             child,step=selected
-            return self.resolve(child,kind,rows,depth+1,(*trace,step))
+            return self.resolve(child,kind,rows,depth+1,(*trace,step),allow_choice)
         h,a=self.split(ref["node"])
+        if allow_choice and h.get("kind")=="const" and h["name"]=="ite":
+            return self.choice(a,ref["environment"],kind,rows,depth,trace)
         if h.get("kind")=="const" and not a:
             d=self.declarations.get(h["name"])
             if d and d["body"] is not None and self.constant(d["type"],TYPES[kind]):
-                return self.resolve(self.ref(d["body"],()),kind,rows,depth+1,trace)
+                return self.resolve(self.ref(d["body"],()),kind,rows,depth+1,trace,allow_choice)
         # Elaborated OfNat with exact standard instance, not arbitrary
         # user-defined coercion or numeric type class.
         if h.get("kind")=="const" and h["name"]=="OfNat.ofNat" and len(a)==3 and self.constant(a[0],TYPES[kind]):
@@ -133,6 +172,12 @@ def bind_scalar_origins(graph,sidecar,entry):
     return entry
 
 
+def scalar_leaves(origin):
+    if origin["kind"]=="select-eq":
+        return [origin[k] for k in ("lhs","rhs","then","otherwise")]
+    return [origin]
+
+
 def emit_from_ssa(contract,roles,variables):
     """Translate a transaction CPI using declared typed SSA variables.
 
@@ -143,22 +188,40 @@ def emit_from_ssa(contract,roles,variables):
     info=contract.get("scalar_origins",{})
     require(info.get("status")=="resolved","unresolved scalar producers")
     mapped=[]
+    prelude=[]
+    used=set(roles.values())|{name.split(".",1)[0] for name,_ in variables.values()}
+    def leaf(o,ty):
+        require(o["type"]==ty,"scalar origin type mismatch")
+        if o["kind"]=="literal":
+            require(type(o["value"]) is int and 0<=o["value"]<2**int(ty[4:]),"invalid scalar literal")
+            return str(o["value"])
+        require(o["kind"]=="ssa","unsupported scalar producer")
+        pair=variables.get(o["value"])
+        require(pair is not None and pair[1]==ty,"missing typed SSA variable")
+        require(isinstance(pair[0],str) and re.fullmatch(
+            r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?",pair[0]),"invalid SSA name")
+        return pair[0]
     for row in info["operands"]:
         item=contract[row["section"]][row["operand"]]
         origin=row["origin"]
-        if origin["kind"]=="literal":v=str(origin["value"])
+        ty=TYPES[item["kind"]]
+        if origin["kind"]=="select-eq":
+            require(origin["type"]==ty and row["section"]=="payload","unsupported scalar choice")
+            lhs,rhs,yes,no=[leaf(o,ty) for o in scalar_leaves(origin)]
+            i=0
+            while f"port_choice{i}" in used:i+=1
+            v=f"port_choice{i}"
+            used.add(v)
+            prelude.extend([f"var {v}:u{ty[4:]} = {no}",f"if {lhs} == {rhs}",f"    {v} = {yes}","end"])
         else:
-            pair=variables.get(origin["value"])
-            require(pair is not None and pair[1]==origin["type"],"missing typed SSA variable")
-            v=pair[0]
+            v=leaf(origin,ty)
         mapped.append((item["ref"],item["kind"],v))
     def bind(ref,kind):
         values={v for r,k,v in mapped if r==ref and k==kind}
         require(len(values)<=1,"ambiguous scalar value")
         return next(iter(values)) if values else None
-    if not contract["signer_seeds"]:
-        return emit_positional_invoke(contract,roles,bind)
-    return emit_signed_positions(contract,roles,bind)
+    emit=emit_signed_positions if contract["signer_seeds"] else emit_positional_invoke
+    return "\n".join([*prelude,emit(contract,roles,bind)])
 
 
 def emit_signed_positions(contract,roles,bind):
@@ -169,7 +232,7 @@ def emit_signed_positions(contract,roles,bind):
     one explicit byte bump bound to a declared owned u8 account field. All positional and scalar coordinates come
     from the source descriptions. It is not a PDA or CPI theorem.
     """
-    import json,re
+    import json
     from kernel_cpi import SIGNED
     origins=contract.get("account_origins",{})
     require(contract["source_call"]==SIGNED and origins.get("status")=="conditional",

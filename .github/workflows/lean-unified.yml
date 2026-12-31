@@ -1,0 +1,101 @@
+name: Unified Core 521fd3c
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Generate Rootbit source from the pinned Lean DSL
+        run: |
+          set -euo pipefail
+          test "$(git -C lean-reference rev-parse HEAD)" = 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/SetMatcher.lean \
+            --dispatcher lean-reference/Percolator/Core/Program.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-profile.json -o "$RUNNER_TEMP/generated-set-matcher.root"
+          cmp "$RUNNER_TEMP/generated-set-matcher.root" port/lean_core/set_matcher.root
+          python -I port/tests/test_port_cli.py "$RUNNER_TEMP/generated-synthetic.root"
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/StartWindDown.lean \
+            --dispatcher lean-reference/Percolator/Core/Program.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-clock-profile.json -o "$RUNNER_TEMP/generated-start-wind-down.root"
+          cmp "$RUNNER_TEMP/generated-start-wind-down.root" port/lean_core/start_wind_down.root
+          python -I port/tests/test_clock_port.py "$RUNNER_TEMP/generated-clock-synthetic.root"
+          python -I port/lean_core/cpi_receipts.py
+          echo 'Generated Lean handler equals the checked-in source byte for byte; CPI model obligations discharged.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Check linked variants with the unified compiler
+        if: success() || failure()
+        working-directory: port/lean_core
+        run: |
+          set -euo pipefail
+          python -I - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          import os, sys
+          sys.path.insert(0, str(Path.cwd()))
+          import integrated as core
+          from certify_linked_clock import FIELD_SHA
+          dest = Path(os.environ['RUNNER_TEMP'], 'unified-report')
+          dest.mkdir()
+          routes, options = core.plan()
+          for ranges, name, expected in [(False, 'core', core.ELF_SHA), (True, 'field-core', FIELD_SHA)]:
+              options['field_ranges'] = ranges
+              image = core.check.bundle(routes, **options)
+              digest = sha256(image).hexdigest()
+              print(name, len(image), digest, flush=True)
+              report = core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
+              assert report['elf_sha256'] == digest
+              core.inventory(report['handlers'])
+              (dest / (name + '.elf')).write_bytes(image)
+          assert sha256((dest/'core.elf').read_bytes()).hexdigest() == core.ELF_SHA
+          assert sha256((dest/'field-core.elf').read_bytes()).hexdigest() == FIELD_SHA
+          core.check.compile_core()
+          PY
+      - name: Verify dispatch, independent source obligations and linked writes
+        run: python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/unified-report" "$RUNNER_TEMP"
+      - name: Verify signed transactions and CPI against the certified Lean reference
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/integrated.py --output "$RUNNER_TEMP/core-rootbit.elf" --costs "$RUNNER_TEMP/unified-report/costs.csv" | tee "$RUNNER_TEMP/unified-report/linked.txt"
+          cmp "$RUNNER_TEMP/core-rootbit.elf" "$RUNNER_TEMP/unified-report/core.elf"
+          python -I port/tests/test_init_dex.py
+          python -I port/tests/test_matcher.py
+          python -I port/tests/test_matcher_slots.py --image "$RUNNER_TEMP/core-rootbit.elf"
+          cat "$RUNNER_TEMP/unified-report/linked.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: unified-core-${{ github.sha }}
+          path: ${{ runner.temp }}/unified-report/
+          if-no-files-found: warn

@@ -27,7 +27,7 @@ def allowed_effect(call, state, pid, signed, writable, slot):
         key, = call.keys
         market = state[key]
         if not (key in writable and market and market.owner == pid and market.lamports
-                and len(market.data) == 456 and market.data[:5] == b"MKTP\x00"):
+                and len(market.data) == 472 and market.data[:5] == b"MKTP\x00"):
             return None
         # Use the mathematical sum in WindDown.Allowed, independent of
         # the checked subtraction used to implement this predicate.
@@ -35,7 +35,7 @@ def allowed_effect(call, state, pid, signed, writable, slot):
         age = int.from_bytes(market.data[264:272], "little")
         if last + age >= slot:
             return None
-        return key, b"MKTP\x01" + market.data[5:]
+        return key, b"MKTP\x01" + market.data[5:456] + slot.to_bytes(8, "little") + market.data[464:]
     if len(call.keys) != 3 or len(set(call.keys)) != 3:
         return None
     if call.data == b"\x05":

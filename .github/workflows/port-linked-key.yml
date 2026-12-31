@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aeyakovenko/percolator-lean
-          ref: 54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd
+          ref: 521fd3c22984bb6dfc2274e93d0501729fb761ca
           path: lean-reference
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -40,8 +40,9 @@ jobs:
       - name: Generate actual Lean handler and certify the exact linked Core ELF
         run: |
           set -euo pipefail
-          test "$(git -C lean-reference rev-parse HEAD)" = 54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd
+          test "$(git -C lean-reference rev-parse HEAD)" = 521fd3c22984bb6dfc2274e93d0501729fb761ca
           python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/SetMatcher.lean \
+            --dispatcher lean-reference/Percolator/Core/Program.lean \
             --records lean-reference/Percolator/Records.lean \
             --constants lean-reference/Percolator/Layout.lean \
             --profile port/lean_core/port-profile.json -o "$RUNNER_TEMP/generated-set-matcher.root"

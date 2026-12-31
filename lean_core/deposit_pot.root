@@ -2,7 +2,7 @@ program deposit_pot
 checked integers
 input tag:u8 amount:u64
 account dex owned
-account goal mut owned magic:u32 status:u8 prefix_bytes:opaque11 exchange:pubkey terms:opaque320 insurance:u64 profits:opaque16 buffer:u64 tail:opaque56
+account goal mut owned magic:u32 status:u8 prefix_bytes:opaque11 exchange:pubkey terms:opaque320 insurance:u64 profits:opaque16 buffer:u64 tail:opaque56 wind_down_terms:opaque16
 account payer signer
 account source mut
 account mint

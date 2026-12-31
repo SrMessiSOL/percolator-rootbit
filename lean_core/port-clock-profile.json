@@ -6,12 +6,14 @@
   "fields": {
     "status": "status",
     "maxStaleness": "max_age",
-    "lastOracleSlot": "last_slot"
+    "lastOracleSlot": "last_slot",
+    "windDownSlot": "wind_down_slot"
   },
   "gaps": [
     "rules",
     "pricing",
-    "rest"
+    "rest",
+    "reserve"
   ],
   "alias_symbol": "PErr.aliasedAccounts",
   "alias_code": 109,

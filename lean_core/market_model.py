@@ -30,23 +30,24 @@ def ceil_bps(n):
 
 
 def create(call, accounts, pid, signed, writable, now):
-    if len(call.data) != 209 or len(call.keys) != 4 or len(set(call.keys)) != 4:
+    if len(call.data) != 217 or len(call.keys) != 4 or len(set(call.keys)) != 4:
         return None
     dex, market, mint, oracle = call.keys
     if not ({dex, market} <= writable and market in signed
             and valid(accounts[dex], pid, 80, b"PDEX")
-            and valid(accounts[market], pid, 456, bytes(4))):
+            and valid(accounts[market], pid, 472, bytes(4))):
         return None
     book = accounts[dex].data
     serial = word(book, 72)
     im, mm, liq, fee, move, oi, age, minimum, funding, front = unpack_from("<10Q", call.data, 1)
     reward, insurance, provider, refund = unpack_from("<32s32s32s32s", call.data, 81)
+    min_buffer = word(call.data, 209)
     step = 5 * move + ceil_bps(12 * move**2)
     if not (book[8:40] == bytes(mint) and 1 <= serial < MAX
             and liq <= mm <= im <= 10000 and 1 <= move <= 1500
             and ceil_bps((10000 + liq) * step) + liq <= mm <= im - move
             and 1 <= age <= 1512000 and 1 <= minimum <= 10**17
-            and 1 <= oi <= 10**13 and fee <= 1000 and front <= 10000
+            and 1 <= oi <= 10**13 and fee <= 1000 and front <= 10000 and min_buffer <= 10000
             and (not funding or 1 <= (funding >> 32) & 65535 <= 1000)
             and (any(reward) or (not fee and any(insurance))) and any(refund)):
         return None
@@ -55,8 +56,8 @@ def create(call, accounts, pid, signed, writable, now):
             + bytes(dex) + bytes(oracle) + reward + insurance + provider + refund
             + pack("<14Q", im, mm, liq, fee, move, oi, minimum, age, funding,
                    0, now, neutral, neutral, neutral)
-            + bytes(128) + pack("<Q", neutral))
-    assert len(data) == 456 and not any(data[320:448])
+            + bytes(128) + pack("<3Q", neutral, 0, min_buffer))
+    assert len(data) == 472 and not any(data[320:448])
     return {dex: updated(book, 72, serial + 1), market: data}, (2, now, serial, 0, 0)
 
 
@@ -78,10 +79,10 @@ def resolve(call, accounts, pid, writable, now):
     if call.data != b"\x10" or len(call.keys) != 1:
         return None
     key, = call.keys
-    if key not in writable or not valid(accounts[key], pid, 456, b"MKTP"):
+    if key not in writable or not valid(accounts[key], pid, 472, b"MKTP"):
         return None
     data = accounts[key].data
-    if data[4] != 1 or any(data[320:360]):
+    if data[4] != 1 or any(data[320:360]) or word(data, 456) >= now:
         return None
     pool, insurance, gains, _, buffer, rewards = unpack_from("<6Q", data, 360)
     num = min(pool, gains)
@@ -99,8 +100,8 @@ def deposit(call, accounts, pid, signed, writable, transfers, logs, index):
     tag, amount = unpack_from("<BQ", call.data)
     length, marker, exchange, offset = {
         6: (904, b"PFLO", 8, 104),
-        8: (456, b"MKTP", 16, 368),
-        24: (456, b"MKTP", 16, 392),
+        8: (472, b"MKTP", 16, 368),
+        24: (472, b"MKTP", 16, 392),
     }[tag]
     if not (payer in signed and {source, goal, vault} <= writable
             and valid(accounts[dex], pid, 80, b"PDEX")
@@ -140,6 +141,28 @@ def derive_vault(dex, bump, pid):
         return None
 
 
+def backing_allows(data, tag, remaining):
+    """Core Audit.PotPayout.Allowed, using the unbounded Positions definitions."""
+    if tag == 9:
+        rate = unpack_from("<H", data, 6)[0]
+        pool, insurance, owed, lent = unpack_from("<4Q", data, 360)
+
+        def limit(amount):
+            return min(amount + lent, MAX) * rate // 10000
+
+        def funds(amount):
+            return pool + min(amount, max(0, limit(amount) - lent))
+
+        if limit(insurance) > MAX or funds(insurance) > MAX:
+            return False
+        return data[4] == 2 or min(owed, funds(insurance)) <= funds(remaining)
+    if tag == 25:
+        larger = max(unpack_from("<2Q", data, 320))
+        worth = -(-(larger * word(data, 280)) // 1_000_000)
+        return worth <= MAX and ceil_bps(worth * word(data, 464)) <= remaining
+    return tag == 21
+
+
 def payout(call, accounts, pid, signed, writable, transfers, logs, index, slot):
     """Pay a beneficiary or trader after validating the affected positions."""
     if len(call.keys) < 7 or len(call.data) < 9 or len(set(call.keys[:7])) != 7:
@@ -149,7 +172,7 @@ def payout(call, accounts, pid, signed, writable, transfers, logs, index, slot):
     if tag != 7 and len(call.keys) != 7:
         return None
     key, offset = {7: (40, 104), 9: (112, 368), 21: (80, 400), 25: (144, 392)}[tag]
-    size, marker, exchange = (904, b"PFLO", 8) if tag == 7 else (456, b"MKTP", 16)
+    size, marker, exchange = (904, b"PFLO", 8) if tag == 7 else (472, b"MKTP", 16)
     if not (signer in signed and {ledger, dest, vault} <= writable and token == SPL
             and valid(accounts[dex], pid, 80, b"PDEX")
             and valid(accounts[ledger], pid, size, marker)):
@@ -171,6 +194,8 @@ def payout(call, accounts, pid, signed, writable, transfers, logs, index, slot):
             return None
         if not word(data, 128) <= held - amount + word(data, 112) <= MAX:
             return None
+    elif not backing_allows(data, tag, held - amount):
+        return None
     transfers.append((index, SPL, (vault, mint, dest, vault), pack("<BQB", 12, amount, book[5])))
     left, right = accounts[vault].data, accounts[dest].data
     assert all(accounts[k].owner == SPL for k in (dest, mint, vault))

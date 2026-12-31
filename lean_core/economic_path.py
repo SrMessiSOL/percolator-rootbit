@@ -150,8 +150,8 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
                                                [dex, funder], [dex, funder, vault])])
     for market in markets:
         terms = pack("<10Q", 380, 80, 1, 10, 10, 10**12, 100, 1, 0, 0)
-        submit("create market", [allocate(market, 456), call(2, [dex, market, mint, oracle],
-            terms + bytes(buyer) * 3 + bytes(refund), [market], [dex, market])])
+        submit("create market", [allocate(market, 472), call(2, [dex, market, mint, oracle],
+            terms + bytes(buyer) * 3 + bytes(refund) + pack("<Q", 25), [market], [dex, market])])
     for vm in banks:
         vm.warp_to_slot(SLOT + 1)
     submit("publish marks", [call(4, [m, oracle], pack("<Q", price), [oracle], [m])
@@ -184,9 +184,14 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
                call(19, [portfolio, owner], signed=[owner], writable=[portfolio, owner])])
     for vm in banks:
         vm.warp_to_slot(SLOT + 102)
+    submit("wind down markets", [call(14, [market], writable=[market]) for market in markets])
+    submit("reject resolution in same slot", [call(16, [markets[0]], writable=[markets[0]])], 0)
+    for vm in banks:
+        assert all(amount(vm, market, 456) == SLOT + 102 for market in markets)
+        vm.warp_to_slot(SLOT + 103)
     for market in markets:
-        submit("resolve and refund", [call(14, [market], writable=[market]),
-               call(16, [market], writable=[market]), call(26, [market, refund], writable=[market, refund])])
+        submit("resolve and refund", [call(16, [market], writable=[market]),
+               call(26, [market, refund], writable=[market, refund])])
     for vm in banks:
         assert all(vm.get_account(k) is None for k in (*markets, bid, ask))
         assert vm.get_balance(refund) == 4 * RENT
@@ -200,8 +205,8 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
     market, long, short, taker = [w.pubkey() for w in new]
     watched.update((market, long, short, taker))
     terms = pack("<10Q", 380, 80, 1, 0, 10, 10**12, 100, 1, 0, 0)
-    submit("fourth market", [allocate(market, 456), call(2, [dex, market, mint, oracle],
-        terms + bytes(buyer) * 3 + bytes(refund), [market], [dex, market])])
+    submit("fourth market", [allocate(market, 472), call(2, [dex, market, mint, oracle],
+        terms + bytes(buyer) * 3 + bytes(refund) + pack("<Q", 25), [market], [dex, market])])
     actors = [(long, buyer, source), (short, seller, destination), (taker, oracle, source)]
     for portfolio, owner, token in actors:
         signer = seller if token == destination else buyer
@@ -233,6 +238,7 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
     for vm in banks:
         vm.warp_to_slot(SLOT + 300)
         assert vm.get_account(market).data[4] == 1
+        assert amount(vm, market, 456) == SLOT + 196
     for portfolio in (long, taker):
         submit("settle and clear", [walk(portfolio), call(13, [market, portfolio], writable=[market, portfolio])])
     submit("wrong claim slot rolls back resolution", [call(16, [market], writable=[market]),
@@ -254,7 +260,7 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
         assert amount(vm, vault, 64) == 0
         assert amount(vm, source, 64) == CAPITAL + 403
         assert amount(vm, destination, 64) == CAPITAL - 403
-    assert len(receipts) == 84
+    assert len(receipts) == 86
     assert len(audited) == len(receipts) * len(banks)
     peaks = tuple(map(max, zip(*audited, strict=True)))
     assert peaks[0] >= 3 and peaks[1] >= 3 and peaks[2] >= 6 and peaks[3] > 0, peaks
@@ -262,7 +268,7 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
           f"peak markets, portfolios, places and recorded money: {peaks}", flush=True)
     assert len(cpi_audited) == len(audited)
     transfers, initializations, rollbacks = tuple(map(sum, zip(*cpi_audited, strict=True)))
-    assert transfers > 0 and initializations == len(banks) and rollbacks == 3 * len(banks)
+    assert transfers > 0 and initializations == len(banks) and rollbacks == 4 * len(banks)
     print(f"Independent CPI receipts: {transfers} checked transfers, {initializations} initializations, "
           f"{rollbacks} token rollbacks across {len(cpi_audited)} snapshots", flush=True)
     if budget_checks:

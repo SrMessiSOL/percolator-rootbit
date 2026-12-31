@@ -63,6 +63,36 @@ accept
 """
 actual = lower(HANDLER,RECORDS,CONSTANTS,PROFILE)
 assert actual == expected,actual
+separate = (HANDLER.split("def stopEntry")[0].replace("namespace Sample", "namespace Sample.App.Stop")
+            .replace("fun _ s _ _", "fun _ s tick _").replace("s.a s.b]", "s.a s.b, .extra tick]")
+            + "end Sample.App.Stop\n")
+dispatcher = """
+import Sample.App.Stop
+namespace Sample
+open Sample.App
+def App.Stop.stopEntry (input : Ptr) : SolanaM Unit :=
+  dsl_entry exactly stop LeanSVM.getClockSlot 1 input
+def rows : OpcodeRows := [(Tags.stopNow, Stop.stopEntry)]
+def program (input : Ptr) : SolanaM Unit :=
+  unroll_entry (dispatchRows rows Err.invalidInstructionData input)
+end Sample
+"""
+constants = CONSTANTS + "\nnamespace Tags\ndef stopNow : UInt8 := 41\nend Tags\n"
+profile = dict(PROFILE, fields={**PROFILE["fields"],"extra":"deadline"}, gaps=["header"])
+timed = lower(separate, RECORDS, constants, profile, dispatcher=dispatcher)
+assert timed == expected.replace("tail:opaque8","deadline:u64").replace("log64(", "registry.deadline = now\nlog64(")
+for invalid in (dispatcher.replace("Tags.stopNow", "40"),
+                dispatcher.replace("Stop.stopEntry)", "Stop.otherEntry)"),
+                dispatcher.replace("dsl_entry exactly", "dsl_entry"),
+                dispatcher.replace("stop LeanSVM", "start LeanSVM"),
+                dispatcher.replace("1 input", "1 input\n  extraEffect"),
+                dispatcher.replace("dispatchRows rows", "dispatchRows otherRows")):
+    try:
+        lower(separate, RECORDS, constants, profile, dispatcher=invalid)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unmatched dispatcher accepted")
 for change in (HANDLER.replace("s.a s.b","s.b s.b"), HANDLER.replace(">>> 48",">>> 40"),
                HANDLER.replace("Scalar.require","Scalar.pure")):
     try:

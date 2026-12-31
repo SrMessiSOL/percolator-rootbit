@@ -9,7 +9,8 @@
       "clock > market.last_slot + market.max_age"
     ],
     "set": {
-      "market.status": "1"
+      "market.status": "1",
+      "market.wind_down_slot": "clock"
     },
     "event": [
       "14",
@@ -24,6 +25,12 @@
         "status",
         4,
         1
+      ],
+      [
+        "market",
+        "wind_down_slot",
+        456,
+        8
       ]
     ]
   },

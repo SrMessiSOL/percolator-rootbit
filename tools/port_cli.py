@@ -92,6 +92,52 @@ def numeric_constant(source, name):
     return int(matches[0].replace("_", ""))
 
 
+def attach_dispatcher(handler, dispatcher, constants):
+    """Bind a standalone Handler to its separate, named exact entry.
+
+    Read the wrapper in its defining namespace and resolve the row through
+    the dispatcher's open namespaces. Never infer the opcode from a filename
+    or trust that the first event word alone selects an entry.
+    """
+    src, program, cs = map(clean, (handler, dispatcher, constants))
+    def one(pattern, source, reason):
+        found = list(re.finditer(pattern, source, re.MULTILINE))
+        require(len(found) == 1, reason)
+        return found[0]
+
+    namespace = one(r"^namespace ([\w.]+)\s*$", src, "ambiguous handler namespace")[1]
+    parent = one(r"^namespace ([\w.]+)\s*$", program, "ambiguous dispatcher namespace")[1]
+    require(namespace.startswith(parent+"."), "handler outside dispatcher namespace")
+    require(re.search(r"^import "+re.escape(namespace)+r"\s*$", program, re.M), "handler import missing")
+    name = one(r"^@\[inline\]\s+def (\w+)\s+\(", src, "ambiguous handler")[1]
+    prefix = re.escape(namespace[len(parent)+1:])
+    wrapper = one(
+        r"^def "+prefix+r"\.(\w+)\s+(\(input : Ptr\) : SolanaM Unit :=\s+"
+        r"dsl_entry exactly "+re.escape(name)+r" LeanSVM\.getClockSlot 1 input)\s*(?=^def )",
+        program, "missing or unsupported exact entry")
+    entry = namespace+"."+wrapper[1]
+    opened = [parent]+[part for line in re.findall(r"^open ([\w. ]+)$", program, re.M)
+                       for part in line.split()]
+    table = one(r"^def rows : OpcodeRows :=\s*\[([^\]]+)\]\s*(?=^def )", program, "missing dispatcher rows")
+    pairs = table[1].strip()
+    require(pairs.startswith("(") and pairs.endswith(")"), "invalid dispatcher table")
+    one(r"^def program \(input : Ptr\) : SolanaM Unit :=\s*"
+        r"unroll_entry \(dispatchRows rows Err\.invalidInstructionData input\)\s*(?=^def |^end )",
+        program, "unsupported dispatcher")
+    rows = []
+    for pair in re.split(r"\)\s*,\s*\(", pairs[1:-1]):
+        match = re.fullmatch(r"\s*([\w.]+)\s*,\s*([\w.]+)\s*", pair)
+        require(match is not None, "unsupported dispatcher row")
+        opcode = int(match[1]) if match[1].isdecimal() else numeric_constant(cs, match[1])
+        require(0 <= opcode < 256 and all(k != opcode for k, _ in rows), "invalid or duplicate opcode")
+        rows.append((opcode, match[2]))
+    tags = [k for k, ref in rows if entry == ref or any(entry == p+"."+ref for p in opened)]
+    event = one(r"^\s*event := fun [\w ]+ => ⟨(\d+),", src, "expected an event tag")
+    require(tags == [int(event[1])], "dispatcher entry and event disagree")
+    end = one(r"^end "+re.escape(namespace)+r"\s*\Z", src, "expected handler namespace end")
+    return src[:end.start()]+"def "+wrapper[1]+" "+wrapper[2]+"\n"+src[end.start():]
+
+
 def lower_key(handler, record_source, constants, profile):
     src, rs, cs = map(clean, (handler, record_source, constants))
     start = re.search(r"(?m)^accounts\b", src)
@@ -175,7 +221,7 @@ def lower_scalar(handler, record_source, constants, profile):
         r"specs := \[\((?P=target), (?P<record>\w+)\.account \{ writable := true \}\)\] "
         r"errAlias := (?P<alias>[\w.]+) read := do (?P<read>.*?) "
         r"compute := fun (?P<value>\w+) (?P<clock>\w+) => Scalar\.require \((?P<guard>.*?)\) (?P<error>[\w.]+) "
-        r"fields := fun _ (?P=value) _ _ => (?P=record)\.set \[(?P<writes>.*?)\] "
+        r"fields := fun _ (?P=value) (?P<write_clock>\w+) _ => (?P=record)\.set \[(?P<writes>.*?)\] "
         r"event := fun (?P=value) (?P<clock_event>\w+) _ => ⟨(?P<event>.*?)⟩ "
         r"def \w+ \(input : Ptr\) : SolanaM Unit := dsl_entry exactly (?P=handler) LeanSVM\.getClockSlot 1 input", body)
     require(shape is not None, "unsupported scalar snapshot handler")
@@ -292,7 +338,11 @@ def lower_scalar(handler, record_source, constants, profile):
             continue
         w = re.fullmatch(r"\.(\w+) ([\w.]+)", entry.strip())
         require(w is not None and w[1] in field and field[w[1]][0] != "pubkey", "unsupported scalar write")
-        if "." in w[2] and w[2].split(".")[0] == g["value"]:
+        if w[2] == g["write_clock"]:
+            require(g["write_clock"] not in ("_",g["value"]) and field[w[1]][0] == "u64",
+                    "expected a named UInt64 clock binding")
+            value = "now"
+        elif "." in w[2] and w[2].split(".")[0] == g["value"]:
             value, kind = term(ast.parse(w[2], mode="eval").body, g["clock"])
             require(kind == field[w[1]][0], "scalar assignment type")
         else:
@@ -334,9 +384,11 @@ def lower_scalar(handler, record_source, constants, profile):
         "log64("+", ".join(event)+")", "accept", ""])
 
 
-def lower(handler, record_source, constants, profile):
+def lower(handler, record_source, constants, profile, *, dispatcher=None):
     # Dispatch on the accepted structural grammar, never on project or
     # selector names. A malformed key handler must not fall back to another.
+    if dispatcher is not None:
+        handler = attach_dispatcher(handler, dispatcher, constants)
     if "gaps" in profile:
         return lower_scalar(handler, record_source, constants, profile)
     return lower_key(handler, record_source, constants, profile)
@@ -388,13 +440,15 @@ def main():
         return
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("handler", type=Path)
+    p.add_argument("--dispatcher", type=Path, help="separate Lean module with dsl_entry wrappers and rows")
     p.add_argument("--records", required=True, type=Path)
     p.add_argument("--constants", required=True, type=Path)
     p.add_argument("--profile", required=True, type=Path)
     p.add_argument("-o", "--output", required=True, type=Path)
     args = p.parse_args()
     result = lower(*(x.read_text(encoding="utf8") for x in (args.handler, args.records, args.constants)),
-                   json.loads(args.profile.read_text(encoding="utf8")))
+                   json.loads(args.profile.read_text(encoding="utf8")),
+                   dispatcher=args.dispatcher.read_text(encoding="utf8") if args.dispatcher else None)
     with args.output.open("x", encoding="utf8", newline="\n") as out:
         out.write(result)
 

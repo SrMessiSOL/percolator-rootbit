@@ -33,13 +33,13 @@ def main():
     model=Program(ir.encode_typed(source)[0])
     assert model.inputs=={"tag":(0,"u8")} and list(model.accounts)==["market"]
     rec=model.accounts["market"]
-    assert rec.flags=={"mut","owned"} and rec.size==456
+    assert rec.flags=={"mut","owned"} and rec.size==472
     fields=sorted((o,k,n) for n,(o,k) in rec.fields.items())
     expected=[(92,"u8","status"),(93,"opaque75","info"),(168,"opaque32","reward_key"),
               (200,"opaque32","insurance_key"),(232,"opaque32","buffer_key"),(264,"opaque144","terms")]
     expected += [(408+8*i,"u64",n) for i,n in enumerate(("long_oi","short_oi","long_raw","short_raw","legs","pool",
                   "insurance","gains","fronted","buffer","rewards","numerator","denominator"))]
-    expected += [(512,"opaque32","tail")]
+    expected += [(512,"opaque32","tail"),(544,"u64","wind_down_slot"),(552,"opaque8","reserve")]
     assert [x for x in fields if x[0]>=92]==expected,fields
     magic=[x for x in fields if x[0]<92]
     if len(magic)==1:
@@ -71,6 +71,7 @@ def main():
     rules=["source resolve_market.root","input tag:u8",
            "account market mut owned "+" ".join(f"{n}:{'pubkey' if n in views else k}" for _,k,n in fields),
            "clock success","allow tag == 16","allow market.lamports != 0",*guards,"allow market.status == 1",
+           "allow clock > market.wind_down_slot",
            *[f"allow market.{n} == 0" for n in ("long_oi","short_oi","long_raw","short_raw","legs")],
            f"allow {new_ins} <= {MAX}",f"allow {new_rewards} <= {MAX}",
            *[f"set market.{n} = {v}" for n,v in updates.items()],

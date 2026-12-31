@@ -12,7 +12,7 @@ def close_or_claim(call, state, pid, writable, slot):
     if len(call.keys) != 2 or len(set(call.keys) & writable) != 2:
         return None
     market, portfolio = call.keys
-    if not (valid(state[market], pid, 456, b"MKTP") and valid(state[portfolio], pid, 904, b"PFLO")):
+    if not (valid(state[market], pid, 472, b"MKTP") and valid(state[portfolio], pid, 904, b"PFLO")):
         return None
     m, p = (bytearray(state[key].data) for key in call.keys)
     legs = split_legs(p)
@@ -84,7 +84,7 @@ def ready(data, trailing, fixed, state, pid, slot):
                 break
         else:
             return False
-        if not valid(state[key], pid, 456, b"MKTP"):
+        if not valid(state[key], pid, 472, b"MKTP"):
             return False
         market = state[key].data
         shift = 0 if leg[1] == 1 else 8
