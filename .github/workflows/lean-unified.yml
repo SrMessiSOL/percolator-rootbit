@@ -177,12 +177,27 @@ jobs:
           python -I port/tests/test_matcher.py
           python -I port/tests/test_matcher_slots.py --image "$RUNNER_TEMP/core-rootbit.elf"
           cat "$RUNNER_TEMP/unified-report/linked.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run differential histories independently on the field-ranges build
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        working-directory: port/lean_core
+        run: |
+          set -euo pipefail
+          python -I - <<'PY' > "$RUNNER_TEMP/unified-report/field-replay.txt"
+          import os,sys
+          from pathlib import Path
+          sys.path.insert(0,os.getcwd())
+          import integrated as c
+          elf=Path(os.environ["RUNNER_TEMP"], "unified-report", "field-core.elf").read_bytes()
+          lean=c.check.reference(Path("fixtures/core-521fd3c.elf"))
+          c.check.run_sample([elf,lean],strict=True,limits=c.trading)
+          PY
+          tail -25 "$RUNNER_TEMP/unified-report/field-replay.txt"
       - name: Test generated lookup transfer with both executable references
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/tests/test_lookup_port.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
-      - name: Check candidate payouts against the independent Lean binary
+      - name: Compare combined CLI project with control, Lean and model
         if: (success() || failure()) && steps.reference.outcome == 'success'
-        run: python -I port/tests/test_linked_guarded.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
+        run: python -I port/tests/test_combined_project.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

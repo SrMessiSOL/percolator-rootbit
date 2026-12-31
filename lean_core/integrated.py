@@ -177,6 +177,27 @@ def compare_costs(groups, path):
                 writer.writerows((label, *row) for row in rows)
 
 
+def close_cases(image, reference, cases, tag, record):
+    """Replay the original deterministic closure fixtures on the new pinned ABI.
+
+    The shared matrix's aggregate comparator is deliberately locked to its
+    historical SHA. Its one-case runner independently checks errors, state,
+    fees, log events, CPI absence and return data for either executable.
+    """
+    if len(reference)!=255712 or sha256(reference).hexdigest()!=check.LEAN_SHA:
+        raise ValueError("unexpected Lean Core image")
+    rows=[]
+    for case in cases:
+        expected,lean_cu=lean_close.execute(reference,case,tag=tag,record=record)
+        actual,rootbit_cu=lean_close.execute(image,case,tag=tag,record=record)
+        assert actual==expected and min(lean_cu,rootbit_cu)>0,case.name
+        signed,before,_,_,_,_=actual
+        rows.append((case.name,case.error,rootbit_cu,lean_cu,sha256(signed).digest(),
+                     tuple(sha256(bytes(a)).digest() if a else None for a in before)))
+    assert len(rows)==len({r[0] for r in rows})==len({r[4:] for r in rows})
+    return [row[:4] for row in rows]
+
+
 def market_closures(image, reference):
     """Use the shared closure probes on the new 472-byte wire layout."""
     from dataclasses import replace
@@ -186,10 +207,8 @@ def market_closures(image, reference):
         if "dirty" in case.flags:
             data[456:] = bytes([147]) * (case.size - 456)
         return data
-    rows = lean_close.compare(image, reference, cases, 26, payload)
-    assert len(rows) == len({r["case"] for r in rows}) == 50
-    assert len({(r["tx_sha256"], tuple(r["before"])) for r in rows}) == 50
-    assert sum(r["lean_error"] is None for r in rows) == 7
+    rows=close_cases(image,reference,cases,26,payload)
+    assert len(rows)==50 and sum(r[1] is None for r in rows)==7
     return rows
 
 
@@ -225,9 +244,9 @@ def main():
         assert len(result["costs"]) == counts[0]
         print(f"{label} | {counts[0]} | {counts[1]} | {counts[2]} | "
               f"{result['rootbit_cu']} | {result['lean_cu']}", flush=True)
-    rows = lean_close.histories(image, reference) + market_closures(image, reference)
-    assert len(rows) == 95 and all(r["rootbit_error"] == r["lean_error"] for r in rows)
-    summary("Closures", [(r["case"], r["lean_error"], r["rootbit_cu"], r["lean_cu"]) for r in rows], 95, 13)
+    rows=close_cases(image,reference,lean_close.cases(),19,lean_close.portfolio_data)
+    assert len(rows)==45 and sum(r[1] is None for r in rows)==6
+    summary("Closures",rows+market_closures(image,reference),95,13)
     summary("Settlement", settlement_cases.compare(image, reference), 57, 40)
     summary("Economic variants", settlement_cases.compare_variants(image, reference), 384, 227)
     out = StringIO()
