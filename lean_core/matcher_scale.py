@@ -1,5 +1,6 @@
 """Signed selector 23 transactions at independent market and order counts."""
 
+import argparse
 from hashlib import sha256
 from pathlib import Path
 from struct import pack, pack_into
@@ -12,7 +13,7 @@ from solders.address_lookup_table_account import (
 from solders.instruction import AccountMeta, Instruction
 from solders.keypair import Keypair
 from solders.litesvm import LiteSVM
-from solders.message import MessageV0
+from solders.message import MessageV0, MessageV1, TransactionConfig
 from solders.pubkey import Pubkey
 from solders.transaction import Transaction, VersionedTransaction
 from solders.transaction_status import TransactionErrorInstructionError
@@ -30,6 +31,17 @@ MARK = 1_000_000
 CAPITAL = 10_000
 ZERO = 2**62
 WIRE = 1232
+WIRE_V1 = 4096
+V1_CU_PER_STEP = 200_000
+V1_LOADED_DATA_LIMIT = 1_048_576
+
+
+def v1_config(steps):
+    # Agave treats omitted v1 config limits as zero, so both fields must be explicit.
+    return TransactionConfig(
+        compute_unit_limit=min(1_400_000, V1_CU_PER_STEP * steps),
+        loaded_accounts_data_size_limit=V1_LOADED_DATA_LIMIT,
+    )
 
 
 def lookup():
@@ -39,7 +51,7 @@ def lookup():
     return Account(RENT, data, TABLE_OWNER)
 
 
-def state(markets, positions, nonce=0, quoted=()):
+def state(markets, positions, nonce=0, quoted=(), *, include_table=True):
     """Rebuild the entire expected fixture from signed taker contracts at par."""
     dex = bytes(DEX)
     ctx = bytearray(160)
@@ -49,10 +61,12 @@ def state(markets, positions, nonce=0, quoted=()):
         for slot, qty in enumerate(q for q in quoted if q):
             pack_into("<QQ", ctx, 16 + 16*slot, MARK, abs(qty))
     accounts = {
-        TABLE: lookup(), DEX: Account(RENT, b"PDEX" + bytes(76), PID),
+        DEX: Account(RENT, b"PDEX" + bytes(76), PID),
         USER.pubkey(): Account(RENT, b"", Pubkey.default()),
         CTX: Account(RENT, bytes(ctx), QUOTE),
     }
+    if include_table:
+        accounts[TABLE] = lookup()
     for i, market in enumerate(markets):
         size = abs(positions[i])
         row = bytearray(472)
@@ -119,28 +133,49 @@ def signed(ixs, blockhash):
     return VersionedTransaction(message, [PAYER, USER])
 
 
-def boundary(blockhash):
-    """Measure the largest fitting and first oversized legacy/v0 transaction in the Core domain."""
+def signed_v1(ixs, blockhash, config=None):
+    # SIMD-0385 v1 replaces lookup tables with inline addresses (4,096 B limit).
+    message = MessageV1.try_compile(PAYER.pubkey(), ixs, blockhash, config or v1_config(len(ixs)))
+    return VersionedTransaction(message, [PAYER, USER])
+
+
+def boundary(blockhash, *, version=0):
+    """Measure the largest fitting and first oversized legacy/v0/v1 transaction in the Core domain."""
     report = {}
+    limits = {"legacy": WIRE, "v0": WIRE}
+    if version == 1:
+        limits["v1"] = WIRE_V1
     for turns in (1, 2, 3):
-        sizes = {"legacy": {}, "v0": {}}
+        sizes = {label: {} for label in limits}
         for n in range(1, 17):
             ixs = [instruction(MARKETS[:n], orders(n, min(n, 8), 1))] * turns
             legacy = Transaction.new_signed_with_payer(ixs, PAYER.pubkey(), [PAYER, USER], blockhash)
             sizes["legacy"][n] = len(bytes(legacy))
             sizes["v0"][n] = len(bytes(signed(ixs, blockhash)))
+            if version == 1:
+                tx = signed_v1(ixs, blockhash)
+                # The pinned LiteSVM does not enforce the inline v1 limits.
+                assert tx.message.config.compute_unit_limit == 200_000 * turns
+                assert tx.message.config.loaded_accounts_data_size_limit == 1_048_576
+                sizes["v1"][n] = len(bytes(tx))
         for label, lengths in sizes.items():
-            fit = max(n for n, size in lengths.items() if size <= WIRE)
-            assert all((n <= fit) == (size <= WIRE) for n, size in lengths.items())
+            limit = limits[label]
+            fit = max(n for n, size in lengths.items() if size <= limit)
+            assert all((n <= fit) == (size <= limit) for n, size in lengths.items())
             report[label, turns] = (fit, lengths[fit], lengths.get(fit+1))
-    assert report == {
+    expected = {
         ("legacy", 1): (15, 1231, 1282), ("legacy", 2): (10, 1178, 1248), ("legacy", 3): (8, 1202, 1291),
         ("v0", 1): (16, 822, None), ("v0", 2): (16, 1138, None), ("v0", 3): (12, 1222, 1280),
-    }, report
+    }
+    if version == 1:
+        expected.update({
+            ("v1", 1): (16, 1294, None), ("v1", 2): (16, 1610, None), ("v1", 3): (16, 1926, None),
+        })
+    assert report == expected, report
     return report
 
 
-def scenarios():
+def scenarios(*, version=0):
     for n in range(1, 17):
         yield n, 0, 1, "empty", (1,)
         for count in range(1, min(8, n)+1):
@@ -148,15 +183,19 @@ def scenarios():
                 yield n, count, first, "open", (1,)
                 yield n, count, first, "close", (1, -1)
                 yield n, count, first, "rollback", (1, -1)
-                if n <= 12:
+                if version == 1 or n <= 12:
                     yield n, count, first, "increase reduce", (1, 1, -1)
         if n >= 9:
             yield n, 9, 1, "ninth", (1,)
 
 
-def compare(image, reference, *, baseline=None):
+def compare(image, reference, *, baseline=None, version=0):
     if not __debug__:
         raise RuntimeError("assertions required")
+    if version not in (0, 1):
+        raise ValueError(f"unsupported transaction version: {version}")
+    include_table = version == 0
+    wire_limit = WIRE_V1 if version == 1 else WIRE
     oracle = responder(True)
     banks = []
     for binary in (reference, image, baseline):
@@ -170,15 +209,15 @@ def compare(image, reference, *, baseline=None):
         banks.append(vm)
     blockhash = banks[0].latest_blockhash()
     report = dict(total=0, success=0, failed=0, cpis=0, lean_cu=0, rootbit_cu=0,
-                  lean_failed_cu=0, rootbit_failed_cu=0, wire=boundary(blockhash), rows=[],
+                  lean_failed_cu=0, rootbit_failed_cu=0, wire=boundary(blockhash, version=version), rows=[],
                   responder_sha256=sha256(oracle).hexdigest())
-    for n, count, first, case, turns in scenarios():
+    for n, count, first, case, turns in scenarios(version=version):
         name = (n, count, first, case)
         markets = MARKETS[:n]
         base = orders(n, count, first)
         assert sum(bool(q) for q in base) == count
         positions = [0] * n
-        before = state(markets, positions)
+        before = state(markets, positions, include_table=include_table)
         calls, ixs = [], []
         for turn, direction in enumerate(turns):
             values = [q*direction for q in base]
@@ -188,10 +227,10 @@ def compare(image, reference, *, baseline=None):
             positions = [p+q for p, q in zip(positions, values, strict=True)]
         fail = case in ("rollback", "ninth")
         error = TransactionErrorInstructionError(len(turns)-1, ARG) if fail else None
-        expected = before if fail else state(markets, positions, len(turns), values)
-        tx = signed(ixs, blockhash)
+        expected = before if fail else state(markets, positions, len(turns), values, include_table=include_table)
+        tx = signed_v1(ixs, blockhash) if version == 1 else signed(ixs, blockhash)
         size = len(bytes(tx))
-        assert size <= WIRE, (name, size)
+        assert size <= wire_limit, (name, size)
         lean, rb = measure(banks, tx, before, name, report)
         assert lean[0] == rb[0] == error, (name, lean[0], rb[0], error)
         assert lean[1] == rb[1] == calls, (name, lean[1], rb[1], calls)
@@ -204,14 +243,23 @@ def compare(image, reference, *, baseline=None):
         report["failed" if fail else "success"] += 1
         report["cpis"] += len(calls)
         report["rows"].append((*name, size, rb[3], lean[3]))
-    assert tuple(report[k] for k in ("total", "success", "failed", "cpis")) == (760, 552, 208, 1424)
+    expected_counts = (824, 616, 208, 1616) if version == 1 else (760, 552, 208, 1424)
+    assert tuple(report[k] for k in ("total", "success", "failed", "cpis")) == expected_counts
     return report
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", type=int, choices=(0, 1), default=0,
+                        help="transaction version: 0 (ALT, <=1232 B) or 1 (inline, <=4096 B)")
+    parser.add_argument("--image", type=Path, help="Core ELF to test (default: integrated.build())")
+    parser.add_argument("--reference", type=Path, help="Lean Core ELF (default: fixtures/core-521fd3c.elf)")
+    args = parser.parse_args()
     import integrated
-    reference = integrated.check.reference(integrated.HERE / "fixtures" / "core-521fd3c.elf")
-    report = compare(integrated.build(), reference)
+    reference = args.reference.read_bytes() if args.reference else integrated.check.reference(
+        integrated.HERE / "fixtures" / "core-521fd3c.elf")
+    image = args.image.read_bytes() if args.image else integrated.build()
+    report = compare(image, reference, version=args.version)
     print("markets,orders,first,case,wire_bytes,rootbit_cu,lean_cu")
     for row in report.pop("rows"):
         print(*row, sep=",")
