@@ -15,14 +15,27 @@ BUILTIN = {**PRIM,"Scalar.add":2,"Scalar.sub":2,"Scalar.mulDiv":3,"checkedMul":3
 CODES = {"Err.invalidAccountData":"32","Err.invalidArgument":"35","Err.invalidInstructionData":"50",
          "Err.illegalOwner":"51"}
 WORDS = {"UInt8":8,"UInt16":16,"UInt32":32,"UInt64":64,"Bool":1}
-TOKEN = re.compile(r"[\w.]+|:=|<<<|>>>|\|\|\||&&&|\^\^\^|==|!=|<=|>=|&&|\|\||[^\s]")
+TOKEN = re.compile(r"[\w.]+|:=|<<<|>>>|~~~|\|\|\||&&&|\^\^\^|==|!=|<=|>=|&&|\|\||[^\s]")
+
+
+class Record(dict):
+    """Retain the declared receiver for field notation and parent projections."""
+    def __init__(self,ty,fields):
+        super().__init__(fields)
+        self.ty = ty
 
 
 class OfferParser(Parser):
-    def __init__(self,body,functions,units):
+    def __init__(self,body,functions,units,methods=None):
         super().__init__("",functions)
-        self.tokens = TOKEN.findall(body)
+        self.tokens = TOKEN.findall(body.replace("∨"," || ").replace("∧"," && "))
         self.units = units
+        self.methods = methods or {}
+
+    def method(self,receiver,field):
+        arities = self.methods[field]
+        require(len(arities)==1,"ambiguous method arity "+field)
+        return ("method",receiver,field,[self.expression(9) for _ in range(next(iter(arities)))])
 
     def pattern(self):
         if self.eat("("):
@@ -48,6 +61,21 @@ class OfferParser(Parser):
         while True:
             if self.eat("let"):
                 names = self.pattern()
+                if isinstance(names,str) and self.eat("("):
+                    param = self.pop()
+                    self.pop(":")
+                    argtype = self.pop()
+                    self.pop(")")
+                    self.pop(":")
+                    rettype = self.pop()
+                    self.pop(":=")
+                    visible = self.args.copy()
+                    self.local(param)
+                    rhs = self.expression()
+                    self.args = visible
+                    self.args[names] = 1
+                    steps.append((names,None,("closure",param,argtype,rettype,rhs)))
+                    continue
                 ty = self.pop() if self.eat(":") else None
                 require(self.pop() in (":=","←"),"expected let binding")
                 rhs = self.expression()
@@ -111,12 +139,20 @@ class OfferParser(Parser):
             node = (word,self.expression(9))
         elif word in self.args:
             node = ("call",word,[self.expression(9) for _ in range(self.args[word])])
+            if word in ("checkedSub","checkedAdd") and self.peek().startswith(("PErr.","Err.")):
+                node[2].append(self.expression(9))
         else:
             require(re.fullmatch(r"[\w.]+",word),"bad term "+word)
             node = ("value",word)
+            base,_,field = word.rpartition(".")
+            if base and field in self.methods:
+                node = self.method(("value",base),field)
         while True:
             if self.peek().startswith(".toUInt"):
                 node = ("cast",self.pop()[3:],node)
+                continue
+            if self.peek().startswith(".") and self.peek()[1:] in self.methods:
+                node = self.method(node,self.pop()[1:])
                 continue
             prec = PREC.get(self.peek(),-1)
             if prec<lo:
@@ -141,8 +177,10 @@ def tuple_types(text):
 
 
 class OfferRecords(Records):
-    def __init__(self,sources,cs,overflow):
+    def __init__(self,sources,cs,overflow=34):
         super().__init__([],clean(cs),overflow)
+        self.types.clear()
+        self.parents,self.methods = {},{}
         self.names,self.raw,self.opens = {},{},{}
         self.arity = dict(BUILTIN)
         self.aliases = {}
@@ -157,18 +195,22 @@ class OfferRecords(Records):
             for match in re.finditer(r"(?m)^(?:open|export) ([\w. ]+?)(?: \(([\w.\s]+)\))?[ \t]*$",src):
                 for opened in match[1].split():
                     self.opens[ns].append((opened,set(match[2].split()) if match[2] else None))
-            for d in re.split(r"(?m)(?=^(?:@\[|def |structure |end |open |namespace |export |theorem |instance ))",src):
+            for d in re.split(r"(?m)(?=^(?:@\[|def |abbrev |structure |end |open |namespace |export |theorem |instance ))",src):
                 d = " ".join(d.split())
-                record = re.fullmatch(r"structure (\w+) where (.+)",d)
+                record = re.fullmatch(r"structure (\w+)(?: extends ([\w.]+))? where (.+)",d)
                 if record:
                     key = ns+"."+record[1]
                     require(key not in self.raw,"duplicate structure")
-                    self.raw[key] = record[2]
+                    self.raw[key] = record[3]
+                    if record[2]:
+                        self.parents[key] = record[2]
                     continue
                 sig = re.fullmatch(r"(?:@\[(?:inline|noinline)\] )?def ([\w.]+) ((?:\([\w ]+ : [\w.]+\) )*): ([^:]+?) := (.+)",d)
                 if not sig:
                     continue
                 name,groups,ret,body = sig.groups()
+                if not ret.startswith(("Scalar ","(")) and " × " in ret:
+                    ret = "("+ret+")"
                 if " " in ret and not ret.startswith(("Scalar ","(")):
                     continue
                 args = [(k,t) for names,t in re.findall(r"\(([\w ]+) : ([\w.]+)\)",groups) for k in names.split()]
@@ -190,6 +232,25 @@ class OfferRecords(Records):
                             continue
                         raise ValueError("ambiguous opened helper "+local)
                     self.aliases[ns][local] = qualified
+        for key,(params,_,_) in self.defs.items():
+            ty,field = key.rsplit(".",1)
+            if ty in self.raw and params and self.qualify(key.split(".")[0],params[0][1])==ty:
+                self.methods.setdefault(field,set()).add(len(params)-1)
+        for key,parent in list(self.parents.items()):
+            self.parents[key] = self.qualify(key.split(".")[0],parent)
+
+    def bindings(self,name):
+        """Build synthetic argument records directly from a declaration."""
+        ns = name.split(".")[0]
+        def shape(ty,path):
+            if ty in WORDS:
+                return path
+            if ty=="Unit":
+                return None
+            if ty.startswith("("):
+                return [shape(t,path+"_"+str(i)) for i,t in enumerate(tuple_types(ty),1)]
+            return {k:shape(t,path+"_"+k) for k,t in self.schema(ty).items()}
+        return {k:shape(self.qualify(ns,t),k) for k,t in self.defs[name][0]}
 
     def qualify(self,ns,ty):
         if ty.startswith("("):
@@ -202,6 +263,8 @@ class OfferRecords(Records):
         require(ty in self.raw,"missing type "+ty)
         ns = ty.split(".")[0]
         fields,body = {},self.raw[ty]
+        if ty in self.parents:
+            fields.update(self.schema(self.parents[ty]))
         while body:
             m = re.match(r"(?:\(([\w ]+) : ([\w.]+)\)|(\w+) : ([\w.]+))(?: |$)",body)
             require(m,"unsupported structure "+ty+" near "+body[:55])
@@ -229,7 +292,7 @@ class OfferRecords(Records):
         if isinstance(v,list):
             v = dict(zip(fields,v,strict=True))
         require(isinstance(v,dict) and v.keys()==fields.keys(),"invalid structure "+ty)
-        return {name:self.convert(v[name],t) for name,t in fields.items()}
+        return Record(ty,{name:self.convert(v[name],t) for name,t in fields.items()})
 
     def call(self,name,values):
         if name in BUILTIN:
@@ -247,15 +310,17 @@ class OfferRecords(Records):
                 visible.pop(n,None)
             units = {"Scalar.require"}
             units.update(k for k in visible if self.defs.get(self.aliases[ns].get(k,k),(None,None))[1]=="Unit")
-            parser = OfferParser(body,visible,units)
+            parser = OfferParser(body,visible,units,self.methods)
             parser.eat("do")
             tree = parser.block()
             require(not parser.peek(),"unparsed "+name+" suffix: "+str(parser.tokens[parser.i:parser.i+6]))
             self.parsed[name] = tree
         self.active.append(name)
         env = {k:self.convert(v,self.qualify(ns,t)) for (k,t),v in zip(args,values) if k!="_"}
-        result = self.evaluate(self.parsed[name],env)
-        self.active.pop()
+        try:
+            result = self.evaluate(self.parsed[name],env)
+        finally:
+            self.active.pop()
         return self.convert(result,self.qualify(ns,ret))
 
     def get(self,key,env):
@@ -275,9 +340,19 @@ class OfferRecords(Records):
                     v = v[int(field)-1]
                 elif isinstance(v,dict) and field in v:
                     v = v[field]
+                elif isinstance(v,Record) and v.ty in self.parents:
+                    base = self.parents[v.ty]
+                    require(field=="to"+base.split(".")[-1],"unknown projection "+key)
+                    v = self.convert({k:v[k] for k in self.schema(base)},base)
                 else:
                     raise ValueError("unknown projection "+key)
             return v
+        if key.isidentifier() and key not in ("true","false"):
+            # Layout constants can include hex UInt literals.
+            hexes = re.findall(r"(?m)^\s*def "+re.escape(key)+r"\s*:\s*UInt(?:8|16|32|64)\s*:=\s*(0x[0-9a-fA-F_]+)\s*$",self.cs)
+            if hexes:
+                require(len(hexes)==1,"ambiguous constant "+key)
+                return self.convert(str(int(hexes[0],16)),"UInt64")
         return super().get(key,env)
 
     def cast(self,v,ty):
@@ -289,6 +364,24 @@ class OfferRecords(Records):
 
     def evaluate(self,tree,env):
         tag,*args = tree
+        if tag=="method":
+            obj = self.evaluate(args[0],env)
+            require(isinstance(obj,Record),"missing receiver type "+args[1])
+            return self.call(obj.ty+"."+args[1],[obj]+[self.evaluate(a,env) for a in args[2]])
+        if tag=="closure":
+            param,ty,ret,body = args
+            captured = env.copy()
+            ns = self.active[-1].split(".")[0]
+            def closure(x):
+                value = self.convert(x,self.qualify(ns,ty))
+                return self.convert(self.evaluate(body,{**captured,param:value}),self.qualify(ns,ret))
+            return closure
+        if tag=="call" and callable(env.get(args[0])):
+            return env[args[0]](*(self.evaluate(a,env) for a in args[1]))
+        if tag=="update":
+            origin = self.get(args[0],env)
+            result = super().evaluate(tree,env)
+            return self.convert(result,origin.ty) if isinstance(origin,Record) else result
         if tag=="unit":
             return None
         if tag=="record":
@@ -373,6 +466,13 @@ class OfferRecords(Records):
         return super().operation(op,a,b)
 
     def primitive(self,name,*values):
+        if name in ("checkedSub","checkedAdd") and len(values)==3:
+            a,b,error = values
+            require(error.isdecimal() and int(error)<2**32,"invalid arithmetic error")
+            plus = name=="checkedAdd"
+            check = f"{a} <= {MAX} - {b}" if plus else f"{a} >= {b}"
+            self.lines.append(f"require {check} else {error}")
+            return self.bind(f"{a} + {b}" if plus else f"{a} - {b}")
         if name=="checkedMul":
             a,b,error = values
             product = self.bind(f"u128({a}) * u128({b})","u128")

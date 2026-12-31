@@ -28,7 +28,7 @@ def main():
     import integrated
     compiler=Path(os.environ.get("ROOTBIT_HOME",HERE.parents[1]/"rootbit")).resolve()
     revision=subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()
-    if revision not in ("449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a","8e9d1820617833bec9a7260a8fb23917e7ae7504","542e5aa8ab029565c204ae90226eac12cf3fa593"):
+    if revision not in ("449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a","8e9d1820617833bec9a7260a8fb23917e7ae7504","542e5aa8ab029565c204ae90226eac12cf3fa593","2ef03425c13421145b0fc24e2ad89785360d8352"):
         parser.error("unrecognized compiler revision")
     routes,options=integrated.plan()
     options["field_ranges"]=True

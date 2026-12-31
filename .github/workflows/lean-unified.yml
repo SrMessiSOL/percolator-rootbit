@@ -63,6 +63,92 @@ jobs:
           name: linked-client-build
           path: ${{ runner.temp }}/latest/
           if-no-files-found: warn
+  shared-pda-cpi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 2ef03425c13421145b0fc24e2ad89785360d8352
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Rebuild the CLI project on the unified PDA/CPI compiler and replay the signed sample
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/build_port.py lean-reference --allow-partial -o "$RUNNER_TEMP/latest"
+          python -I - <<'PY'
+          from pathlib import Path
+          import os,sys,hashlib,json
+          path=Path("port/lean_core").resolve()
+          sys.path.insert(0,str(path))
+          import integrated as c
+          output=Path(os.environ["RUNNER_TEMP"],"latest")
+          info=json.loads((output/"build.json").read_text())
+          image=(output/"partial.elf").read_bytes()
+          assert info["compiler"]=="2ef03425c13421145b0fc24e2ad89785360d8352"
+          assert info["manual"]==[11,15,23] and not info["complete"]
+          digest=hashlib.sha256(image).hexdigest()
+          print("Unified PDA/CPI build",len(image),digest,flush=True)
+          expected="75b707b2f642bcf606517263afee20149c0746a46d03d6180636df294624dada"
+          assert digest==info["elf_sha256"]==expected
+          peer=c.check.reference(path/"fixtures/core-521fd3c.elf")
+          c.check.run_sample([image,peer],strict=True,limits=c.trading)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: shared-pda-cpi-build
+          path: ${{ runner.temp }}/latest/
+          if-no-files-found: warn
+  offers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 2ef03425c13421145b0fc24e2ad89785360d8352
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Check typed fills and independent extension methods
+        run: python -I port/tests/test_fill_scalar.py lean-reference
   walks:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
