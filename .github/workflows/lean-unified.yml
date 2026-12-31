@@ -204,6 +204,12 @@ jobs:
           c.check.run_sample([elf,lean],strict=True,limits=c.trading)
           PY
           tail -25 "$RUNNER_TEMP/unified-report/field-replay.txt"
+      - name: Preserve the separate 18-operation comparison on the new market ABI
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/check.py --lean-elf port/lean_core/fixtures/core-521fd3c.elf > "$RUNNER_TEMP/unified-report/component.txt"
+          tail -10 "$RUNNER_TEMP/unified-report/component.txt"
       - name: Test generated lookup transfer with both executable references
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/tests/test_lookup_port.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
@@ -213,6 +219,9 @@ jobs:
       - name: Build directly with the CLI and check strict refusal and policy propagation
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/tests/test_build_project.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Recheck independent fixed-ABI contracts from entry PC zero on the exact partial CLI ELF
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/certify_project.py rootbit "$RUNNER_TEMP/unified-report"
       - name: Prove the three generated signed payout sources against independent transfer rules
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/lean_core/source_payout.py "$RUNNER_TEMP/unified-report/combined/project"

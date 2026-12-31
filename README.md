@@ -1,6 +1,21 @@
 # Percolator on Rootbit
 
-## Active port from Lean
+## Active experimental Core port
+
+[Reproduce the current comparison and inspect the proof boundaries](lean_core/REFERENCE.md).
+The target is [Lean Core 521fd3c](https://github.com/aeyakovenko/percolator-lean/tree/521fd3c22984bb6dfc2274e93d0501729fb761ca).
+One Rootbit executable handles all 23 operations. The Port CLI generates a
+subset from pinned Lean sources. A strict build refuses unimplemented
+translations. The explicitly partial build records every manual operation.
+Neither coverage nor matching transactions imply formal equivalence.
+
+Use the **Unified Core 521fd3c** workflow for the active comparison and
+**Pinned Lean Core reference** to rebuild its independent executable.
+The historical figures below belong to the older ABI.
+
+## Frozen Lean control at 84c1302
+
+For the following results, use [this checkout](https://github.com/SrMessiSOL/percolator-rootbit/tree/84c1302d6ece68b27dcb60697a200261ab083746).
 
 The [integrated Core program](lean_core/INTEGRATED.md) implements all
 **23 selectors** of [Lean Core revision 54c7ebe](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Program.lean)

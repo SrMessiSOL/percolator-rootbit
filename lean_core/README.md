@@ -1,6 +1,10 @@
 # Lean Core markets and portfolios
 
-**Current build** — [23 selectors in one executable](INTEGRATED.md).
+> Historical record for the 54c7ebe ABI. Reproduce these numbers and limits
+> from [84c1302](https://github.com/SrMessiSOL/percolator-rootbit/tree/84c1302d6ece68b27dcb60697a200261ab083746).
+> See [current scope, commands and verification evidence](REFERENCE.md) for 521fd3c.
+
+**Historical build** — [23 selectors in one executable](INTEGRATED.md).
 The rest of this page documents the earlier 18-selector control, its
 compiler pin and historical exclusions retained by `check.py`.
 

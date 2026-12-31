@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   lean-core:
+    name: Frozen 18-operation comparison at 54c7ebe
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
@@ -16,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: 84c1302d6ece68b27dcb60697a200261ab083746
           path: port
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

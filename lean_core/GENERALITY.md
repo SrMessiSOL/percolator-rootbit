@@ -1,5 +1,9 @@
 # Independent verification expansion
 
+> Historical record for the 54c7ebe ABI. Reproduce these numbers and limits
+> from [84c1302](https://github.com/SrMessiSOL/percolator-rootbit/tree/84c1302d6ece68b27dcb60697a200261ab083746).
+> See [current scope, commands and verification evidence](REFERENCE.md) for 521fd3c.
+
 The shared compiler is pinned on the single experimental Rootbit line.
 The latest generality matrix runs governance, lending and the local SPL
 TransferChecked differential workload against a frozen preceding compiler.

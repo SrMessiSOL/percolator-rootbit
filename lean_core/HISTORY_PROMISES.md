@@ -1,5 +1,9 @@
 # Independent checks of Core history promises
 
+> Historical record for the 54c7ebe ABI. Reproduce these numbers and limits
+> from [84c1302](https://github.com/SrMessiSOL/percolator-rootbit/tree/84c1302d6ece68b27dcb60697a200261ab083746).
+> See [current scope, commands and verification evidence](REFERENCE.md) for 521fd3c.
+
 Scope: the pinned Lean Core revision
 [54c7ebe](https://github.com/aeyakovenko/percolator-lean/tree/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd).
 Keep the existing compiler pin, executable digest, 23 selectors and old

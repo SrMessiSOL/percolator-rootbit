@@ -1,8 +1,8 @@
-"""Strict first lowering of the LeanSVM Handler DSL to canonical Rootbit source.
+"""Translate a pinned LeanSVM source subset into ordinary Rootbit.
 
-Fixed marked records, key copies and scalar snapshots with checked clock guards are supported.
-A completed lowering is not a certification: the shared compiler, ABI profile
-and differential execution are checked separately. No fallback or code stubs.
+Use project --help for dispatch-level generation and strict missing-route
+checks. kernel-word and kernel-effects consume elaborated graphs. A
+successful translation carries no automatic certification.
 """
 import argparse
 import json
@@ -497,7 +497,7 @@ def main():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     p.add_argument("handler", type=Path)
     p.add_argument("--dispatcher", type=Path, help="separate Lean module with dsl_entry wrappers and rows")
-    p.add_argument("--support",type=Path,help="imported Lean helper module for signed transfers")
+    p.add_argument("--support",type=Path,help="imported Lean module or JSON module map for this lowering")
     p.add_argument("--linked-selector", type=int, help="emit close body only for this already-dispatched opcode")
     p.add_argument("--records", required=True, type=Path)
     p.add_argument("--constants", required=True, type=Path)

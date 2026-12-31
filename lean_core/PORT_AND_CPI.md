@@ -1,5 +1,9 @@
 # Port and CPI evidence
 
+> Historical record for the 54c7ebe ABI. Reproduce these numbers and limits
+> from [84c1302](https://github.com/SrMessiSOL/percolator-rootbit/tree/84c1302d6ece68b27dcb60697a200261ab083746).
+> See [current scope, commands and verification evidence](REFERENCE.md) for 521fd3c.
+
 Compiler pin: `SrMessiSOL/rootbit@6167fde2b7ed0e6f98ee5539443c8be95abd6460`.
 Reference: `aeyakovenko/percolator-lean@54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd`.
 The historical ELF and compiler remain comparison controls, not a language fork.
