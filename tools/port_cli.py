@@ -399,7 +399,11 @@ def lower(handler, record_source, constants, profile, *, dispatcher=None, linked
     # Dispatch on the accepted structural grammar, never on project or
     # selector names. A malformed key handler must not fall back to another.
     family = profile.get("family")
-    require(family in (None, "record", "credit", "debit", "create-token", "flow", "indexed", "constructor", "guarded", "indexed-close", "lookup-debit"), "unknown handler family")
+    require(family in (None, "record", "credit", "debit", "create-token", "flow", "indexed", "constructor", "guarded", "indexed-close", "lookup-debit", "tuple"), "unknown handler family")
+    if family == "tuple":
+        from port_tuple import lower_tuple
+        require(dispatcher and support and linked_selector is None, "expected imports and dispatcher")
+        return lower_tuple(handler,record_source,constants,profile,dispatcher,support)
     if family == "lookup-debit":
         from port_lookup import lower_lookup
         require(dispatcher and support and linked_selector is None, "expected lookup imports and dispatcher")

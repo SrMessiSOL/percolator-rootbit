@@ -66,6 +66,9 @@ jobs:
       - name: Generate and validate classic SPL deposit handlers
         if: success() || failure()
         run: python -I port/tests/test_credit_port.py lean-reference rootbit
+      - name: Prove source admission, field effects and token transfer arguments for deposits
+        if: success() || failure()
+        run: python -I port/lean_core/source_credit.py
       - name: Verify closure conditions and wind-down history model
         if: success() || failure()
         run: |
@@ -198,6 +201,43 @@ jobs:
       - name: Compare combined CLI project with control, Lean and model
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/tests/test_combined_project.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
+      - name: Match generated handlers to upstream review pages and implementation hashes
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/audit_index.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Generate and replay a record update with tuple-valued calls
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/tests/test_tuple.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
+      - name: Check the common emission path against the latest unified CLI and SDK branch
+        if: success() || failure()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 8e9d1820617833bec9a7260a8fb23917e7ae7504
+          path: unified-cli
+          persist-credentials: false
+      - name: Independently rebuild both images with the shared release candidate
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          export ROOTBIT_HOME="$GITHUB_WORKSPACE/unified-cli"
+          test "$(git -C "$ROOTBIT_HOME" rev-parse HEAD)" = 8e9d1820617833bec9a7260a8fb23917e7ae7504
+          python -I - <<'PY'
+          from pathlib import Path
+          import os,sys,hashlib
+          sys.path.insert(0,str(Path('port/lean_core').resolve()))
+          import integrated as c
+          report=Path(os.environ["RUNNER_TEMP"],"unified-report")
+          routes,options=c.plan()
+          for ranges,name in [(False,"core"),(True,"field-core")]:
+              options["field_ranges"]=ranges
+              image=c.check.bundle(routes,**options)
+              digest=hashlib.sha256(image).hexdigest()
+              print("Current shared emitter",name,len(image),digest,flush=True)
+              trace=c.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
+              assert trace["elf_sha256"]==digest
+              c.inventory(trace["handlers"])
+              assert image==(report/(name+".elf")).read_bytes(), "compiler revisions emitted different bytes"
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

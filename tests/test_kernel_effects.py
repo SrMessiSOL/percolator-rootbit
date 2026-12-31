@@ -7,7 +7,7 @@ from collections import Counter
 from hashlib import sha256
 
 SELECTORS={0,2,*range(4,18),19,*range(21,27)}
-CORE_SHA="82f589224f2f42f79e23ce52487577196c0fe384d1c532b6432f8deb85f2f52a"
+CORE_SHA="f85f48d1ddc824b6fa8a4f59643755887596b8aa8a4620b67ee6ff2822c22a40"
 def check_steps(steps,available,ids,counts,calls):
     available=set(available)
     def ref(r):
