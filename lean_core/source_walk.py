@@ -115,7 +115,7 @@ require key_matches(portfolio, base + 16, market) == 1 else 110""".splitlines()
         match(fr"store64\(tail\(portfolio\), offset \+ {at}, calc\d+\)",s)
 
 
-def parse(source,tag):
+def parse(source,tag,*,count_closes=False):
     raw=source.splitlines()
     lines=[s.strip() for s in raw]
     require(lines[1:3]==["checked integers","input tag:u8"],"header")
@@ -152,6 +152,11 @@ var walk_slot:u64 = clock_slot()""".splitlines()
     visit(lines[first+1:stop],True,tag)
     visit(lines[second+1:end],False,tag)
     middle=lines[stop+1:second]
+    if count_closes:
+        require(tag==12 and fields["bankrupt"]==(4,4) and fields["exchange"]==(8,32)
+                and fields["roles"]==(40,64),"close header layout")
+        require(middle[-2:]==["spare = 0","previous = 0"],"initial close count and market order")
+        return middle[:-2],lines[end+1:]
     require(middle[-5:]==["spare = 0","if free >= debt","spare = free - debt","end",
                           "previous = 0"],"decision output or pass order")
     return middle[:-5],lines[end+1:]
@@ -210,7 +215,7 @@ def accounting():
                 spare<=left-least(left,new)))
 
 
-def decision(tag,guards):
+def decision(tag,guards,*,count_closes=False):
     free,total=z.Ints("free total")
     debt=least(total,MAX)
     env={"free":free,"debt":debt,"most":MAX}
@@ -219,11 +224,19 @@ def decision(tag,guards):
         m=match(r"require (\w+) (<|>=|<=|>) (\w+) else \d+",line)
         a,b=env[m[1]],env[m[3]]
         checks.append({"<":a<b,">=":a>=b,"<=":a<=b,">":a>b}[m[2]])
-    allowed=z.And(total<=free,total<MAX) if tag==10 else free<debt
+    if count_closes:
+        require(tag==12,"close count requires liquidation")
+        allowed=free<=total
+    else:
+        allowed=z.And(total<=free,total<MAX) if tag==10 else free<debt
     return z.And(words(free),total>=0),z.And(*checks),allowed,free,total
 
 
-def terminal(lines):
+def terminal(lines,*,count_closes=False):
+    if count_closes:
+        require(lines[17:21]==["if spare != 0","portfolio.bankrupt = 1","end","portfolio.capital = 0"],
+                "conditional bankruptcy marker and zero capital")
+        lines=lines[:17]+lines[20:]
     require(lines[:6]==["var locks:u64 = 0","var margins:u64 = 0","var initials:u64 = 0",
                         "for x in 0..8","let pos:u64 = x * 96","if is_zero(portfolio, 208 + pos, 24) == 0"]
             and lines[15:17]==["end","done"] and len(lines)==22 and lines[-1]=="accept","reduction bounds")
@@ -248,12 +261,15 @@ def terminal(lines):
             sums[m[1]]=sums[m[2]]+values[m[3]]
             checks.append(sums[m[1]]<=MAX)
     spare=z.Int("spare")
-    sums["spare"]=spare
+    if count_closes:
+        sums["0"]=z.IntVal(0)
+    else:
+        sums["spare"]=spare
     stores={}
     for line in lines[17:21]:
         m=match(r"portfolio\.(\w+) = (\w+)",line)
         stores[m[1]]=sums[m[2]]
-    expected={"capital":spare,"locked":z.Sum(cells[224]),"mm":z.Sum(cells[208]),"im":z.Sum(cells[216])}
+    expected={"capital":0 if count_closes else spare,"locked":z.Sum(cells[224]),"mm":z.Sum(cells[208]),"im":z.Sum(cells[216])}
     require(stores.keys()==expected.keys(),"terminal write frame")
     fits=words(*expected.values())
     same=z.And(*(stores[n]==v for n,v in expected.items()))

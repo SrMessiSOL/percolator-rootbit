@@ -6,11 +6,9 @@ from pathlib import Path
 import subprocess
 from copy import deepcopy
 
-def main():
-    folder=Path(sys.argv[1])
-    compiler=Path(sys.argv[2]).resolve()
+def exercise(folder,compiler,pin):
     commit=subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()
-    assert commit=="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
+    assert commit==pin
     port=Path(__file__).resolve().parents[1]
     sys.path[:0]=[str(port/"tools"),str(compiler)]
     from kernel_cpi import CpiContracts,emit_transaction_invoke,emit_positional_invoke,TOKEN
@@ -215,4 +213,5 @@ def replay(transfer_image,init_image,token_id,positional_image):
     assert vm.get_account(uninit).data==token_data(uninit,0)
     print("Position-derived Init CPI fixture: actual ordered roles, owner key and state matched.")
 
-if __name__=="__main__":main()
+if __name__=="__main__":
+    exercise(Path(sys.argv[1]),Path(sys.argv[2]).resolve(),"449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a")

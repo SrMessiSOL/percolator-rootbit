@@ -53,12 +53,13 @@ def expected_absent(condition,label):
     check(result==z.unsat,f"{label} failed ({result})")
 
 
-def prove(vm,image,*,selector,source_size,recipient_size,eligibility,back_edges=16):
+def prove(vm,image,*,selector,source_size,recipient_size,marker,signer_required,guards,back_edges=16):
     """Check all paths, including event shape and the failure write frame.
 
-    eligibility(source_lamports, read) states the application contract only.
-    read(offset,width) uses byte offsets in source data. The machine guards
-    are obtained solely by executing the real instructions.
+    guards(read, recipient_key) supplies ordered application conditions and
+    rejection codes after the header checks. read(offset,width) projects the
+    initial source data, and recipient_key is a tuple of four u64 words.
+    The machine guards come solely from executing the linked instructions.
     """
     check(0<=selector<=255 and 0<source_size<=4096 and source_size%8==0,
           "expected an aligned fixed source")
@@ -71,20 +72,19 @@ def prove(vm,image,*,selector,source_size,recipient_size,eligibility,back_edges=
     source=8
     dest=source+10336+source_size
     wire=dest+10336+((recipient_size+7)&~7)
-    permissions=[]
+    ownership=[]
     for base,size in ((source,source_size),(dest,recipient_size)):
         signer,writable=fresh(1),fresh(1)
         # Full records, not duplicate references. Signers and writable bits
-        # vary independently. Account keys do not restrict the beneficiary.
+        # vary independently. All four key words are symbolic.
         mem[1,base,1]=word(255)
         mem[1,base+1,1]=z.ZeroExt(63,signer)
         mem[1,base+2,1]=z.ZeroExt(63,writable)
-        permissions.append(writable==1)
         for i,owner in enumerate(pid):
             mem[1,base+8+8*i,8]=fresh()
             mem[1,base+40+8*i,8]=fresh()
             if base==source:
-                permissions.append(mem[1,base+40+8*i,8]==owner)
+                ownership.append(mem[1,base+40+8*i,8]==owner)
         mem[1,base+72,8]=fresh()
         mem[1,base+80,8]=word(size)
     for offset in range(0,source_size,8):
@@ -102,13 +102,28 @@ def prove(vm,image,*,selector,source_size,recipient_size,eligibility,back_edges=
     def read(offset,width):
         check(0<=offset and width in (1,2,4,8) and offset+width<=source_size,
               "invalid expected source projection")
-        return mem[1,source+88+offset,width]
+        check(offset%8+width<=8,"cross-word expected projection")
+        original=mem[1,source+88+offset-offset%8,8]
+        return z.LShR(original,8*(offset%8)) & word((1<<(8*width))-1)
     total=z.ZeroExt(1,mem[debit])+z.ZeroExt(1,mem[credit])
-    eligible=z.And(*permissions,eligibility(mem[debit],read),z.Extract(64,64,total)==0)
+    # Exact first-error precedence of this fixed ABI, including the pair
+    # of source header checks that precedes destination permissions.
+    conditions=[(mem[1,source+2,1]==1,4<<32),(z.And(*ownership),18<<32),
+                (mem[debit]!=0,16<<32),(read(0,4)==int.from_bytes(marker,"little"),100),
+                (mem[1,dest+2,1]==1,4<<32)]
+    if signer_required:
+        conditions.append((mem[1,dest+1,1]==1,8<<32))
+    conditions.extend(guards(read,tuple(mem[1,dest+8+8*i,8] for i in range(4))))
+    conditions.append((z.Extract(64,64,total)==0,24<<32))
+    eligible=z.And(*(p for p,_ in conditions))
+    first_error=word(0)
+    for predicate,reason in reversed(conditions):
+        first_error=z.If(predicate,first_error,word(reason))
     solver=z.SolverFor("QF_BV")
     solver.set(timeout=12000)
-    for predicate in (eligible,z.Not(eligible)):
-        check(solver.check(predicate)==z.sat,"vacuous retirement contract")
+    codes=sorted({reason for _,reason in conditions})
+    for reason in [0,*codes]:
+        check(solver.check(first_error==reason)==z.sat,f"unreachable expected status {reason}")
     exits=list(vm.execute(code,mem,allowed,writable_fields=allowed,back_edge_limit=back_edges,
                           local_calls=True,clock=clock,observe_event=True,clear_regions=True))
     check(exits,"no exits")
@@ -117,6 +132,7 @@ def prove(vm,image,*,selector,source_size,recipient_size,eligibility,back_edges=
         success=status==0
         expected_absent(z.And(guard,success,z.Not(eligible)),f"OnlyIf exit {i}")
         expected_absent(z.And(guard,eligible,z.Not(success)),f"Works exit {i}")
+        expected_absent(z.And(guard,status!=first_error),f"first error exit {i}")
         changed=[]
         for cell in allowed:
             value=word(0) if cell in clears else z.Extract(63,0,total)
@@ -132,4 +148,5 @@ def prove(vm,image,*,selector,source_size,recipient_size,eligibility,back_edges=
     return dict(status="proved",entry_pc=0,selected_input_byte=selector,
                 image_kind="supplied_full_elf",source_size=source_size,recipient_size=recipient_size,
                 proof_back_edge_limit=back_edges,exits=len(exits),coverage="proved",
+                first_error="proved",reachable_errors=codes,
                 solver=z.get_version_string(),claims=dict(OnlyIf="proved",Works="proved",Effect="proved",Event="proved"))

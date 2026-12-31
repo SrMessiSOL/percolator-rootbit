@@ -124,7 +124,7 @@ def source_model(src, contract):
     return ["OnlyIf","Works","Effect","Event"]
 
 
-def selector_rows(lean):
+def selector_rows(lean, *, current=False):
     source = clean((lean/"Percolator/Core/Program.lean").read_text(encoding="utf8"))
     constants = clean((lean/"Percolator/Layout.lean").read_text(encoding="utf8"))
     body = re.search(r"def rows : OpcodeRows :=\s*\[(.*?)\]\s*def program",source,re.S)
@@ -132,7 +132,8 @@ def selector_rows(lean):
     pairs = re.findall(r"\(IxOp\.(\w+),\s*([\w.]+)\)",body[1])
     assert re.sub(r"\(IxOp\.\w+,\s*[\w.]+\)", "", body[1]).replace(",","").strip() == ""
     rows = {numeric_constant(constants,op):dict(operation=op,entry=entry) for op,entry in pairs}
-    assert len(rows) == len(pairs) == 23 and set(rows) == integrated.SELECTORS
+    expected = integrated.SELECTORS | ({27} if current else set())
+    assert len(rows) == len(pairs) == len(expected) and set(rows) == expected
     return rows
 
 

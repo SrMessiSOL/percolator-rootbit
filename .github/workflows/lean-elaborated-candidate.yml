@@ -1,0 +1,99 @@
+name: Lean kernel candidate with 24 selectors
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'tools/lean_export/**'
+      - '.github/workflows/lean-elaborated-candidate.yml'
+      - 'tools/kernel_*.py'
+      - 'tests/test_kernel_*.py'
+      - 'tests/test_clock_port.py'
+      - 'tests/test_port_cli.py'
+      - 'tools/port_cli.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-reference
+          persist-credentials: false
+      - name: Install pinned Lean release
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst \
+            -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" --strip-components=1 -C "$RUNNER_TEMP/lean"
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Validate exporter on independent elaborated fixture before upstream build
+        working-directory: port
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/kernel-export"
+          export ROOTBIT_PORT_EXPORT="$RUNNER_TEMP/kernel-export"
+          cat tools/lean_export/Export.lean tools/lean_export/Fixture.lean > RootbitPortFixture.lean
+          lean -DmaxRecDepth=100000 -DmaxHeartbeats=0 RootbitPortFixture.lean
+          python3 -I tools/lean_export/validate.py "$ROOTBIT_PORT_EXPORT" --fixture-only
+          python3 -I tests/test_kernel_values.py "$ROOTBIT_PORT_EXPORT"
+          python3 -I tests/test_clock_port.py "$RUNNER_TEMP/clock-registry.root"
+          python3 -I tests/test_port_cli.py "$RUNNER_TEMP/delegate-cabinet.root"
+      - name: Elaborate upstream dispatcher and pinned dependency
+        working-directory: lean-reference
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          lean --version
+          lake build +Percolator.Core.Program
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = 8393f43f591e5caf7a0b4e68725d0d231bc7bc44
+      - name: Export checked terms and domain closure
+        working-directory: lean-reference
+        run: |
+          set -euo pipefail
+          export ROOTBIT_PORT_EXPORT="$RUNNER_TEMP/kernel-export"
+          { printf 'import Percolator.Core.Program\n'; cat ../port/tools/lean_export/Export.lean ../port/tools/lean_export/Core.lean; } > RootbitPortExport.lean
+          lake env lean -DmaxRecDepth=100000 -DmaxHeartbeats=0 RootbitPortExport.lean
+          (cd "$ROOTBIT_PORT_EXPORT" && sha256sum core-kernel.json* fixture-kernel.json* | tee SHA256SUMS)
+          python3 -I ../port/tests/test_kernel_candidate.py export "$ROOTBIT_PORT_EXPORT" . | tee "$ROOTBIT_PORT_EXPORT/summary.txt"
+          cat "$ROOTBIT_PORT_EXPORT/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+          path: unified
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r unified/tools/security/z3.lock -r unified/tools/security/litesvm.lock
+      - name: Normalize all 24 SolanaM entries and validate effect scopes
+        run: python -I port/tests/test_kernel_candidate.py effects "$RUNNER_TEMP/kernel-export" unified
+      - name: Check CPI contract positions and replay local transfer fixtures
+        if: success() || failure()
+        run: python -I port/tests/test_kernel_candidate.py cpi "$RUNNER_TEMP/kernel-export" unified
+      - name: Resolve record projections and exercise scalar and physical load fixtures
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          python -I port/tests/test_kernel_candidate.py values "$RUNNER_TEMP/kernel-export" unified | tee "$RUNNER_TEMP/kernel-export/scalar-summary.txt"
+          cat "$RUNNER_TEMP/kernel-export/scalar-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: lean-kernel-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/kernel-export/
+          if-no-files-found: error

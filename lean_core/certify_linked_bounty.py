@@ -1,8 +1,11 @@
-"""Check the linked public retirement site and prove its fixed ABI scopes.
+"""Check the linked fixed retirement sites and prove their fixed ABI scopes.
 
 Run with the producer checkout, the independent promise VM checkout, a
 complete build_port.py candidate directory and a fresh output directory.
+Pass --all-closes to also check the two stored-key policies.
 """
+import argparse
+from dataclasses import dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -19,12 +22,53 @@ VERIFIER="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
 SIZES=(0,3,128)
 
 
-def eligibility(lamports,read):
-    # ClosePortfolio.closeEmptied and the reviewed packed Portfolio/Leg
-    # layout. A u32 equality here is independent of the emitted byte guards.
-    return z.And(lamports!=0,read(0,4)==int.from_bytes(b"PFLO","little"),read(4,4)==1,
-                 *(read(offset,8)==0 for offset in (104,112,120,128)),
+def matches(read,offset,key):
+    return z.And(*(read(offset+8*i,8)==lane for i,lane in enumerate(key)))
+
+
+def no_positions(read):
+    return z.And(*(read(offset,8)==0 for offset in (104,112,120,128)),
                  *(read(136+96*i,1)==0 for i in range(8)))
+
+
+def emptied(read,key):
+    # A u32 equality here is independent of the emitted byte guards.
+    return [(z.And(read(4,4)==1,no_positions(read)),119)]
+
+
+def signed_portfolio(read,key):
+    # The bankruptcy field is intentionally unrestricted for this policy.
+    return [(matches(read,40,key),111),(no_positions(read),119)]
+
+
+def public_market(read,key):
+    # A resolved market has zero active legs, positive PnL, pool cash,
+    # insurance, buffer and accrual. The fronted word is not one of them.
+    empty=z.And(*(read(offset,8)==0 for offset in (352,376,360,368,392,400)))
+    return [(read(4,1)==2,101),(matches(read,176,key),111),(empty,119)]
+
+
+@dataclass(frozen=True)
+class Retirement:
+    marker: bytes
+    width: int
+    source: str
+    recipient: str
+    field: str
+    offset: int
+    policy: str
+    guards: object
+
+
+CONTRACTS={
+    27:Retirement(b"PFLO",904,"portfolio","beneficiary","bankrupt",4,"bounty",emptied),
+    19:Retirement(b"PFLO",904,"portfolio","beneficiary","trader",40,"signed",signed_portfolio),
+    26:Retirement(b"MKTP",472,"market","destination","rent_to",176,"refund",public_market),
+}
+
+
+def site_path(output,tag):
+    return output/("linked-site.json" if tag==27 else f"linked-site-{tag}.json")
 
 
 def pin(folder,revision):
@@ -35,7 +79,7 @@ def pin(folder,revision):
     assert folder.resolve() in Path(rb.__file__).resolve().parents
 
 
-def linked_site(compiler,project,output):
+def linked_site(compiler,project,output,tags):
     """Use only the producing checkout to check the exact linked recipe."""
     from build_port import CURRENT_COMPILER,BASE,CANDIDATE
     pin(compiler,CURRENT_COMPILER)
@@ -59,52 +103,73 @@ def linked_site(compiler,project,output):
             row=inventory["selectors"][str(tag)]
             bindings[str(tag)]=dict(ir=handler["ir_sha256"],offset=handler["start"],source=row["source_sha256"])
     assert bindings==meta["bindings"] and len(bindings)==24
-    route,=[h for h in checked["handlers"] if h["selectors"]==[27]]
-    site=route["fixed_close"]
-    assert site["public_bounty"] and not site["public_refund"] and not site["recipient_signer"]
-    assert (site["account"],site["recipient"],site["authority"])==("portfolio","beneficiary","bankrupt")
-    assert (site["data_bytes"],site["authority_offset"],site["authority_width"])==(904,92,1)
-    assert site["zero_range"]==[40,992] and site["credit_range"]==[72,80]
-    result=dict(compiler=CURRENT_COMPILER,reference=CANDIDATE,elf_sha256=digest,selector=27,
-                binding=bindings["27"],fixed_close=site,checked_selectors=len(bindings))
-    (output/"linked-site.json").write_text(json.dumps(result,indent=2)+"\n")
-    print("Checked public retirement and 24 source bindings",digest,flush=True)
+    for tag in tags:
+        contract=CONTRACTS[tag]
+        route,=[h for h in checked["handlers"] if h["selectors"]==[tag]]
+        site=route["fixed_close"]
+        assert site["public_bounty"]==(contract.policy=="bounty")
+        assert site["public_refund"]==(contract.policy=="refund")
+        assert site["recipient_signer"]==(contract.policy=="signed")
+        assert (site["account"],site["recipient"],site["authority"])==(
+            contract.source,contract.recipient,contract.field)
+        assert (site["data_bytes"],site["authority_offset"],site["authority_width"])==(
+            contract.width,88+contract.offset,1 if contract.policy=="bounty" else 32)
+        assert site["zero_range"]==[40,88+contract.width] and site["credit_range"]==[72,80]
+        result=dict(compiler=CURRENT_COMPILER,reference=CANDIDATE,elf_sha256=digest,selector=tag,
+                    binding=bindings[str(tag)],fixed_close=site,checked_selectors=len(bindings))
+        site_path(output,tag).write_text(json.dumps(result,indent=2)+"\n")
+    print("Checked retirement sites and 24 source bindings",digest,flush=True)
 
 
-def main(compiler,verifier,project,output):
-    output.mkdir(parents=True,exist_ok=False)
-    # The proof VM must not inherit any producer-side modules.
-    subprocess.run([sys.executable,"-I",str(Path(__file__).resolve()),"--linked-site",
-                    str(compiler),str(project),str(output)],check=True)
-    site=json.loads((output/"linked-site.json").read_text())
-    pin(verifier,VERIFIER)
-    from rb.checks import promise_vm as vm
-    image=(project/"program.elf").read_bytes()
+def certify_scope(vm,image,tag,output):
+    contract=CONTRACTS[tag]
+    site=json.loads(site_path(output,tag).read_text())
     assert sha256(image).hexdigest()==site["elf_sha256"]
     reports=[]
     for size in SIZES:
-        report=prove(vm,image,selector=27,source_size=904,recipient_size=size,eligibility=eligibility)
+        report=prove(vm,image,selector=tag,source_size=contract.width,recipient_size=size,
+                     marker=contract.marker,signer_required=contract.policy=="signed",guards=contract.guards)
         report.update(elf_sha256=site["elf_sha256"],elf_bytes=len(image),
                       source_sha256=site["binding"]["source"],compiler=site["compiler"],verifier=VERIFIER)
         reports.append(report)
-        print("Proved public retirement, beneficiary size",size,report["exits"],"exits",flush=True)
-    result=dict(selector=27,reference=site["reference"],elf_sha256=site["elf_sha256"],scopes=reports,
+        print("Proved retirement",tag,"recipient size",size,report["exits"],"exits",flush=True)
+    result=dict(selector=tag,reference=site["reference"],elf_sha256=site["elf_sha256"],scopes=reports,
                 verifier=VERIFIER,compiler=site["compiler"],formal_equivalence=False,
                 contract_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
                 machine_sha256=sha256((HERE/"fixed_bounty_machine.py").read_bytes()).hexdigest(),
                 scope="Distinct full loader records, one-byte selector, symbolic permissions, owners, "
                       "balances and source data, valid clock and zero fill, sufficient compute. "
-                      "Success iff eligible, exact credit and source clear, one event on success, "
-                      "no writes or event on rejection. Excludes exact error codes, arbitrary beneficiary "
-                      "sizes, transaction rollback and general equivalence to the Lean program.")
-    (output/"selector27.json").write_text(json.dumps(result,indent=2)+"\n")
-    print("Proved",len(reports),"fixed beneficiary extents",site["elf_sha256"],flush=True)
+                      "Success iff eligible, first return status, exact credit and clear, one event on "
+                      "success, no writes or event on rejection. Excludes malformed layouts, arbitrary "
+                      "beneficiary sizes, transaction rollback and general equivalence to Lean.")
+    (output/f"selector{tag}.json").write_text(json.dumps(result,indent=2)+"\n")
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("compiler",type=Path)
+    parser.add_argument("verifier",type=Path)
+    parser.add_argument("project",type=Path)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--all-closes",action="store_true")
+    parser.add_argument("--linked-site",action="store_true",help=argparse.SUPPRESS)
+    args=parser.parse_args()
+    tags=list(CONTRACTS) if args.all_closes else [27]
+    if args.linked_site:
+        return linked_site(args.compiler,args.project,args.output,tags)
+    args.output.mkdir(parents=True,exist_ok=False)
+    # The proof VM must not inherit any producer-side modules.
+    subprocess.run([sys.executable,"-I",str(Path(__file__).resolve()),"--linked-site",*sys.argv[1:]],check=True)
+    verifier=args.verifier
+    pin(verifier,VERIFIER)
+    from rb.checks import promise_vm as vm
+    image=(args.project/"program.elf").read_bytes()
+    for tag in tags:
+        certify_scope(vm,image,tag,args.output)
+    print("Proved",len(tags)*len(SIZES),"fixed extents on",sha256(image).hexdigest(),flush=True)
 
 
 if __name__=="__main__":
     if not __debug__:
         raise SystemExit("assertions must be enabled")
-    if sys.argv[1:2]==["--linked-site"]:
-        linked_site(*map(Path,sys.argv[2:]))
-    else:
-        main(*map(Path,sys.argv[1:]))
+    main()

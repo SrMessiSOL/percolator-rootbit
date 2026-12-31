@@ -41,9 +41,14 @@ REVIEW = {
 }
 
 
-def review(lean, report):
-    review_rows = selector_rows(lean)
-    assert review_rows.keys() == REVIEW.keys()
+def review(lean, report, *, current=False):
+    review_rows = selector_rows(lean,current=current)
+    specs=REVIEW.copy()
+    if current:
+        specs[12]=("PortfolioWalk","Portfolio",
+                   "WholePortfolio ClosesExactlyWhatGoes HealthyKeepsItsLock OneOfThemWorks Examples")
+        specs[27]=("ClosePortfolio","CloseThin","Call.Allowed OnlyIf Works Effect")
+    assert review_rows.keys() == specs.keys()
     guide=(lean/"AUDIT.md").read_text().split("<!-- guide -->")[1].split("<!-- end guide -->")[0]
     table={}
     for line in guide.splitlines():
@@ -51,19 +56,32 @@ def review(lean, report):
             for tag in map(int,m[1].split(", ")):
                 assert tag not in table
                 table[tag]=line
-    assert table.keys()==REVIEW.keys()
+    assert table.keys()==specs.keys()
 
     def document(path):
         return {"path":path,"sha256":sha256((lean/path).read_bytes()).hexdigest()}
 
     shared=[document("Percolator/Core/Audit/"+key+".lean") for key in ("Program","Headline","Never","Exit")]
-    item=report/"combined"
-    project=json.loads((item/"project/inventory.json").read_text())
-    run=json.loads((item/"report.json").read_text())
-    assert sha256((item/"candidate.elf").read_bytes()).hexdigest()==run["elf_sha256"]
-    assert set(run["generated"])==REVIEW.keys()-set(run["manual"])
+    if current:
+        from project_candidate import CANDIDATE
+        import subprocess
+        assert subprocess.check_output(["git","-C",str(lean),"rev-parse","HEAD"],text=True).strip()==CANDIDATE
+        project=json.loads((report/"inventory.json").read_text())
+        run=json.loads((report/"build.json").read_text())
+        image=report/"program.elf"
+        assert run["reference"]==CANDIDATE and run["complete"] and not run["manual"]
+        assert run["bindings"].keys()==project["selectors"].keys() and not run["formal_equivalence"]
+        shared.append(document("Percolator/Core/Audit/CloseThin.lean"))
+        assert "def NoFreeRide : Prop" in (lean/shared[-1]["path"]).read_text()
+    else:
+        item=report/"combined"
+        project=json.loads((item/"project/inventory.json").read_text())
+        run=json.loads((item/"report.json").read_text())
+        image=item/"candidate.elf"
+    assert sha256(image.read_bytes()).hexdigest()==run["elf_sha256"]
+    assert set(run["generated"])==specs.keys()-set(run["manual"])
     assert project["missing"]==run["manual"] and project["complete"]==(not run["manual"])
-    for tag,(impl,audit,names) in REVIEW.items():
+    for tag,(impl,audit,names) in specs.items():
         handler=document("Percolator/Core/Impl/"+impl+".lean")
         promise=document("Percolator/Core/Audit/"+audit+".lean")
         assert all("("+d["path"]+")" in table[tag] for d in (promise,handler))
@@ -77,13 +95,21 @@ def review(lean, report):
         assert entry["generated"]==(tag in run["generated"])
         if entry["generated"]:
             assert handler["sha256"]==entry["handler_sha256"]
+        if current:
+            binding=run["bindings"][str(tag)]
+            assert sha256((report/entry["output"]).read_bytes()).hexdigest()==entry["source_sha256"]==binding["source"]
+            assert "IxOp."+review_rows[tag]["operation"]==entry["operation"]
+            review_rows[tag].update(output=entry["output"],binding=binding)
         review_rows[tag].update(implementation=handler,promises=promise,review_locations=positions,
                                 generated=entry["generated"])
     result=dict(scope=__doc__,rows=review_rows,shared=shared,candidate_sha256=run["elf_sha256"])
+    if current:
+        result.update(compiler=run["compiler"],reference=run["reference"],formal_equivalence=False)
     (report/"review-index.json").write_text(json.dumps(result,indent=2)+"\n")
-    print("Matched 23 dispatcher entries to their Lean review pages, definitions and implementation hashes.")
+    print("Matched",len(specs),"dispatcher entries to their Lean review pages, definitions and implementation hashes.")
     print("History pages indexed separately. No certification inferred from coverage.")
 
 
 if __name__=="__main__":
-    review(Path(sys.argv[1]),Path(sys.argv[2]))
+    assert __debug__ and sys.argv[3:] in ([],["--current"])
+    review(Path(sys.argv[1]),Path(sys.argv[2]),current=bool(sys.argv[3:]))

@@ -35,16 +35,15 @@ def check_steps(steps,available,ids,counts,calls):
         available.add(ident)
     return available
 
-def main():
-    folder=Path(sys.argv[1])
+def exercise(folder, digest, selectors):
     source=folder/"core-kernel.json"
-    assert sha256(source.read_bytes()).hexdigest()==CORE_SHA
+    assert sha256(source.read_bytes()).hexdigest()==digest
     cli=Path(__file__).resolve().parents[1]/"tools/port_cli.py"
     out=folder/"effect-plan.json"
     subprocess.run([sys.executable,"-I",str(cli),"kernel-effects",str(source),"-o",str(out)],check=True)
     plan=json.loads(out.read_text())
-    assert plan["graph_sha256"]==CORE_SHA and plan["executable_lowering"] is False
-    assert {r["selector"] for r in plan["entries"]}==SELECTORS
+    assert plan["graph_sha256"]==digest and plan["executable_lowering"] is False
+    assert {r["selector"] for r in plan["entries"]}==selectors
     counts=Counter()
     per_route={}
     for row in plan["entries"]:
@@ -72,4 +71,4 @@ def main():
     print("Eight CPI-bearing entries:",{k:v for k,v in per_route.items() if v})
     print("Branch scopes checked; foreign monad instance rejected. No Rootbit ELF emitted.")
     (folder/"effect-summary.json").write_text(json.dumps({"selectors":len(plan["entries"]),"nodes":dict(counts),"direct_cpi_calls":{k:v for k,v in per_route.items() if v},"executable_lowering":False},indent=2)+"\n")
-if __name__=="__main__": main()
+if __name__=="__main__": exercise(Path(sys.argv[1]),CORE_SHA,SELECTORS)

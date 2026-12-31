@@ -1,4 +1,4 @@
-name: Unified Core 521fd3c
+name: Unified Core and historical controls
 on:
   pull_request:
     branches: [develop]
@@ -670,8 +670,13 @@ jobs:
           dest="$RUNNER_TEMP/fill/project"
           python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$dest"
           echo "digest=$(sha256sum "$dest/program.elf" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "a78400019bc8568ce5c6e069acac017a6030cfe4bbd2c7cb822fd449b7b3dcff  $dest/program.elf" | sha256sum -c -
           cmp "$dest/inventory.json" "$RUNNER_TEMP/fill/bounty/generated/inventory.json"
           for src in "$dest"/*.root; do cmp "$src" "$RUNNER_TEMP/fill/bounty/generated/$(basename "$src")"; done
+      - name: Bind all generated rows to the current upstream audit guide
+        run: python -I port/lean_core/audit_index.py lean-latest "$RUNNER_TEMP/fill/project" --current
+      - name: Check the updated settlement and thin-position control flow
+        run: python -I port/lean_core/source_walk_close.py lean-latest "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/walk-close.json"
       - name: Confirm the previous strict build is byte-identical on this compiler
         if: success() || failure()
         run: |
@@ -717,7 +722,7 @@ jobs:
           path: rootbit
           persist-credentials: false
       - name: Verify the public close site and its fixed ABI scopes
-        run: python -I port/lean_core/certify_linked_bounty.py rootbit rootbit-verifier "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/cli-certificates/27"
+        run: python -I port/lean_core/certify_linked_bounty.py rootbit rootbit-verifier "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/cli-certificates/retirements" --all-closes
       - name: Reprove fixed ABI scopes at PC zero in the 24-operation ELF
         if: success() || failure()
         run: bash port/lean_core/certify_project.sh

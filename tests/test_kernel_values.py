@@ -5,8 +5,9 @@ import subprocess
 import sys
 from copy import deepcopy
 
-def main():
-    directory=Path(sys.argv[1])
+BASELINE="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
+
+def exercise(directory,compiler=None,pin=BASELINE,count=23):
     port=Path(__file__).resolve().parents[1]
     sys.path.insert(0,str(port/"tools"))
     from kernel_values import KernelValues,bind_scalar_origins,emit_from_ssa,scalar_leaves,emit_from_loads
@@ -22,11 +23,10 @@ def main():
                             {"x":{"kind":"input","result_type":lam["type"]}})
         assert value and value["value"]=="x" and value["projection_trace"],value
         print("Independent record projection",row["selector"],value)
-    if len(sys.argv)==2:return
+    if compiler is None:return
 
-    compiler=Path(sys.argv[2]).resolve()
     sys.path.insert(0,str(compiler))
-    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()=="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
+    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()==pin
     from rb import ir
     from rb.compiler import compile_program
     from rb.semantics import analyze
@@ -38,7 +38,7 @@ def main():
                     "--constructors",str(directory/"core-kernel.json.constructors.json"),
                     "-o",str(directory/"scalar-origin-plan.json")],check=True)
     report=read("scalar-origin-plan.json")
-    entries=report["entries"];assert len(entries)==23
+    entries=report["entries"];assert len(entries)==count
     all_contracts=[(e["selector"],c) for e in entries for c in e["cpi_contracts"]]
     assert len(all_contracts)==8
     for tag,c in all_contracts:
@@ -302,11 +302,11 @@ def replay_signed(image,token_id,conditional=False,tag=None):
     print("PDA positional fixture: derived signer, repeated ordered meta, exact state and rollback matched.")
 
 
-def fixture_cpi(compiler):
+def fixture_cpi(compiler,pin=BASELINE):
     """Generic typed-storage test without waiting for upstream Lean elaboration."""
     compiler=Path(compiler).resolve()
     sys.path[:0]=[str(compiler),str(Path(__file__).resolve().parents[1]/"tools")]
-    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()=="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
+    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()==pin
     from kernel_values import emit_from_ssa
     from kernel_cpi import SIGNED,TOKEN
     from rb import ir
@@ -357,4 +357,4 @@ accept
 
 if __name__=="__main__":
     if len(sys.argv)==3 and sys.argv[1]=="--fixture-cpi":fixture_cpi(sys.argv[2])
-    else:main()
+    else:exercise(Path(sys.argv[1]),Path(sys.argv[2]).resolve() if len(sys.argv)>2 else None)

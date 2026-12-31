@@ -108,6 +108,8 @@ jobs:
           path: upstream
       - name: Generate the reviewed 24-selector project
         run: python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$RUNNER_TEMP/current"
+      - name: Verify the exact independently linked program
+        run: echo "a78400019bc8568ce5c6e069acac017a6030cfe4bbd2c7cb822fd449b7b3dcff  $RUNNER_TEMP/current/program.elf" | sha256sum -c -
       - name: Compare signed histories, liquidation, close and late rollback
         run: python -I port/tests/test_candidate_replay.py "$RUNNER_TEMP/current" upstream/percolator.so
       - name: Check collateral flag clearing and token CPI receipts
