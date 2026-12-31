@@ -1,0 +1,14 @@
+{
+  "records": "Percolator/Records.lean",
+  "constants": "Percolator/Layout.lean",
+  "dispatcher": "Percolator/Core/Program.lean",
+  "modules": [
+    {"handler":"Percolator/Core/Impl/NewPortfolio.lean","profile":"port-create-profile.json","output":"new_portfolio.root"},
+    {"handler":"Percolator/Core/Impl/Deposit.lean","profile":"port-credit-collateral.json","output":"deposit_collateral.root"},
+    {"handler":"Percolator/Core/Impl/Deposit.lean","profile":"port-credit-pots.json","output":"deposit_pot.root"},
+    {"handler":"Percolator/Core/Impl/StartWindDown.lean","profile":"port-clock-profile.json","output":"start_wind_down.root"},
+    {"handler":"Percolator/Core/Impl/ClosePortfolio.lean","profile":"port-close-account-profile.json","output":"close_portfolio.root","linked":true},
+    {"handler":"Percolator/Core/Impl/SetMatcher.lean","profile":"port-profile.json","output":"set_matcher.root"},
+    {"handler":"Percolator/Core/Impl/CloseMarket.lean","profile":"port-close-market-profile.json","output":"close_market.root","linked":true}
+  ]
+}

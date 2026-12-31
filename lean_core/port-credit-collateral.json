@@ -1,0 +1,9 @@
+{
+  "family": "credit",
+  "entries": ["collateral"],
+  "program": "deposit_collateral",
+  "roles": {"dex": "dex", "goal": "goal", "payer": "payer", "source": "source", "mint": "mint", "vault": "vault", "token": "spl"},
+  "fields": {"reserved": "reserved", "dex": "exchange", "capital": "capital"},
+  "gaps": {"owner": "identities", "totalLockedMm": "positions"},
+  "errors": {"entry": 109, "alias": 109, "instruction": 30, "rent": 31, "size": 32, "overflow": 34}
+}

@@ -60,6 +60,12 @@ jobs:
       - name: Check payout arithmetic and boundary mutations
         if: success() || failure()
         run: python -I port/lean_core/backing_invariants.py
+      - name: Check universal CreateMarket arithmetic and writes at source level
+        if: success() || failure()
+        run: python -I port/lean_core/source_market.py
+      - name: Generate and validate classic SPL deposit handlers
+        if: success() || failure()
+        run: python -I port/tests/test_credit_port.py lean-reference rootbit
       - name: Check linked variants with the unified compiler
         if: success() || failure()
         working-directory: port/lean_core
@@ -87,6 +93,12 @@ jobs:
           assert sha256((dest/'core.elf').read_bytes()).hexdigest() == core.ELF_SHA
           assert sha256((dest/'field-core.elf').read_bytes()).hexdigest() == FIELD_SHA
           PY
+      - name: Validate the generated project by rebuilding the entire linked ELF
+        if: success() || failure()
+        run: python -I port/tests/test_port_project.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Generate and replay a conditional signed payout
+        if: success() || failure()
+        run: python -I port/tests/test_debit_port.py lean-reference "$RUNNER_TEMP/generated-debit" "$RUNNER_TEMP/unified-report/core.elf"
       - name: Verify dispatch, independent source obligations and linked writes
         if: success() || failure()
         run: python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/unified-report" "$RUNNER_TEMP"
@@ -112,6 +124,18 @@ jobs:
         if: success() || failure()
         working-directory: port/lean_core
         run: python -I -c "import sys, os; sys.path.insert(0, os.getcwd()); import check; check.compile_core()"
+      - name: Check the exact reference ELF before differential testing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ref=port/lean_core/fixtures/core-521fd3c.elf
+          if ! test -f "$ref"; then
+            gh run download 52868761012 --repo "$GITHUB_REPOSITORY" --name core-521fd3c --dir "$RUNNER_TEMP/lean-binary"
+            cp "$RUNNER_TEMP/lean-binary/percolator.so" "$ref"
+          fi
+          test "$(stat -c%s "$ref")" = 255712
+          echo "2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89  $ref" | sha256sum -c -
       - name: Verify signed transactions and CPI against the certified Lean reference
         run: |
           set -euo pipefail

@@ -1,0 +1,93 @@
+"""Whole-dispatcher inventory and strict, atomic source generation."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import tempfile
+from port_cli import clean, dispatch_target, lower, numeric_constant, require
+
+
+def digest(text):
+    return sha256(text.encode("utf8")).hexdigest()
+
+
+def rows(dispatcher, constants):
+    source = clean(dispatcher)
+    tables = re.findall(r"^def rows : OpcodeRows :=\s*\[([^\]]+)\]\s*(?=^def )", source, re.M)
+    require(len(tables) == 1, "expected a single dispatcher table")
+    entries = {}
+    for row in re.split(r"(?<=\))\s*,\s*(?=\()", tables[0].strip()):
+        match = re.fullmatch(r"\(\s*([\w.]+)\s*,\s*([\w.]+)\s*\)", row)
+        require(match, "invalid opcode row")
+        n = int(match[1]) if match[1].isdecimal() else numeric_constant(clean(constants), match[1])
+        require(0 <= n <= 255 and n not in entries, "invalid or duplicate opcode")
+        entries[n] = {"operation": match[1], "entry": match[2], "generated": False}
+    return entries
+
+
+def read(root, filename):
+    path = (root / filename).resolve()
+    require(path.is_relative_to(root.resolve()) and path.is_file(), "file outside project or missing")
+    return path.read_text(encoding="utf8")
+
+
+def collect(manifest, root):
+    cfg = json.loads(manifest.read_text(encoding="utf8"))
+    require(set(cfg) == {"records","constants","dispatcher","modules"}, "unknown project key")
+    records, constants, dispatcher = [read(root, cfg[k]) for k in ("records","constants","dispatcher")]
+    entries = rows(dispatcher, constants)
+    sources = {}
+    for module in cfg["modules"]:
+        require(set(module) <= {"handler","profile","linked","output"}, "unknown module key")
+        handler = read(root, module["handler"])
+        profile_text = read(manifest.parent, module["profile"])
+        profile = json.loads(profile_text)
+        name = module["output"]
+        require(re.fullmatch(r"[a-zA-Z_]\w*\.root", name) and name not in sources, "invalid output or collision")
+        linked = module.get("linked", False)
+        require(type(linked) is bool, "linked must be boolean")
+        if profile.get("family") == "credit":
+            from port_credit import dispatch_entries
+            _, wrappers = dispatch_entries(handler, dispatcher, constants)
+            tags = [wrappers[n][0] for n in profile["entries"]]
+        else:
+            _, _, tag = dispatch_target(handler, dispatcher, constants)
+            tags = [tag]
+        source = lower(handler, records, constants, profile, dispatcher=dispatcher,
+                       linked_selector=tags[0] if linked else None)
+        require(tags and len(tags) == len(set(tags)), "invalid selector set")
+        for tag in tags:
+            require(not entries[tag]["generated"], "duplicate generated selector")
+            entries[tag].update(generated=True, output=name, linked_only=linked,
+                            handler_sha256=digest(handler), profile_sha256=digest(profile_text),
+                            source_sha256=digest(source))
+        sources[name] = source
+    missing = sorted(n for n,row in entries.items() if not row["generated"])
+    return dict(dispatcher_sha256=digest(dispatcher), records_sha256=digest(records),
+                constants_sha256=digest(constants), selectors=entries, missing=missing,
+                complete=not missing), sources
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="port_cli project", description=__doc__)
+    p.add_argument("manifest", type=Path)
+    p.add_argument("reference", type=Path)
+    p.add_argument("--inventory", action="store_true",
+                   help="emit supported files with an explicit incomplete inventory")
+    p.add_argument("-o","--output", required=True, type=Path)
+    a = p.parse_args(argv)
+    report, sources = collect(a.manifest, a.reference)
+    require(not a.output.exists(), "output must be a new directory")
+    if report["missing"] and not a.inventory:
+        p.error("untranslated selectors: " + ", ".join(map(str,report["missing"])))
+    a.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=a.output.parent) as temp:
+        folder = Path(temp)/"out"
+        folder.mkdir()
+        for name, source in sources.items():
+            (folder/name).write_text(source, encoding="utf8")
+        (folder/"inventory.json").write_text(json.dumps(report, indent=2)+"\n",encoding="utf8")
+        folder.rename(a.output)
+    print("Generated", len(report["selectors"])-len(report["missing"]), "of", len(report["selectors"]),
+          "dispatcher entries. Untranslated selectors:", report["missing"])

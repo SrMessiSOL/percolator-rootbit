@@ -1,0 +1,9 @@
+{
+  "family": "credit",
+  "entries": ["insurance", "buffer"],
+  "program": "deposit_pot",
+  "roles": {"dex": "dex", "goal": "goal", "payer": "payer", "source": "source", "mint": "mint", "vault": "vault", "token": "spl"},
+  "fields": {"status": "status", "dex": "exchange", "insurance": "insurance", "buffer": "buffer"},
+  "gaps": {"reserved": "prefix_bytes", "oracleAuth": "terms", "totalPosPnl": "profits", "rewardAccrued": "tail", "windDownSlot": "wind_down_terms"},
+  "errors": {"entry": 109, "alias": 109, "instruction": 30, "rent": 31, "size": 32, "overflow": 34}
+}

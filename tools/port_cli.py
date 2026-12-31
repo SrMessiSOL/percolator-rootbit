@@ -390,10 +390,21 @@ def lower_scalar(handler, record_source, constants, profile):
         "log64("+", ".join(event)+")", "accept", ""])
 
 
-def lower(handler, record_source, constants, profile, *, dispatcher=None, linked_selector=None):
+def lower(handler, record_source, constants, profile, *, dispatcher=None, linked_selector=None, support=None):
     # Dispatch on the accepted structural grammar, never on project or
     # selector names. A malformed key handler must not fall back to another.
-    if profile.get("family") == "record":
+    family = profile.get("family")
+    require(family in (None, "record", "credit", "debit"), "unknown handler family")
+    if family == "debit":
+        from port_debit import lower_debit
+        require(dispatcher and support and linked_selector is None, "debit requires support and dispatcher")
+        return lower_debit(handler, record_source, constants, profile, dispatcher, support)
+    require(support is None, "unexpected support module")
+    if family == "credit":
+        from port_credit import lower_credit
+        require(dispatcher and linked_selector is None, "expected a credit dispatcher")
+        return lower_credit(handler,record_source,constants,profile,dispatcher)
+    if family == "record":
         from port_records import lower_record
         require(dispatcher is not None, "record lifecycle requires a dispatcher")
         return lower_record(handler, record_source, constants, profile, dispatcher, linked_selector)
@@ -407,6 +418,10 @@ def lower(handler, record_source, constants, profile, *, dispatcher=None, linked
 
 def main():
     import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "project":
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import port_project
+        return port_project.main(sys.argv[2:])
     if len(sys.argv) > 1 and sys.argv[1] == "kernel-effects":
         p = argparse.ArgumentParser(prog="port_cli kernel-effects",
                                     description="Extract typed SolanaM sequencing; no executable code generation")
@@ -453,6 +468,7 @@ def main():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     p.add_argument("handler", type=Path)
     p.add_argument("--dispatcher", type=Path, help="separate Lean module with dsl_entry wrappers and rows")
+    p.add_argument("--support",type=Path,help="imported Lean helper module for signed transfers")
     p.add_argument("--linked-selector", type=int, help="emit close body only for this already-dispatched opcode")
     p.add_argument("--records", required=True, type=Path)
     p.add_argument("--constants", required=True, type=Path)
@@ -462,6 +478,7 @@ def main():
     result = lower(*(x.read_text(encoding="utf8") for x in (args.handler, args.records, args.constants)),
                    json.loads(args.profile.read_text(encoding="utf8")),
                    dispatcher=args.dispatcher.read_text(encoding="utf8") if args.dispatcher else None,
+                   support=args.support.read_text(encoding="utf8") if args.support else None,
                    linked_selector=args.linked_selector)
     with args.output.open("x", encoding="utf8", newline="\n") as out:
         out.write(result)
