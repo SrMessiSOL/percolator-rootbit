@@ -1,0 +1,92 @@
+import Percolator.Core.Audit.PotPayout
+
+/- The decoded guards operate on unsigned records. Width checks for the
+   two wide products and the address-to-field mapping are checked separately
+   in current_payout.py. No call success, CPI or reachability is assumed. -/
+set_option autoImplicit false
+namespace Rootbit.CoreBuffer
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.ConstructiveChainAuto Percolator Percolator.Core
+open Percolator.Core.Audit Percolator.Core.Audit.Positions
+open Percolator.Core.Audit.Payment Percolator.Core.Audit.PotPayout
+
+def flag (m : Rec.Market) : Nat :=
+@FLAG@
+
+theorem clear (m : Rec.Market) : flag m = 0 ↔ ¬ Uncleared m := by
+  by_cases a : m.oiLong = 0 <;> by_cases b : m.rawBasisLong = 0 <;>
+    by_cases c : m.oiShort = 0 <;> by_cases d : m.rawBasisShort = 0 <;>
+    simp [flag, Uncleared, a, b, c, d]
+
+def value (m : Rec.Market) : Nat :=
+  let contracts := if m.oiLong.toNat ≤ m.oiShort.toNat then m.oiShort.toNat else m.oiLong.toNat
+  (contracts * m.markPrice.toNat + 999999) / 1000000
+
+def need (m : Rec.Market) : Nat :=
+  (value m * m.minBankruptcyBufferBps.toNat + 9999) / 10000
+
+def permits (m : Rec.Market) (a : UInt64) : Prop :=
+  0 < a ∧ a ≤ m.bankruptcyBuffer ∧ flag m = 0 ∧ value m ≤ most ∧ need m ≤ most ∧
+  need m ≤ m.bankruptcyBuffer.toNat - a.toNat
+
+private theorem rounded (n k : Nat) : divUp n (k + 1) = (n + k) / (k + 1) := by
+  unfold divUp
+  split
+  · rename_i h
+    have hn : n = 0 := by omega
+    rw [hn, Nat.zero_add, Nat.div_eq_of_lt (Nat.lt_succ_self k)]
+  · rw [show n + (k + 1) - 1 = n + k by omega]
+
+theorem worth (m : Rec.Market) : value m = openWorth m := by
+  simp only [value, openWorth, show POS_SCALE.toNat = 999999 + 1 by decide, rounded, Nat.max_def]
+
+theorem reserve (m : Rec.Market) (a : UInt64) :
+    permits m a ↔ 0 < a ∧ a ≤ m.bankruptcyBuffer ∧
+      bankruptcyBufferAsks m ≤ m.bankruptcyBuffer.toNat - a.toNat ∧ openWorth m ≤ most := by
+  have hi : m.bankruptcyBuffer.toNat ≤ most := by unfold most; omega
+  unfold permits bankruptcyBufferAsks
+  rw [clear, worth]
+  by_cases h : Uncleared m
+  · rw [if_pos h]
+    constructor
+    · exact fun ok => (ok.2.2.1 h).elim
+    · rintro ⟨pos, _, asked, _⟩
+      omega
+  · rw [if_neg h, show BPS_DEN.toNat = 9999 + 1 by decide, rounded]
+    unfold need
+    rw [worth]
+    constructor
+    · exact fun ok => ⟨ok.1, ok.2.1, ok.2.2.2.2.2, ok.2.2.2.1⟩
+    · rintro ⟨pos, le, asks, bound⟩
+      exact ⟨pos, le, h, bound, Nat.le_trans asks (Nat.le_trans (Nat.sub_le _ _) hi), asks⟩
+
+/-- At the decoded account boundary, the same predicates on keys and
+    permissions as the record and SPL checks in the source interpreter. -/
+def eligible (d : Call .bankruptcyBuffer) : Prop :=
+  let m := d.mkt.before
+  d.metas.length = 7 ∧ d.Distinct ∧ 9 ≤ d.ix.size ∧
+  d.mkt.writable ∧ d.dest.writable ∧ d.vault.writable ∧
+  IsRecord d.dex.old d.pid Rec.Dex.size Rec.Dex.marker ∧ IsRecord d.mkt.old d.pid Rec.Market.size Rec.Market.marker ∧
+  m.dex = d.dex.key ∧ m.bankruptcyBufferAuth = d.auth.key ∧ d.auth.signed ∧ m.bankruptcyBufferAuth ≠ Pubkey.zero ∧
+  d.vault.key = d.dex.before.vaultPda ∧ d.mint.key = d.dex.before.quoteMint ∧ TokenProgramAllowed d.token.key ∧
+  d.dest.old.lamports ≠ 0 ∧ d.vault.old.lamports ≠ 0 ∧ permits m d.amount
+
+theorem allowed (d : Call .bankruptcyBuffer) : eligible d ↔ d.Allowed := by
+  have sameFunds (m : Rec.Market) (a : UInt64) :
+      m.status ≠ STATUS_RESOLVED → min m.totalPosPnl.toNat (funds m) ≤ funds (Pot.bankruptcyBuffer.take m a) :=
+    fun _ => Nat.min_le_right m.totalPosPnl.toNat (funds m)
+  have policy (m : Rec.Market) (a : UInt64) : permits m a ↔
+      0 < a ∧ a ≤ m.bankruptcyBuffer ∧
+      (m.status ≠ STATUS_RESOLVED → min m.totalPosPnl.toNat (funds m) ≤ funds (Pot.bankruptcyBuffer.take m a)) ∧
+      (Pot.bankruptcyBuffer = Pot.crossMarginBuffer → Countable m) ∧
+      (Pot.bankruptcyBuffer = Pot.bankruptcyBuffer →
+        bankruptcyBufferAsks m ≤ m.bankruptcyBuffer.toNat - a.toNat ∧ openWorth m ≤ most) := by
+    rw [reserve]
+    constructor
+    · rintro ⟨pos, le, cond⟩
+      exact ⟨pos, le, sameFunds m a, fun h => nomatch h, fun _ => cond⟩
+    · rintro ⟨pos, le, _, _, cond⟩
+      exact ⟨pos, le, cond rfl⟩
+  simp only [eligible, Call.Allowed, policy, Pot.key, Pot.held]
+
+#print axioms Rootbit.CoreBuffer.allowed
+end Rootbit.CoreBuffer

@@ -1,4 +1,67 @@
-# Core abe5eed and the 24-operation port
+# Core at a3e2efe
+
+The target is the set of promises made by [Core's Lean audit](https://github.com/aeyakovenko/percolator-lean/blob/a3e2efe61b8d38a71fa351bb04223ab964d1eb66/AUDIT.md).
+This is a partial verification of an experimental port. Keep it off production networks.
+
+## Reproduction
+
+[Current Core formal parity](../.github/workflows/core-parity.yml) checks the exact inputs
+below. It records the original files and compatibility names used when reading them.
+The Port CLI rebuilds every handler. It rejects missing routes, manual bodies,
+record layout or dispatcher changes, and any source difference from the preceding
+port outside operations 12 and 25. Earlier references provide frontend profiles
+and regression controls. The reference for current behavior is always a3e2efe.
+
+| Input | Identity |
+|---|---|
+| [Core program, audit and examples](https://github.com/aeyakovenko/percolator-lean/tree/a3e2efe61b8d38a71fa351bb04223ab964d1eb66) | `a3e2efe61b8d38a71fa351bb04223ab964d1eb66` |
+| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47) | `a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47` |
+| Lean 4.36.0, lean-svm | `8393f43f591e5caf7a0b4e68725d0d231bc7bc44` |
+| Lean Core from the upstream manifest, SHA-256 | `162f869f5a92e4390f02430f44f82d62a53ebd0dd1cb68b3efef909b45636591` |
+| Rootbit Core, SHA-256 | `3fd71779cbea5daa8ac0cba87e1eed5ed416f14c11e6f3bcf397d42b4ad9fa64` |
+
+## What to count
+
+* `core-targets.json` lists the propositions from the actual elaborated audit pages.
+  It includes named conjunctions, examples and universally quantified targets.
+  It separates mixed promises involving other programs. The list does not certify them.
+* `CoreListed.lean` proves the success restriction on the generated dispatch table
+  with arbitrary handlers. The generator separately checks how the linked prefix
+  reads the selector. This says nothing about successful handlers' effects.
+* `WindDown.lean` checks the decoded guards for 14 against `WindDown.Allowed`
+  and the market fields written. `CoreBuffer.lean` checks the withdrawal rule
+  for 25 against `PotPayout.Call.Allowed` with the accounts already decoded.
+  These projections trust the source readers. They do not interpret CPI execution.
+* [Withdrawal checks](current_payout.py) cover 9, 21 and 25 in a typed account
+  model. The whole bankruptcy buffer stays while either side has units without
+  contracts. [Liquidation checks](current_walk.py) cover the close branch of 12
+  after settlement. If the remaining contracts are too few on either side, an
+  active market with buffer left sets both contract counts to zero. The exact
+  assumptions and exclusions are recorded with each check.
+* [History transport](CoreHistory.lean) connects accepted steps with the same
+  ordered calls and resulting chain to histories, including cleanup and time.
+  It specializes to `CountsAreExact` and `FundingUnderTheCap` under a local
+  simulation and the corresponding reference theorem. [Vault preservation](VaultHistory.lean)
+  also needs local obligations. These implications are conditional.
+* [Signed replay](../.github/workflows/lean-reference.yml) uses Core compiled
+  with upstream `--certify` and verifies its digest against `programs.json`.
+  The continuous ledger, seeded boundary cases and rollbacks are concrete witnesses.
+
+## Remaining work
+
+Each claim about accepted or refused calls, results, account changes, CPI effects
+and successful examples must be established for the port on the domain of that
+claim. An accepted-step simulation is still open for the actual port. Existence
+and exit claims also need the corresponding successful executions in the other
+direction. A bounded replay cannot supply these premises. Keep the exact Solana
+assumptions in [section 4](https://github.com/aeyakovenko/percolator-lean/blob/a3e2efe61b8d38a71fa351bb04223ab964d1eb66/AUDIT.md#4-what-is-assumed-about-solana).
+Only `propext`, `Classical.choice` and `Quot.sound` are allowed in Lean proofs.
+The model excludes compute units. A kernel certificate of the whole compiled
+Core binary is open upstream and outside the present source-level target.
+
+---
+
+# Historical Core abe5eed and its 24-operation port
 
 This experimental project targets [Core's own promises and assumptions](https://github.com/aeyakovenko/percolator-lean/blob/abe5eed176d2a18e48cf4c430c3c76d571fc74ee/AUDIT.md).
 Keep it off production networks. The 23-operation comparison below is historical.
@@ -11,7 +74,7 @@ Keep it off production networks. The 23-operation comparison below is historical
 | Lean Core | 260,200 bytes · `4bb51399a2b554d185b2802cb9fbe683bf9bbc5d86d276ca96e814b7717ffdf8` |
 | Generated Rootbit program | 547,152 bytes · `8fbc00eabf74dbf0906be76ce949e99c8fb818725da3f4e6e6e10fabb9fd1e38` |
 
-## Reproduce the current comparison
+## Reproduce the abe5eed comparison
 
 Use the three GitHub Actions workflows below. The [generation job](../.github/workflows/lean-unified.yml)
 checks out the port, `lean-reference` at the profile base, `lean-latest` at the

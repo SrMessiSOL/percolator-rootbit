@@ -47,6 +47,10 @@ jobs:
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
       - name: Generate every operation directly from the reviewed inputs
         run: python -I port/lean_core/current_core.py base previous upstream "$RUNNER_TEMP/project"
+      - name: Read the emitted withdrawal and wind-down guards into Lean
+        run: |
+          python -I port/lean_core/reify_buffer.py "$RUNNER_TEMP/project"
+          python -I port/lean_core/reify_clock.py "$RUNNER_TEMP/project"
       - name: Check both buffers, reward withdrawals and the new uncleared rule
         run: python -I port/lean_core/current_payout.py previous upstream "$RUNNER_TEMP/project"
       - name: Check liquidation, cut and wind-down effects
@@ -93,8 +97,7 @@ jobs:
         working-directory: upstream
         run: |
           set -euo pipefail
-          lake env lean -DwarningAsError=true ../port/lean_core/VaultHistory.lean | tee "$RUNNER_TEMP/vault-axioms.txt"
-          if grep -E 'sorryAx|ofReduceBool|ofReduceNat' "$RUNNER_TEMP/vault-axioms.txt"; then exit 1; fi
+          python3 -I ../port/lean_core/check_core_proofs.py "$RUNNER_TEMP/vault-axioms.txt" ../port/lean_core/VaultHistory.lean
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: core-a3e2efe-specification
@@ -141,3 +144,19 @@ jobs:
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/CoreListed.olean CoreListed.lean | tee "$RUNNER_TEMP/dispatch-axioms.txt"
           if grep -E 'sorryAx|ofReduceBool|ofReduceNat' "$RUNNER_TEMP/dispatch-axioms.txt"; then exit 1; fi
           bash scripts/check-kernel.sh Percolator.Core.Proofs.Program CoreListed
+      - name: Check source predicates and conditional history transport against the audit pages
+        if: success() || failure()
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          lake build --wfail +Percolator.Core.Audit.PotPayout +Percolator.Core.Audit.Never
+          python3 -I ../port/lean_core/check_core_proofs.py "$RUNNER_TEMP/source-axioms.txt" \
+            ../project/CoreBuffer.lean ../project/WindDown.lean ../port/lean_core/CoreHistory.lean
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: core-a3e2efe-axioms
+          path: |
+            ${{ runner.temp }}/source-axioms.txt
+            ${{ runner.temp }}/dispatch-axioms.txt
+          if-no-files-found: error

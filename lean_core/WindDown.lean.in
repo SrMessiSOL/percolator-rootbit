@@ -1,0 +1,62 @@
+import Percolator.Core.Audit.Cranks
+
+/- Generated from start_wind_down.root (SHA-256 @sha256@).
+   Source guards and the decoded record update on the audit's input domain.
+   The Python reader, the loader's interpretation of declarations and the
+   clock reading are trusted here. No statement about Rootbit execution. -/
+set_option autoImplicit false
+
+namespace Rootbit.Core.StartWindDown
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Audit.Cranks
+
+theorem layout :
+    Rec.Market.size = @size@ ∧ Rec.Market.statusOff = @status@ ∧
+    Rec.Market.maxStalenessOff = @max_age@ ∧ Rec.Market.lastOracleSlotOff = @last_slot@ ∧
+    Rec.Market.windDownSlotOff = @wind_down_slot@ :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+-- Checked unsigned subtraction is defined only after the first guard.
+private def elapsed (last age now : Nat) : Prop :=
+  last ≤ now ∧ age < now - last
+
+private theorem elapsed_iff (last age now : Nat) :
+    elapsed last age now ↔ last + age < now := by
+  unfold elapsed
+  omega
+
+def guards (d : WindDown) : Prop :=
+  let a := d.mkt.old
+  byteArrayRead d.ix 0 = @tag@ ∧
+  d.metas.length = 1 ∧ d.ix.size = 1 ∧ d.mkt.writable ∧
+  (a.lamports ≠ @empty@ ∧ a.owner = d.pid ∧ a.data.size = @size@ ∧
+    byteArrayReadU32 a.data @magic@ = @marker@) ∧
+  byteArrayRead a.data @status@ = @active@ ∧
+  elapsed (byteArrayReadU64 a.data @last_slot@).toNat
+    (byteArrayReadU64 a.data @max_age@).toNat d.c.slot.toNat
+
+theorem guards_iff (d : WindDown) : guards d ↔ WindDown.Allowed d := by
+  simp only [guards, elapsed_iff]
+  exact ⟨fun h => h.2, fun h => ⟨d.opcode.2, h⟩⟩
+
+def update (d : WindDown) : Rec.Market :=
+  { Rec.Market.readBytes d.mkt.old.data with status := @next@, windDownSlot := d.c.slot }
+
+theorem update_eq (d : WindDown) :
+    update d = { d.mkt.before with status := STATUS_WINDDOWN, windDownSlot := d.c.slot } :=
+  rfl
+
+-- Only the record clause of the upstream effect is compared here.
+theorem record_agrees (works : WindDown.Works) (effect : WindDown.Effect)
+    (d : WindDown) (accepted : guards d) : d.mkt.after = update d :=
+  (effect d ((works d).mpr ((guards_iff d).mp accepted))).1.trans (update_eq d).symm
+
+theorem example_of_upstream (works : WindDown.Works) (witness : WindDown.Example) :
+    ∃ d : WindDown, guards d := by
+  obtain ⟨d, ok⟩ := witness
+  exact ⟨d, (guards_iff d).mpr ((works d).mp ok)⟩
+
+#print axioms Rootbit.Core.StartWindDown.guards_iff
+#print axioms Rootbit.Core.StartWindDown.update_eq
+#print axioms Rootbit.Core.StartWindDown.record_agrees
+#print axioms Rootbit.Core.StartWindDown.example_of_upstream
+end Rootbit.Core.StartWindDown
