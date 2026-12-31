@@ -640,7 +640,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+          ref: 8b78fb60996ab2a9350a9756d59343a11396237d
           path: rootbit
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -677,6 +677,8 @@ jobs:
         run: python -I port/lean_core/audit_index.py lean-latest "$RUNNER_TEMP/fill/project" --current
       - name: Check the updated settlement and thin-position control flow
         run: python -I port/lean_core/source_walk_close.py lean-latest "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/walk-close.json"
+      - name: Prove fee boundaries and conditional lock bounds for selector 12
+        run: python -I port/lean_core/source_thin_lock.py lean-latest "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/thin-lock.json"
       - name: Confirm the previous strict build is byte-identical on this compiler
         if: success() || failure()
         run: |
@@ -693,7 +695,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      PROJECT24_COMPILER: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+      PROJECT24_COMPILER: 8b78fb60996ab2a9350a9756d59343a11396237d
       PROJECT24_ELF_SHA256: ${{ needs.current.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -718,11 +720,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+          ref: 8b78fb60996ab2a9350a9756d59343a11396237d
           path: rootbit
           persist-credentials: false
-      - name: Verify the public close site and its fixed ABI scopes
-        run: python -I port/lean_core/certify_linked_bounty.py rootbit rootbit-verifier "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/cli-certificates/retirements" --all-closes
+      - name: Prove all three retirement policies using the producing revision in isolated processes
+        run: python -I port/lean_core/certify_linked_bounty.py rootbit rootbit "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/cli-certificates/retirements" --all-closes
       - name: Reprove fixed ABI scopes at PC zero in the 24-operation ELF
         if: success() || failure()
         run: bash port/lean_core/certify_project.sh

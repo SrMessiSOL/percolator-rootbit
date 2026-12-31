@@ -13,7 +13,7 @@ CAPITAL = 10_000
 RENT = 10**8
 
 
-def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False):
+def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False, public_exit=False):
     # Disposable local keys. Never use these deterministic seeds on a network.
     wallets = [Keypair.from_seed(bytes([i]) * 32) for i in range(121, 139)]
     keys = [w.pubkey() for w in wallets]
@@ -145,6 +145,7 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
         receipts.append((name, rows[1][-1], rows[0][-1]))
         if failure is None:
             covered.update(ix.data[0] for ix in instructions if ix.program_id == program)
+        return rows[0][3]
 
     submit("exchange", [allocate(dex, 80), call(0, [dex, funder, mint, vault, TOKEN, SYSTEM], b"\0",
                                                [dex, funder], [dex, funder, vault])])
@@ -251,6 +252,27 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
     for vm in banks:
         assert tuple(amount(vm, p, 104) for p, _, _ in actors) == payouts
     for (portfolio, owner, token), value in zip(actors, payouts, strict=True):
+        if public_exit and portfolio == short:
+            # The short became bankrupt through the public trade, takeover and
+            # liquidation path. Pay the unrelated matcher account, which holds
+            # live data. Only the fee payer signs. A failed second close must
+            # undo the entire transfer before a fresh transaction can collect.
+            close_public = call(27, [short, context], writable=[short, context])
+            before = states(banks[0])
+            account, recipient = before[short], before[context]
+            assert account.data[4:8] == pack("<I", 1) and account.lamports == RENT
+            assert not any(account.data[104:136]) and not any(account.data[136::96])
+            assert recipient.owner == matcher and recipient.data
+            event = [f"Program log: 0x1b, {SLOT + 300:#x}, 0x0, 0x0, 0x0"]
+            reverted = submit("repeat public exit", [close_public, close_public], 1)
+            committed = submit("public exit", [close_public])
+            assert reverted == committed == event
+            paid = Account(recipient.lamports + account.lamports, recipient.data, recipient.owner,
+                           recipient.executable, recipient.rent_epoch)
+            for vm in banks:
+                after = states(vm)
+                assert after == {**before, short: None, context: paid, payer: after[payer]}
+            continue
         redeem = [transfer(7, portfolio, owner, token, value)] if value else []
         submit("exit", [*redeem, call(19, [portfolio, owner], signed=[owner], writable=[portfolio, owner])])
     submit("final market refund", [call(26, [market, refund], writable=[market, refund])])
@@ -260,7 +282,7 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
         assert amount(vm, vault, 64) == 0
         assert amount(vm, source, 64) == CAPITAL + 403
         assert amount(vm, destination, 64) == CAPITAL - 403
-    assert len(receipts) == 86
+    assert len(receipts) == (87 if public_exit else 86)
     assert len(audited) == len(receipts) * len(banks)
     peaks = tuple(map(max, zip(*audited, strict=True)))
     assert peaks[0] >= 3 and peaks[1] >= 3 and peaks[2] >= 6 and peaks[3] > 0, peaks
@@ -268,7 +290,7 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
           f"peak markets, portfolios, places and recorded money: {peaks}", flush=True)
     assert len(cpi_audited) == len(audited)
     transfers, initializations, rollbacks = tuple(map(sum, zip(*cpi_audited, strict=True)))
-    assert transfers > 0 and initializations == len(banks) and rollbacks == 4 * len(banks)
+    assert transfers > 0 and initializations == len(banks) and rollbacks == (5 if public_exit else 4) * len(banks)
     print(f"Independent CPI receipts: {transfers} checked transfers, {initializations} initializations, "
           f"{rollbacks} token rollbacks across {len(cpi_audited)} snapshots", flush=True)
     if budget_checks:

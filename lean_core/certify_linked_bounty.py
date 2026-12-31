@@ -1,6 +1,6 @@
 """Check the linked fixed retirement sites and prove their fixed ABI scopes.
 
-Run with the producer checkout, the independent promise VM checkout, a
+Run with the producer checkout, the pinned promise VM checkout, a
 complete build_port.py candidate directory and a fresh output directory.
 Pass --all-closes to also check the two stored-key policies.
 """
@@ -18,7 +18,8 @@ sys.path[:0]=[str(HERE),str(HERE.parent/"tools")]
 from fixed_bounty_machine import prove
 from generated_policy import plan
 
-VERIFIER="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
+# The producing revision also models offset + base and aligned zero fills.
+VERIFIER="8b78fb60996ab2a9350a9756d59343a11396237d"
 SIZES=(0,3,128)
 
 

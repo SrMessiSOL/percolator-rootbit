@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+          ref: 8b78fb60996ab2a9350a9756d59343a11396237d
           path: rootbit
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -112,6 +112,9 @@ jobs:
         run: echo "a78400019bc8568ce5c6e069acac017a6030cfe4bbd2c7cb822fd449b7b3dcff  $RUNNER_TEMP/current/program.elf" | sha256sum -c -
       - name: Compare signed histories, liquidation, close and late rollback
         run: python -I port/tests/test_candidate_replay.py "$RUNNER_TEMP/current" upstream/percolator.so
+      - name: Compare thin liquidations at and around the fee boundary
+        if: success() || failure()
+        run: python -I port/tests/test_candidate_thin.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
       - name: Check collateral flag clearing and token CPI receipts
         if: success() || failure()
         run: python -I port/tests/test_bounty_transfers.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so

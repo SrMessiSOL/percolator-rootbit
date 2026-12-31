@@ -38,22 +38,31 @@ def execute(program,image,payer,initial,instructions):
 def close_probes(pid,image,lean,payer):
     # Use an unrelated rent recipient. Neither payload account signs.
     source,beneficiary,owner=[Pubkey.new_unique() for _ in range(3)]
-    cases=[("open",4,0),("unknown",4,2)]
+    cases=[("open",4,0),("unknown",4,2),("wrong magic",3,0)]
     cases.extend(("balance",off,1) for off in (104,112,120,128))
+    cases.extend(("high balance byte",off+7,128) for off in (104,112,120,128))
     cases.extend(("occupied",136+i*96,1) for i in range(8))
     cases.extend(("high byte",off,1) for off in (5,6,7))
     cases.extend((kind,4,1) for kind in ("ready","readonly","extra byte","alias","wrong owner",
-                                        "readonly record","wrong size","missing","trailing","rollback"))
+                                        "readonly record","wrong size","oversized","missing","trailing","rollback"))
+    cases.extend(("data recipient",size,1) for size in (3,128))
     failures=[]
+    accepted=0
     for kind,off,value in cases:
         data=bytearray(904)
         pack_into("<4sI",data,0,b"PFLO",1)
         data[40:72]=bytes(owner)
-        data[off]=value
+        recipient=Account(DEPOSIT,b"",Pubkey.default())
+        if kind=="data recipient":
+            recipient=Account(DEPOSIT+1,bytes(range(1,off+1)),Pubkey.new_unique())
+        else:
+            data[off]=value
         if kind=="wrong size":
             data.pop()
+        if kind=="oversized":
+            data.append(0)
         initial={source:Account(DEPOSIT,bytes(data),owner if kind=="wrong owner" else pid),
-                 beneficiary:Account(DEPOSIT,b"",Pubkey.default())}
+                 beneficiary:recipient}
         accounts=[AccountMeta(source,False,kind!="readonly record"),
                   AccountMeta(source if kind=="alias" else beneficiary,False,kind!="readonly")]
         if kind=="missing":
@@ -66,17 +75,24 @@ def close_probes(pid,image,lean,payer):
         if got!=ref:
             failures.append((kind,off,str(got[0]),str(ref[0]),got[4],ref[4]))
         status,after,_,_,logs,_=ref
-        assert (status is None)==(kind=="ready"),(kind,off,status)
+        assert (status is None)==(kind in ("ready","data recipient")),(kind,off,status)
         if kind=="rollback":
             assert status.index==1
+        if status is None or kind=="rollback":
+            assert logs==[f"Program log: 0x1b, {SLOT:#x}, 0x0, 0x0, 0x0"]
         if status is None:
-            assert after[source] is None and after[beneficiary].lamports==2*DEPOSIT
-            assert len(logs)==1 and logs[0].startswith("Program log: 0x1b, ")
-    print("Public close comparison, one full refund and",len(cases)-1,"rejections, differences",failures,flush=True)
+            accepted+=1
+            assert after[source] is None
+            assert after[beneficiary]==Account(recipient.lamports+DEPOSIT,recipient.data,recipient.owner,
+                                              recipient.executable,recipient.rent_epoch)
+    print("Public close comparison,",accepted,"full refunds and",len(cases)-accepted,
+          "rejections, differences",failures,flush=True)
     return failures
 
 
 def main(folder,reference):
+    if not __debug__:
+        raise SystemExit("assertions must be enabled")
     lean=reference.read_bytes()
     assert len(lean)==260200 and sha256(lean).hexdigest()==LEAN
     data=json.loads((folder/"build.json").read_text())
@@ -122,11 +138,15 @@ def main(folder,reference):
     receipts,covered=core.economic_path(image,lean,budget_checks=True)
     assert covered==core.SELECTORS and len(receipts)==86
     print("All 23 shared operations passed the candidate continuous history",flush=True)
+    public,all_covered=core.economic_path(image,lean,public_exit=True)
+    assert all_covered==core.SELECTORS|{27} and len(public)==87
+    print("All 24 operations passed a continuous history including public exit and late rollback",flush=True)
     assert counts["earned"]==counts["late rollback"]>0
     assert not (failures or mismatches),(failures,mismatches)
     (folder/"differential.json").write_text(json.dumps(dict(
         reference_sha256=LEAN,elf_sha256=data["elf_sha256"],liquidations=counts,
-        shared_history=len(receipts),selectors=sorted(covered|{27}),formal_equivalence=False
+        shared_history=len(receipts),public_exit_history=len(public),histories_overlap=True,
+        selectors=sorted(all_covered),formal_equivalence=False
     ),indent=2)+"\n")
 
 

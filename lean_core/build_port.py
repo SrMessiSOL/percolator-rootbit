@@ -13,7 +13,7 @@ from port_project import collect
 from port_link import build
 from project_candidate import derive, CANDIDATE, BASE
 
-CURRENT_COMPILER="05a5e120bd4ea42747477f01ffdda2ce317b8160"
+CURRENT_COMPILER="8b78fb60996ab2a9350a9756d59343a11396237d"
 
 
 def main():
