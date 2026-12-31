@@ -1,0 +1,59 @@
+/- Source projection of the linked close_market.root @digest@.
+   Inputs are the audit's decoded accounts and signed message. The reference
+   post-state is used to check the predicted recipient, credit and frame.
+   The projection trusts the source reader and the semantics of close. -/
+set_option autoImplicit false
+namespace Rootbit.Core.MarketClose
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Audit Percolator.Core.Audit.OwnerOps
+
+theorem layout :
+    Rec.Market.size = @size@ ∧ Rec.Market.statusOff = @status@ ∧ Rec.Market.rentToOff = @rent_to@ ∧
+    Rec.Market.activeLegsOff = @active_legs@ ∧ Rec.Market.totalPosPnlOff = @positive_pnl@ ∧
+    Rec.Market.realizedPoolOff = @pool@ ∧ Rec.Market.crossMarginBufferOff = @insurance@ ∧
+    Rec.Market.bankruptcyBufferOff = @buffer@ ∧ Rec.Market.rewardAccruedOff = @accrued@ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+private def room (old rent : UInt64) : Prop := old.toNat ≤ @max@ - rent.toNat
+
+private theorem room_iff (old rent : UInt64) :
+    room old rent ↔ Fits (old.toNat + rent.toNat) := by
+  have small : rent.toNat < 2 ^ 64 := rent.toNat_lt
+  unfold room Fits
+  omega
+
+def guards (d : CloseMkt) : Prop :=
+  let a := d.mkt.old
+  byteArrayRead d.ix 0 = 26 ∧
+  d.metas.length = 2 ∧ d.Distinct ∧ d.ix.size = 1 ∧ d.mkt.writable ∧ d.dest.writable ∧
+  (a.lamports ≠ 0 ∧ a.owner = d.pid ∧ a.data.size = @size@ ∧ byteArrayReadU32 a.data @magic@ = @marker@) ∧
+  byteArrayRead a.data @status@ = @resolved@ ∧ (Rec.Market.readBytes a.data).rentTo = d.dest.key ∧
+  byteArrayReadU64 a.data @active_legs@ = 0 ∧ byteArrayReadU64 a.data @positive_pnl@ = 0 ∧
+  byteArrayReadU64 a.data @pool@ = 0 ∧ byteArrayReadU64 a.data @insurance@ = 0 ∧
+  byteArrayReadU64 a.data @buffer@ = 0 ∧ byteArrayReadU64 a.data @accrued@ = 0 ∧
+  room d.dest.old.lamports a.lamports
+
+theorem guards_iff (d : CloseMkt) : guards d ↔ d.Allowed := by
+  simp only [guards, room_iff]
+  exact ⟨fun h => h.2, fun h => ⟨d.opcode.2, h⟩⟩
+
+theorem accepts (d : CloseMkt) : guards d ↔ d.ok :=
+  (guards_iff d).trans ⟨market_works d, market_onlyIf d⟩
+
+def credit (d : CloseMkt) : Nat := d.dest.old.lamports.toNat + d.mkt.old.lamports.toNat
+
+theorem refund (d : CloseMkt) (pass : guards d) :
+    d.mkt.Closed ∧ d.dest.new.lamports.toNat = credit d ∧
+    d.dest.new = { d.dest.old with lamports := d.dest.new.lamports } ∧
+    d.OnlyChanges [d.mkt.key, d.dest.key] :=
+  market_effect d ((accepts d).mp pass)
+
+open Percolator.Core.Proofs.OwnerExamples in
+theorem witness : guards marketCall ∧ marketCall.sg = [] ∧ marketCall.ok :=
+  ⟨(accepts marketCall).mpr closeMarket_accepts, rfl, closeMarket_accepts⟩
+
+#print axioms Rootbit.Core.MarketClose.witness
+#print axioms Rootbit.Core.MarketClose.layout
+#print axioms Rootbit.Core.MarketClose.guards_iff
+#print axioms Rootbit.Core.MarketClose.accepts
+#print axioms Rootbit.Core.MarketClose.refund
+end Rootbit.Core.MarketClose

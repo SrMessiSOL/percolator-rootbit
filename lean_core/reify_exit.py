@@ -1,4 +1,4 @@
-"""Read the linked withdrawal and owner-close sources for Exit.AlwaysCanClose.
+"""Read the withdrawal and the three close operations from the linked project.
 
 The positions loop has its own interpreter in source_lookup.py. The Lean
 projection keeps the external settlement and price conditions explicit.
@@ -102,27 +102,86 @@ accept
 """)
 
 
-def close(project, meta, inventory):
-    row = inventory["selectors"]["19"]
-    raw = (project/"close_portfolio.root").read_bytes()
-    require(meta["compiler"] == CURRENT_COMPILER and meta["reference"] == UPSTREAM
-            and row["linked_only"] and row["generated"] and row["operation"] == "IxOp.closeAccount"
-            and row["output"] == "close_portfolio.root" and row["entry"] == "ClosePortfolio.closePortfolioEntry"
-            and row["source_sha256"] == meta["bindings"]["19"]["source"] == sha256(raw).hexdigest(),
-            "unexpected owner-close binding " + str(row))
-    form = FORM.fullmatch(raw.decode())
-    require(form, "new owner-close shape needs review: " + raw.decode())
+BOUNTY = re.compile(r"""program close_emptied
+checked integers
+input tag:u8
+account portfolio mut owned (?P<header>magic:u32 bankrupt:u8 flag1:u8 flag2:u8 flag3:u8 exchange:pubkey trader:pubkey matcher:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64 positions:opaque768)
+account beneficiary mut
+require portfolio\.lamports != 0 else 31
+require portfolio\.magic == (?P<marker>\d+) else 100
+require portfolio\.bankrupt == 1 else 119
+require portfolio\.flag1 == 0 else 119
+require portfolio\.flag2 == 0 else 119
+require portfolio\.flag3 == 0 else 119
+require portfolio\.capital == 0 else 119
+require portfolio\.locked == 0 else 119
+require portfolio\.maintenance == 0 else 119
+require portfolio\.initial == 0 else 119
+for i in 0\.\.(?P<count>\d+)
+    require load8\(portfolio, (?P<base>\d+) \+ i \* (?P<stride>\d+)\) == 0 else 119
+done
+require beneficiary\.lamports <= (?P<max>\d+) - portfolio\.lamports else 34
+let now:u64 = clock_slot\(\)
+close\(portfolio, beneficiary, public_bounty\(portfolio\.bankrupt\)\)
+log64\(tag, now, 0, 0, 0\)
+accept
+""")
+
+MARKET = re.compile(r"""program retire_market
+checked integers
+input tag:u8
+account market mut owned (?P<header>magic:u32 status:u8 header:opaque171 rent_to:pubkey settings:opaque144 active_legs:u64 pool:u64 insurance:u64 positive_pnl:u64 fronted:u64 buffer:u64 accrued:u64 reserved:opaque48 wind_down_terms:opaque16)
+account destination mut
+require market\.lamports != 0 else 31
+require market\.magic == (?P<marker>1347701581) else 100
+require market\.status == (?P<resolved>2) else 101
+require market\.rent_to == destination\.key else 111
+require market\.active_legs == 0 else 119
+require market\.positive_pnl == 0 else 119
+require market\.pool == 0 else 119
+require market\.insurance == 0 else 119
+require market\.buffer == 0 else 119
+require market\.accrued == 0 else 119
+require destination\.lamports <= (?P<max>18446744073709551615) - market\.lamports else 34
+let now:u64 = clock_slot\(\)
+close\(market, destination, public_refund\(market\.rent_to\)\)
+log64\(tag, now, 0, 0, 0\)
+accept
+""")
+
+CLOSES = {
+    "19": (FORM, "close_portfolio.root", "IxOp.closeAccount", "ClosePortfolio.closePortfolioEntry", "CoreClose"),
+    "26": (MARKET, "close_market.root", "IxOp.closeMarket", "CloseMarket.closeMarketEntry", "CoreMarketClose"),
+    "27": (BOUNTY, "close_emptied.root", "IxOp.closeEmptied", "ClosePortfolio.closeEmptiedEntry", "CoreEmptied"),
+}
+
+
+def close(project, meta, inventory, tag):
+    pattern, filename, operation, entry, module = CLOSES[tag]
+    row = inventory["selectors"][tag]
+    raw = (project/filename).read_bytes()
+    require(row["linked_only"] and row["generated"] and row["operation"] == operation
+            and row["output"] == filename and row["entry"] == entry
+            and row["source_sha256"] == meta["bindings"][tag]["source"] == sha256(raw).hexdigest(),
+            "unexpected close binding " + str(row))
+    form = pattern.fullmatch(raw.decode("ascii"))
+    require(form, "new close shape needs review: " + raw.decode())
     values = form.groupdict()
     offset = 0
     for field in values.pop("header").split():
         name, kind = field.split(":")
         values[name] = str(offset)
         offset += int(kind[6:]) if kind.startswith("opaque") else WIDTH[kind]
-    require(values["positions"] == values["base"] and offset == int(values["base"]) +
-            int(values["stride"])*int(values["count"]), "incomplete portfolio scan")
+    if tag == "27":
+        require([values[k] for k in ("bankrupt", "flag1", "flag2", "flag3")] == ["4", "5", "6", "7"],
+                "bankruptcy flag must use all four little-endian bytes")
+    if tag != "26":
+        require(values["positions"] == values["base"] and offset == int(values["base"]) +
+                int(values["stride"])*int(values["count"]), "incomplete portfolio scan")
+        require(values["marker"] == "1330398800" and values["max"] == str(2**64 - 1), "close constants")
     values.update(size=str(offset), digest=row["source_sha256"])
-    template = (HERE/"CoreClose.lean.in").read_text(encoding="utf8")
-    print("Bound owner close to the emitted source", row["source_sha256"])
+    template = (HERE/(module+".lean.in")).read_text(encoding="utf8")
+    print("Bound close", tag, "to the emitted source", row["source_sha256"])
     return re.sub(r"@(\w+)@", lambda m: values[m[1]], template)
 
 
@@ -146,7 +205,8 @@ def main(project):
             and sha256(raw).hexdigest() == row["source_sha256"] == meta["bindings"]["7"]["source"],
             "selector 7 source binding " + str(row))
     template = (HERE/"CoreExit.lean.in").read_text(encoding="utf8")
-    result = template.replace("@withdraw@", reify(raw)).replace("@close@", close(project, meta, inventory))
+    closes = "\n".join(close(project, meta, inventory, tag) for tag in CLOSES)
+    result = template.replace("@withdraw@", reify(raw)).replace("@close@", closes)
     (project/"CoreExit.lean").write_text(result, encoding="utf8")
     print("Reified selector 7 amount, guards and portfolio update", row["source_sha256"])
 

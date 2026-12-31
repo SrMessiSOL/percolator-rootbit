@@ -68,7 +68,18 @@ def main(project):
             and data["bindings"]["25"]["source"] == sha256(raw).hexdigest(), "unbound withdrawal")
     template = (HERE/"CoreBuffer.lean.in").read_text(encoding="utf8")
     require(template.count("@FLAG@")==1, "invalid template")
-    body = template.replace("@FLAG@", decode(raw.decode()))
+    report = json.loads((project/"current-payout.json").read_bytes())
+    require(report["reference"] == data["reference"] and report["compiler"] == data["compiler"]
+            and report["elf_sha256"] == data["elf_sha256"] and report["status"] == "proved"
+            and report["selectors"] == [9,21,25], "payout models for current project required")
+    values = {"FLAG": decode(raw.decode())}
+    for tag, name in (("9","payout_insurance.root"), ("21","claim_reward.root"), ("25","payout_buffer.root")):
+        digest = sha256((project/name).read_bytes()).hexdigest()
+        require(digest == report["source_sha256"][tag] == data["bindings"][tag]["source"],
+                "mismatched payout source " + tag)
+        authority, held = report["offsets"][tag]
+        values.update({tag: digest, "auth"+tag: str(authority), "held"+tag: str(held)})
+    body = re.sub(r"@(\w+)@", lambda m: values[m[1]], template)
     (project/"CoreBuffer.lean").write_text(body, encoding="utf8")
 
 

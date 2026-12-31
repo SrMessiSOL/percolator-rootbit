@@ -46,6 +46,11 @@ theorem refund (d : ClosePfl) (pass : guards d) :
     d.OnlyChanges [d.pfl.key, d.owner.key] :=
   portfolio_effect d ((accepts d).mp pass)
 
+theorem witness : ∃ d : ClosePfl, guards d ∧ d.ok := by
+  obtain ⟨d, ok⟩ := Percolator.Core.Proofs.OwnerExamples.examples.2.1
+  exact ⟨d, (accepts d).mpr ok, ok⟩
+
+#print axioms Rootbit.Core.OwnerClose.witness
 #print axioms Rootbit.Core.OwnerClose.layout
 #print axioms Rootbit.Core.OwnerClose.guards_iff
 #print axioms Rootbit.Core.OwnerClose.accepts

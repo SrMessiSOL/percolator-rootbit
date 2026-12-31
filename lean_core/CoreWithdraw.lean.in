@@ -93,6 +93,26 @@ theorem closeWithdrawal (d : Call)
   change d.pfl.before.capital - resolved d = 0
   rw [paid, UInt64.sub_self]
 
+theorem tokens (d : Call) (ok : d.ok)
+    (funded : FundedTransfer d.vault.old d.dest.old (resolved d)) :
+    Transferred d.c d.after d.dex.before.quoteMint d.vault.key d.dest.key d.vault.key (resolved d) :=
+  Percolator.Core.Proofs.Withdraw.tokensArrive d ok funded
+
+theorem noOpen (d : Call) (h : basic d) (ready : d.TokensReady) (none_ : d.positions = [])
+    (zero : d.pfl.before.totalIm = 0) : d.ok :=
+  Percolator.Core.Proofs.Withdraw.worksWithoutPositions d ((basic_iff d).mp h) ready none_ zero
+
+theorem witnesses :
+    (∃ d : Call, basic d ∧ d.TokensReady ∧ FundedTransfer d.vault.old d.dest.old (resolved d) ∧
+      d.positions = [] ∧ d.pfl.before.totalIm = 0 ∧ d.ok) ∧
+    (∃ d : Call, eligible d ∧ d.TokensReady ∧ FundedTransfer d.vault.old d.dest.old (resolved d) ∧
+      d.positions ≠ [] ∧ 0 < d.pfl.before.totalIm ∧ d.ok) := by
+  obtain ⟨⟨a, ha, rest⟩, ⟨b, hb, more⟩⟩ := Percolator.Core.Proofs.Withdraw.examples
+  exact ⟨⟨a, (basic_iff a).mpr ha, rest⟩, ⟨b, (allowed_iff b).mpr hb, more⟩⟩
+
+#print axioms Rootbit.CoreWithdraw.tokens
+#print axioms Rootbit.CoreWithdraw.noOpen
+#print axioms Rootbit.CoreWithdraw.witnesses
 #print axioms Rootbit.CoreWithdraw.layout
 #print axioms Rootbit.CoreWithdraw.resolved_eq
 #print axioms Rootbit.CoreWithdraw.basic_iff

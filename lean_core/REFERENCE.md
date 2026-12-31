@@ -39,8 +39,16 @@ and regression controls. The reference for current behavior is always be20f92.
   The loop's settlement and pricing predicates come from the audit. The source
   model checks the scan separately. The witnesses still execute on Lean Core.
 * `WindDown.lean` checks the decoded guards for 14 against `WindDown.Allowed`
-  and uses the upstream proof to check success and the market fields written. `CoreBuffer.lean` checks the withdrawal rule
-  for 25 against `PotPayout.Call.Allowed` with the accounts already decoded.
+  and uses the upstream proof to check success and the market fields written.
+* The other close projections in `CoreExit.lean` check the stored rent recipient
+  for 26 and a distinct writable recipient without a signature for 27. The
+  latter requires the four bankruptcy bytes to encode exactly one. The
+  examples for 19 and 26 come from `OwnerExamples`.
+* `CoreBuffer.lean` checks the decoded payment predicates for 9, 21 and 25
+  against `PotPayout.Call.Allowed`. It uses the source model's key and balance
+  offsets, the branch extracted for 25 and typed arithmetic for 9 and 21.
+  It checks the predicted debits and payment amounts against reference effects,
+  with token readiness and transaction setup required for success as upstream.
   These projections trust the source readers. They do not interpret CPI execution.
 * [Withdrawal checks](current_payout.py) cover 9, 21 and 25 in a typed account
   model. The whole bankruptcy buffer stays while either side has units without

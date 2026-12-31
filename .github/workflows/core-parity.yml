@@ -47,13 +47,14 @@ jobs:
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
       - name: Generate every operation directly from the reviewed inputs
         run: python -I port/lean_core/current_core.py base previous upstream "$RUNNER_TEMP/project"
-      - name: Read the emitted withdrawal, wind-down and owner-close guards into Lean
+      - name: Read the emitted withdrawal, wind-down and close guards into Lean
         run: |
-          python -I port/lean_core/reify_buffer.py "$RUNNER_TEMP/project"
           python -I port/lean_core/reify_clock.py "$RUNNER_TEMP/project"
           python -I port/lean_core/reify_exit.py "$RUNNER_TEMP/project"
       - name: Check both buffers, reward withdrawals and the new uncleared rule
-        run: python -I port/lean_core/current_payout.py previous upstream "$RUNNER_TEMP/project"
+        run: |
+          python -I port/lean_core/current_payout.py previous upstream "$RUNNER_TEMP/project"
+          python -I port/lean_core/reify_buffer.py "$RUNNER_TEMP/project"
       - name: Check source models including literal and full collateral withdrawals
         run: python -I port/lean_core/current_source.py "$RUNNER_TEMP/project"
       - name: Check liquidation, cut and wind-down effects
@@ -109,7 +110,10 @@ jobs:
       - name: Check source predicates and conditional history transport against the audit pages
         working-directory: upstream
         run: |
-          lake build --wfail +Percolator.Core.Proofs.WithdrawWorks +Percolator.Core.Proofs.CloseAnytime +Percolator.Core.Proofs.Cranks
+          lake build --wfail +Percolator.Core.Proofs.WithdrawWorks +Percolator.Core.Proofs.CloseAnytime \
+            +Percolator.Core.Proofs.Cranks +Percolator.Core.Proofs.WithdrawExample \
+            +Percolator.Core.Proofs.CloseEmptied +Percolator.Core.Proofs.OwnerExamples \
+            +Percolator.Core.Proofs.PotPayoutExample
           python3 -I ../port/lean_core/check_core_proofs.py "$RUNNER_TEMP/source-axioms.txt" \
             ../project/CoreBuffer.lean ../project/WindDown.lean ../port/lean_core/CoreHistory.lean ../project/CoreExit.lean
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

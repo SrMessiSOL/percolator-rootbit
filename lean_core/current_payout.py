@@ -21,7 +21,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent/"tools"), os.environ["ROOTBIT_HOME"]]
 from backing_invariants import MAX, products, prove, require, words
 from port_cli import clean, numeric_constant, records
 from port_guarded import lower_guarded
-from source_payout import Payout, specification, verify, witness
+from source_payout import POTS, Payout, specification, verify, witness
 
 OLD = "abe5eed176d2a18e48cf4c430c3c76d571fc74ee"
 NEW = "be20f92b596b5ed8779714cc9aa4f4eb62838234"
@@ -132,7 +132,11 @@ def main(old, new, project):
     require(numeric_constant(cs,"IxOp.withdrawBankruptcyBuffer")==25 and
             numeric_constant(cs,"PErr.insufficientFunds")==108, "unexpected constants")
     fields = records(clean(pinned(new,SCHEMA).decode()))["Market"][2]
-    for key, kind, at in (("bankruptcyBufferAuth","pubkey",144),("bankruptcyBuffer","u64",392),
+    for key, kind, at in (("rewardRecipient","pubkey",80),("rewardAccrued","u64",400),
+                          ("crossMarginBufferAuth","pubkey",112),("crossMarginBuffer","u64",368),
+                          ("crossMarginLent","u64",384),("realizedPool","u64",360),
+                          ("totalPosPnl","u64",376),("maxFrontBps","u16",6),
+                          ("bankruptcyBufferAuth","pubkey",144),("bankruptcyBuffer","u64",392),
                           ("oiLong","u64",320),("oiShort","u64",328),("rawBasisLong","u64",336),
                           ("rawBasisShort","u64",344),("minBankruptcyBufferBps","u64",464)):
         require((key,kind,at) in fields,"unexpected market layout " + key)
@@ -162,7 +166,7 @@ def main(old, new, project):
             require(generated == source, "unexpected withdrawal lowering")
             check_change(source)
     report = dict(reference=NEW,prior=OLD,compiler=CURRENT_COMPILER,elf_sha256=sha,
-                  source_sha256=hashes,selectors=[9,21,25],audit_sha256=audit,
+                  source_sha256=hashes,selectors=[9,21,25],audit_sha256=audit,offsets=POTS,
                   status="proved",scope=__doc__,formal_equivalence=False,
                   change="25 refuses every positive withdrawal while either side is uncleared",
                   unchanged=[9,21],negative_controls=["long only","short only"])
