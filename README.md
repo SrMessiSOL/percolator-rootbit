@@ -4,8 +4,9 @@
 
 [Reproduce the current comparison and inspect the proof boundaries](lean_core/REFERENCE.md).
 The target is [Lean Core 521fd3c](https://github.com/aeyakovenko/percolator-lean/tree/521fd3c22984bb6dfc2274e93d0501729fb761ca).
-One Rootbit executable handles all 23 operations. The Port CLI generates a
-subset from pinned Lean sources. A strict build refuses unimplemented
+One Rootbit executable handles all 23 operations. The Port CLI generates 20 of
+23 from pinned Lean sources. Trade, Takeover and TradeWithMatcher still use
+manual bodies. A strict build refuses unimplemented
 translations. The explicitly partial build records every manual operation.
 Neither coverage nor matching transactions imply formal equivalence.
 

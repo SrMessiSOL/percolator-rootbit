@@ -48,7 +48,7 @@ def main(lean,report):
     out=report/"cli-build"
     cmd=[sys.executable,"-I",str(ROOT/"lean_core/build_port.py"),str(lean),"-o",str(out)]
     result=subprocess.run(cmd,capture_output=True,text=True)
-    assert result.returncode==2 and "untranslated selectors:" in result.stderr and not out.exists(),result
+    assert result.returncode==2 and "untranslated selectors: [11, 15, 23]" in result.stderr and not out.exists(),result
     subprocess.run([*cmd,"--allow-partial"],check=True)
     info=json.loads((out/"build.json").read_text())
     previous=json.loads((report/"combined/report.json").read_text())

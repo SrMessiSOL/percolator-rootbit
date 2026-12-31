@@ -26,7 +26,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aeyakovenko/percolator-lean
-          ref: 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
           path: lean-reference
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -61,7 +62,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aeyakovenko/percolator-lean
-          ref: 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
           path: lean-reference
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -72,7 +74,10 @@ jobs:
       - name: Generate Rootbit source from the pinned Lean DSL
         run: |
           set -euo pipefail
-          test "$(git -C lean-reference rev-parse HEAD)" = 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          test "$(git -C lean-reference rev-parse HEAD)" = c181504fb2c70973228c80f42039c1ab40f8b41e
+          test "$(git -C lean-reference rev-parse HEAD^)" = 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          test "$(git -C lean-reference diff --name-only HEAD^ HEAD)" = $'AUDIT.md\nOPS.md'
+
           python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/SetMatcher.lean \
             --dispatcher lean-reference/Percolator/Core/Program.lean \
             --records lean-reference/Percolator/Records.lean \

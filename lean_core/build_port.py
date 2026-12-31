@@ -22,7 +22,7 @@ def main():
     args=parser.parse_args()
     if not __debug__ or args.output.exists():
         parser.error("assertions and an unused output path are required")
-    inventory,sources=collect(HERE/"port-project.json",args.reference,["port-payouts.json","port-tuple-candidate.json",*args.additional])
+    inventory,sources=collect(HERE/"port-project.json",args.reference,["port-payouts.json","port-tuple-candidate.json","port-walk.json",*args.additional])
     if inventory["missing"] and not args.allow_partial:
         parser.error("untranslated selectors: "+str(inventory["missing"]))
     import integrated

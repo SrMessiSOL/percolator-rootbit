@@ -11,7 +11,7 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 PIN="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
-EXPECTED="e78d58c7c9b39e9f4fb93f0537ab13b8ee32b5ffb773439e492107ad55602005"
+EXPECTED="75b707b2f642bcf606517263afee20149c0746a46d03d6180636df294624dada"
 
 
 def main(compiler,report):
@@ -26,7 +26,7 @@ def main(compiler,report):
     meta=json.loads((project/"build.json").read_text())
     assert meta["elf_sha256"]==sha256(elf.read_bytes()).hexdigest()==EXPECTED
     assert elf.read_bytes()==control.read_bytes() and meta["compiler"]==PIN
-    assert meta["manual"]==[10,11,12,15,23] and not meta["complete"]
+    assert meta["manual"]==[11,15,23] and not meta["complete"]
     destination=report/"cli-certificates"
     destination.mkdir()
     specs={5:("portfolio",3,None),14:("clock",1,"start_wind_down.root"),

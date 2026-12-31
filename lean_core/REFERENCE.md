@@ -1,7 +1,7 @@
 # Current Core reference and verification scope
 
 This is the experimental Core port. Do not use it with real funds.
-The [upstream review guide](https://github.com/aeyakovenko/percolator-lean/blob/521fd3c22984bb6dfc2274e93d0501729fb761ca/AUDIT.md)
+The [upstream review guide](https://github.com/aeyakovenko/percolator-lean/blob/c181504fb2c70973228c80f42039c1ab40f8b41e/AUDIT.md)
 defines the program, its promises and the hypotheses for each promise.
 The acceptance target is parity with those statements and their scope.
 A successful replay, a generated handler, and a proof have separate meanings.
@@ -11,12 +11,14 @@ A successful replay, a generated handler, and a proof have separate meanings.
 | Input | Revision |
 |---|---|
 | Percolator Core | [521fd3c22984bb6dfc2274e93d0501729fb761ca](https://github.com/aeyakovenko/percolator-lean/tree/521fd3c22984bb6dfc2274e93d0501729fb761ca) |
+| Core review guide | [c181504fb2c70973228c80f42039c1ab40f8b41e](https://github.com/aeyakovenko/percolator-lean/tree/c181504fb2c70973228c80f42039c1ab40f8b41e) |
 | lean-svm | [8393f43f591e5caf7a0b4e68725d0d231bc7bc44](https://github.com/aeyakovenko/lean-svm/tree/8393f43f591e5caf7a0b4e68725d0d231bc7bc44) |
 | Lean | 4.36.0 |
 | Shared Rootbit with linked proof support | [449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a](https://github.com/SrMessiSOL/rootbit/tree/449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a) |
 | Unified CLI and SDK compatibility build | [8e9d1820617833bec9a7260a8fb23917e7ae7504](https://github.com/SrMessiSOL/rootbit/tree/8e9d1820617833bec9a7260a8fb23917e7ae7504) |
 
-Both Rootbit revisions are experimental. The CLI and SDK line and the linked verifier
+The comparison job checks that the review revision changes only AUDIT.md and OPS.md
+relative to the compiled commit. Both Rootbit revisions are experimental. The CLI and SDK line and the linked verifier
 have separate commits. CI compares emitted files directly. The compiler is external
 to this repository. No language syntax, backend or optimizer is added by this port.
 
@@ -45,7 +47,7 @@ export ROOTBIT_HOME="$(cd ../rootbit && pwd)"
 python -m pip install --no-deps --only-binary=:all: --require-hashes \
   -r "$ROOTBIT_HOME/tools/security/z3.lock" -r "$ROOTBIT_HOME/tools/security/litesvm.lock"
 python -I tools/port_cli.py project lean_core/port-project.json ../lean-reference \
-  --additional port-payouts.json --additional port-tuple-candidate.json \
+  --additional port-payouts.json --additional port-tuple-candidate.json --additional port-walk.json \
   --inventory -o inventory
 python -I lean_core/build_port.py ../lean-reference --allow-partial -o mixed-build
 python -I lean_core/integrated.py --output control.elf --costs costs.csv
@@ -72,25 +74,26 @@ It does not yet drive end-to-end generation of all handler bodies.
 | Lean | 255712 | `2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89` |
 | Integrated Rootbit control | 282248 | `9c14796772ab896597461f9385d99ab749ca55845950a0ddbb527a927ecfeae7` |
 | Field ranges control | 277552 | `b0a2a978613db30b797d1fd90cf6cb1a4da6151d292ea614309def9cf2752af2` |
-| CLI with five manual operations | 316264 | `e78d58c7c9b39e9f4fb93f0537ab13b8ee32b5ffb773439e492107ad55602005` |
+| Earlier CLI with five manual operations | 316264 | `e78d58c7c9b39e9f4fb93f0537ab13b8ee32b5ffb773439e492107ad55602005` |
+| CLI with three manual operations | 377488 | `75b707b2f642bcf606517263afee20149c0746a46d03d6180636df294624dada` |
 
 The 13 base translations reproduce the field ranges control byte for byte.
-The four signed payouts and price update are independent generated implementations.
+The four signed payouts, price update and the two portfolio walks are independent generated implementations.
 Their combined image is larger. The current work measures correctness and does
 not establish a performance advantage.
 
 | Selectors | Generated input | Evidence and open work |
 |---|---|---|
-| 0 | Token account creation | Initialization, signer, rent and rollback probes. CPI environment assumptions remain. |
+| 0 | Token account creation | Source checks assume funded existing accounts, a non-native mint, canonical PDA, and the System and classic SPL contracts. Initialization, signer, rent and rollback probes are separate. |
 | 2 | Record constructor | Checked-source arithmetic, writes and event. The additional machine-code proof exceeded its symbolic path budget. |
 | 4 | Imported tuple-valued arithmetic | 86 signed price histories including 23 rejections. Funding equivalence remains open. |
 | 5, 14, 16, 22 | Portfolio creation, wind-down, resolution, matcher choice | Fixed-ABI machine contracts cover admission in both directions, effects and events. See individual metadata sizes and clock hypotheses. |
 | 6, 8, 24 | Checked credits | Typed source and classic SPL transfer obligations under declared account and external payment assumptions. |
-| 7 | Trailing account lookup and signed payout | 79 withdrawal histories including active legs. Full proof of every reachable portfolio remains open. |
+| 7 | Trailing account lookup and signed payout | 79 withdrawal histories including active legs. Row-wise admission assumes the lookup contract. Reachable portfolio proof remains open. |
 | 9, 21, 25 | Three distinct generated signed payouts | 117 payout histories. Reference-specific backing, signature and classic SPL assumptions are explicit. |
 | 13, 17 | Indexed first-match close and claim | Indexed source checks under the loader and arithmetic assumptions in each proof. |
 | 19, 26 | Dispatched account closures | Source closure proofs and 95 signed cases. Both bodies require the dispatcher. |
-| 10, 12 | Partial Walk extraction | Both callbacks and state reconciliation remain manual. |
+| 10, 12 | Two-pass Walk, nested records and Scalar callbacks | Both passes, conditional writes and sums come from the Lean modules. WholePortfolio, the exact closure rule and history proofs remain open. |
 | 11, 15, 23 | Partial OfferCall extraction | Only instruction row decoding, signer positions and group dimensions are checked here. Fills, takeover, external matcher behavior and final state updates remain manual. |
 
 [Review index](audit_index.py) maps all 23 entries to the implementation hashes
@@ -107,7 +110,7 @@ binary and the compared Rootbit images. Every selector succeeds at least once.
 Count the suites separately because some cases overlap across suites. Oversized
 transactions remain labeled VM-only or excluded from wire claims.
 
-The [upstream boundary](https://github.com/aeyakovenko/percolator-lean/blob/521fd3c22984bb6dfc2274e93d0501729fb761ca/AUDIT.md#L125-L150)
+The [upstream boundary](https://github.com/aeyakovenko/percolator-lean/blob/c181504fb2c70973228c80f42039c1ab40f8b41e/AUDIT.md#L125-L150)
 distinguishes source theorems, native compilation checks and kernel verification
 of deployed bytes. Independent linked checks here are additional scoped evidence.
 No complete machine-level theorem is claimed. Keep failed or unknown obligations

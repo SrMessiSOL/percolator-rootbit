@@ -15,7 +15,7 @@ from test_lookup_port import generate as collateral
 
 check=integrated.check
 PAYOUTS={7,9,21,25}
-ALTERNATES=PAYOUTS|{4}
+ALTERNATES=PAYOUTS|{4,10,12}
 
 
 def generate_project(reference,report,candidate):
@@ -24,7 +24,7 @@ def generate_project(reference,report,candidate):
     project=candidate/"project"
     command=[sys.executable,"-I",str(HERE.parent/"tools/port_cli.py"),"project",
              str(HERE.parent/"lean_core/port-project.json"),str(reference),"--additional",
-             "port-payouts.json","--additional","port-tuple-candidate.json","-o",str(project)]
+             "port-payouts.json","--additional","port-tuple-candidate.json","--additional","port-walk.json","-o",str(project)]
     failure=subprocess.run(command,text=True,capture_output=True)
     assert failure.returncode==2 and "untranslated selectors:" in failure.stderr,failure
     assert not project.exists()
@@ -55,6 +55,16 @@ def generate_project(reference,report,candidate):
     parts[7]=collateral(reference,candidate)
     parts[4]=price(reference)
     assert len(set(parts.values()))==5
+    from port_walk_emit import generate as walk
+    core=reference/"Percolator/Core"
+    inputs=[p.read_text() for p in (core/"Impl/PortfolioWalk.lean",core/"Compiled/Portfolio.lean",
+            core/"Program.lean",core.parent/"Records.lean",core.parent/"Layout.lean",
+            core/"Impl/Settle.lean",core/"Impl/Portfolio.lean")]
+    profile=json.loads((HERE.parent/"lean_core/port-walk-profile.json").read_text())
+    for instance in ("refresh","closeBroken"):
+        tag,source=walk(*inputs,profile,instance)
+        assert tag in (10,12) and tag not in parts
+        parts[tag]=source
     assert parts=={tag:sources[tag] for tag in ALTERNATES}
     return sources
 
@@ -89,6 +99,9 @@ def main(reference, report, lean_elf=None):
                 options["trailing_inputs"].add(sources[tag])
                 options["runtime_cpi_writes"][sources[tag]]=writes
     options=replace_sources(options,{manual_price:sources[4]})
+    for operation in (10,12):
+        manual,=[s for t,s in routes if t==operation]
+        options=replace_sources(options,{manual:sources[operation]})
     routes=[(tag,sources.get(tag,src)) for tag,src in routes]
     assert all(src not in originals for _,src in routes)
     image=check.bundle(routes,**options)
