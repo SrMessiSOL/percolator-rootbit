@@ -32,7 +32,7 @@ def transfer_matrix(support):
     source=clean(support)
     signature=full(
         r"structure (?P<shape>\w+) where\s+\((?P<out>[\w ]+) : UInt64\)\s+"
-        r"@\[inline\] def (?P<name>\w+) \((?P<amounts>[\w ]+) : UInt64\) \((?P<flags>[\w ]+) : Bool\) :\s*"
+        r"@\[inline\] def (?P<name>\w+) \((?P<amounts>[\w ]+) : UInt64\) \((?P<flags>[\w\s]+) : Bool\) :\s*"
         r"Scalar (?P=shape) := do\s+(?P<body>[\s\S]+?)\s+return ⟨(?P<results>[^⟩]+)⟩\s+end [\w.]+",
         stripped(source,"structure").strip(),"scalar flow helper")
     amounts=signature["amounts"].split()
