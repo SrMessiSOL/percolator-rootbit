@@ -8,12 +8,14 @@ import sys
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from test_port_project import replace_sources, integrated, ir, FIELD_SHA
+from test_tuple import generate as price
 from test_guarded_port import generate
 from test_debit_port import generate as reward
 from test_lookup_port import generate as collateral
 
 check=integrated.check
 PAYOUTS={7,9,21,25}
+ALTERNATES=PAYOUTS|{4}
 
 
 def generate_project(reference,report,candidate):
@@ -22,7 +24,7 @@ def generate_project(reference,report,candidate):
     project=candidate/"project"
     command=[sys.executable,"-I",str(HERE.parent/"tools/port_cli.py"),"project",
              str(HERE.parent/"lean_core/port-project.json"),str(reference),"--additional",
-             "port-payouts.json","-o",str(project)]
+             "port-payouts.json","--additional","port-tuple-candidate.json","-o",str(project)]
     failure=subprocess.run(command,text=True,capture_output=True)
     assert failure.returncode==2 and "untranslated selectors:" in failure.stderr,failure
     assert not project.exists()
@@ -31,7 +33,7 @@ def generate_project(reference,report,candidate):
     generated={int(tag):row for tag,row in info["selectors"].items() if row["generated"]}
     initial={int(tag):row for tag,row in base["selectors"].items() if row["generated"]}
     assert {0,2,5,6,8,13,14,16,17,19,22,24,26}<=initial.keys()
-    assert generated.keys()-initial.keys()==PAYOUTS
+    assert generated.keys()-initial.keys()==ALTERNATES
     assert set(map(int,info["selectors"]))==integrated.SELECTORS
     assert info["missing"]==sorted(integrated.SELECTORS-generated.keys()) and not info["complete"]
     for key in ("records_sha256","constants_sha256","dispatcher_sha256"):
@@ -51,8 +53,9 @@ def generate_project(reference,report,candidate):
     parts=generate(reference,candidate)
     parts[21]=reward(reference,candidate)
     parts[7]=collateral(reference,candidate)
-    assert len(set(parts.values()))==4
-    assert parts=={tag:sources[tag] for tag in PAYOUTS}
+    parts[4]=price(reference)
+    assert len(set(parts.values()))==5
+    assert parts=={tag:sources[tag] for tag in ALTERNATES}
     return sources
 
 
@@ -61,12 +64,13 @@ def main(reference, report, lean_elf=None):
     candidate.mkdir(parents=True,exist_ok=True)
     sources=generate_project(reference,report,candidate)
     routes,options=integrated.plan()
+    manual_price,=[s for t,s in routes if t==4]
     mapping={}
-    for tag in sources.keys()-PAYOUTS:
+    for tag in sources.keys()-ALTERNATES:
         original,=[s for t,s in routes if t==tag]
         assert ir.encode_typed(sources[tag])[0]==ir.encode_typed(original)[0]
         mapping[original]=sources[tag]
-    assert {t for t,s in routes if s in mapping}==sources.keys()-PAYOUTS
+    assert {t for t,s in routes if s in mapping}==sources.keys()-ALTERNATES
     routes=replace_sources(routes,mapping)
     options=replace_sources(options,mapping)
     options["field_ranges"]=True
@@ -84,6 +88,7 @@ def main(reference, report, lean_elf=None):
             if src==old:
                 options["trailing_inputs"].add(sources[tag])
                 options["runtime_cpi_writes"][sources[tag]]=writes
+    options=replace_sources(options,{manual_price:sources[4]})
     routes=[(tag,sources.get(tag,src)) for tag,src in routes]
     assert all(src not in originals for _,src in routes)
     image=check.bundle(routes,**options)
@@ -127,6 +132,12 @@ def main(reference, report, lean_elf=None):
         for name,calls,failure,state in histories:
             check.replay(name,calls,failure,state,pid,wallets,payer,pfl,[image,peer])
         print("Linked payouts vs",label,"and model: 196 signed histories",flush=True)
+    prices=list(check.price_cases(dex,market,owner,other,pid,check.DEPOSIT,check.SLOT))
+    assert len(prices)==86 and sum(f is None for _,_,f,_ in prices)==63
+    for label,peer in peers:
+        for name,calls,failure,state in prices:
+            check.replay(name,calls,failure,state,pid,wallets,payer,pfl,[image,peer])
+        print("Combined price vs",label,"and model: 86 signed histories",flush=True)
     costs=[]
     receipts,covered=integrated.economic_path(image,peers[-1][1],baseline=control if lean_elf else None,costs=costs)
     assert covered==integrated.SELECTORS and len(receipts)==len(costs)==86
@@ -134,7 +145,7 @@ def main(reference, report, lean_elf=None):
     result=dict(elf_sha256=digest,control_sha256=FIELD_SHA,
                 payout_sources={t:sha256(sources[t].encode()).hexdigest() for t in sorted(PAYOUTS)},
                 peers=[name for name,_ in peers],generated=sorted(sources),manual=sorted(covered-sources.keys()),
-                signed_payout_histories=len(histories),transactions=86,commits=82,rollbacks=4,formal_equivalence=False)
+                signed_price_histories=len(prices),signed_payout_histories=len(histories),transactions=86,commits=82,rollbacks=4,formal_equivalence=False)
     (candidate/"report.json").write_text(json.dumps(result,indent=2)+"\n")
     print("Generated linked payouts",result,flush=True)
 

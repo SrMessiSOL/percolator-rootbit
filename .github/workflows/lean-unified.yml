@@ -201,6 +201,12 @@ jobs:
       - name: Compare combined CLI project with control, Lean and model
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/tests/test_combined_project.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
+      - name: Build directly with the CLI and check strict refusal and policy propagation
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/tests/test_build_project.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Prove the three generated signed payout sources against independent transfer rules
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/source_payout.py "$RUNNER_TEMP/unified-report/combined/project"
       - name: Match generated handlers to upstream review pages and implementation hashes
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/lean_core/audit_index.py lean-reference "$RUNNER_TEMP/unified-report"
@@ -238,6 +244,13 @@ jobs:
               c.inventory(trace["handlers"])
               assert image==(report/(name+".elf")).read_bytes(), "compiler revisions emitted different bytes"
           PY
+      - name: Reproduce the full partial build on the latest unified SDK and CLI branch
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: |
+          set -euo pipefail
+          export ROOTBIT_HOME="$GITHUB_WORKSPACE/unified-cli"
+          python -I port/lean_core/build_port.py lean-reference --allow-partial -o "$RUNNER_TEMP/unified-report/cli-sdk"
+          cmp "$RUNNER_TEMP/unified-report/cli-sdk/partial.elf" "$RUNNER_TEMP/unified-report/combined/candidate.elf"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
