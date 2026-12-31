@@ -157,7 +157,7 @@ class Records:
         args,ret,body=self.defs[name]
         require(len(values)==len(args),"arity of "+name)
         if name not in self.parsed:
-            parser=Parser(body,{k:v for k,v in self.arity.items() if k not in dict(args)})
+            parser=Parser(("do " if body.startswith("let ") else "")+body,{k:v for k,v in self.arity.items() if k not in dict(args)})
             tree=parser.expression()
             require(not parser.peek(),f"trailing tokens in {name}: {parser.tokens[parser.i:parser.i+10]}")
             self.parsed[name]=tree
