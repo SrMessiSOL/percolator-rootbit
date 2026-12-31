@@ -41,7 +41,7 @@ def main(reference, report):
         assert entry["entry"] == expected[t]["entry"]
         assert entry["operation"] == "IxOp."+expected[t]["operation"]
     done = {t for t,x in by_tag.items() if x["generated"]}
-    assert done == {0,2,5,6,8,14,16,17,19,22,24,26}, done
+    assert done == {0,2,5,6,8,13,14,16,17,19,22,24,26}, done
     assert result["missing"] == sorted(set(expected)-done) and not result["complete"]
     assert {t for t in done if by_tag[t]["linked_only"]} == {19,26}
     routes, options = integrated.plan()

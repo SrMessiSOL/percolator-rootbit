@@ -83,6 +83,15 @@ jobs:
       - name: Generate indexed ratio credit and record reset
         if: success() || failure()
         run: python -I port/tests/test_indexed_port.py lean-reference
+      - name: Rebuild first-match indexed record closure
+        if: success() || failure()
+        run: python -I port/tests/test_search_port.py lean-reference rootbit
+      - name: Extract checked Walk fragments and report unresolved callbacks
+        if: success() || failure()
+        run: python -I port/tests/test_walk.py lean-reference
+      - name: Prove Walk index packing and temporary word preservation
+        if: success() || failure()
+        run: python -I port/lean_core/walk_order.py
       - name: Check linked variants with the unified compiler
         if: success() || failure()
         working-directory: port/lean_core
@@ -153,15 +162,9 @@ jobs:
       - name: Check the exact reference ELF before differential testing
         id: reference
         if: success() || failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           ref=port/lean_core/fixtures/core-521fd3c.elf
-          if ! test -f "$ref"; then
-            gh run download 52868761012 --repo "$GITHUB_REPOSITORY" --name core-521fd3c --dir "$RUNNER_TEMP/lean-binary"
-            cp "$RUNNER_TEMP/lean-binary/percolator.so" "$ref"
-          fi
           test "$(stat -c%s "$ref")" = 255712
           echo "2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89  $ref" | sha256sum -c -
       - name: Verify signed transactions and CPI against the certified Lean reference
@@ -174,6 +177,9 @@ jobs:
           python -I port/tests/test_matcher.py
           python -I port/tests/test_matcher_slots.py --image "$RUNNER_TEMP/core-rootbit.elf"
           cat "$RUNNER_TEMP/unified-report/linked.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test generated lookup transfer with both executable references
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/tests/test_lookup_port.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
       - name: Check candidate payouts against the independent Lean binary
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/tests/test_linked_guarded.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf

@@ -18,7 +18,7 @@ def main(reference, report, lean_elf=None):
     src = generate(reference,candidate)
     info = json.loads((project/"inventory.json").read_text())
     done = {int(tag):row for tag,row in info["selectors"].items() if row["generated"]}
-    assert set(done)=={0,2,5,6,8,14,16,17,19,22,24,26}
+    assert set(done)=={0,2,5,6,8,13,14,16,17,19,22,24,26}
     routes, options = integrated.plan()
     mapping = {}
     for tag, row in done.items():

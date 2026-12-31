@@ -1,0 +1,15 @@
+{
+  "names": {
+    "remaining":"books", "Dex":"exchange", "Portfolio":"portfolio", "Market":"market",
+    "Market.marketId":"mid", "Market.dex":"dex", "Portfolio.dex":"exchange",
+    "Portfolio.totalLockedMm":"locked", "Portfolio.totalMm":"mm", "Portfolio.totalIm":"im"
+  },
+  "errors":{"instruction":30,"rent":31,"size":32,"overflow":34},
+  "inputs":{"side":["side",false],"units":["units",false],"entryK":["entry",false],"unpaid":["unpaid",true],"lock":["cash",true]},
+  "outputs":{"entryK":"index","unpaid":"unpaid","mm":"mm","im":"im","lock":"lock"},
+  "sums": {
+    "Leg.lockedMm":["locks","total"],
+    "Leg.cachedMm":["margins","fee"],
+    "Leg.cachedIm":["initials","requirement"]
+  }
+}

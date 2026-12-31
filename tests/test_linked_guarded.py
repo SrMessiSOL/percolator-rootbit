@@ -21,7 +21,7 @@ def main(reference, report, lean_elf=None):
     assert set(parts)=={9,21,25} and len(set(parts.values()))==3
     info = json.loads((project/"inventory.json").read_text())
     done = {int(t):row for t,row in info["selectors"].items() if row["generated"]}
-    assert {0,2,5,6,8,14,16,17,19,22,24,26}<=done.keys() and done.keys().isdisjoint(parts)
+    assert {0,2,5,6,8,13,14,16,17,19,22,24,26}<=done.keys() and done.keys().isdisjoint(parts)
     routes, options = integrated.plan()
     mapping = {}
     for tag, row in done.items():
@@ -53,9 +53,11 @@ def main(reference, report, lean_elf=None):
     assert report_elf["elf_sha256"]==digest and image==check.bundle(routes,**options)
     rows=report_elf["handlers"]
     assert set().union(*(set(row["selectors"]) for row in rows))==integrated.SELECTORS
+    linked_options={k:options[k] for k in ("compact_predicates","signed_word","byte_stores",
+                    "skip_quotient_zeros","word_quotients","fused_borrow") if k in options}
     for tag,src in parts.items():
         body,=[row for row in rows if tuple(row["selectors"])==(tag,)]
-        assert body["ir_sha256"]==sha256(ir.encode_typed(src)[0]).hexdigest()
+        assert body["ir_sha256"]==sha256(ir.encode_typed(src,**linked_options)[0]).hexdigest()
     (candidate/"candidate.elf").write_bytes(image)
     print("Generated payout candidate",len(image),digest,flush=True)
 

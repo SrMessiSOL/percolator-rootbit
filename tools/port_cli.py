@@ -399,7 +399,11 @@ def lower(handler, record_source, constants, profile, *, dispatcher=None, linked
     # Dispatch on the accepted structural grammar, never on project or
     # selector names. A malformed key handler must not fall back to another.
     family = profile.get("family")
-    require(family in (None, "record", "credit", "debit", "create-token", "flow", "indexed", "constructor", "guarded"), "unknown handler family")
+    require(family in (None, "record", "credit", "debit", "create-token", "flow", "indexed", "constructor", "guarded", "indexed-close", "lookup-debit"), "unknown handler family")
+    if family == "lookup-debit":
+        from port_lookup import lower_lookup
+        require(dispatcher and support and linked_selector is None, "expected lookup imports and dispatcher")
+        return lower_lookup(handler,record_source,constants,profile,dispatcher,support)
     if family in ("debit", "guarded", "flow", "indexed"):
         from port_debit import lower_debit
         from port_guarded import lower_guarded
@@ -409,6 +413,10 @@ def lower(handler, record_source, constants, profile, *, dispatcher=None, linked
         emit = {"debit":lower_debit,"guarded":lower_guarded,"flow":lower_flow,"indexed":lower_indexed}
         return emit[family](handler, record_source, constants, profile, dispatcher, support)
     require(support is None, "unexpected support module")
+    if family == "indexed-close":
+        from port_search import lower_search
+        require(dispatcher and linked_selector is None, "expected standalone indexed reset")
+        return lower_search(handler, record_source, constants, profile, dispatcher)
     if family == "constructor":
         from port_constructor import lower_constructor
         require(dispatcher and linked_selector is None, "expected standalone constructor")

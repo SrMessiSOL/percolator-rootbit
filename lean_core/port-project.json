@@ -8,6 +8,7 @@
     {"handler":"Percolator/Core/Impl/NewPortfolio.lean","profile":"port-create-profile.json","output":"new_portfolio.root"},
     {"handler":"Percolator/Core/Impl/Deposit.lean","profile":"port-credit-collateral.json","output":"deposit_collateral.root"},
     {"handler":"Percolator/Core/Impl/Deposit.lean","profile":"port-credit-pots.json","output":"deposit_pot.root"},
+    {"handler":"Percolator/Core/Impl/ClearPosition.lean","profile":"port-search.json","output":"clear_position.root"},
     {"handler":"Percolator/Core/Impl/StartWindDown.lean","profile":"port-clock-profile.json","output":"start_wind_down.root"},
     {"handler":"Percolator/Core/Impl/Resolve.lean","profile":"port-flow.json","support":"Percolator/Core/Impl/HandOn.lean","output":"resolve_market.root"},
     {"handler":"Percolator/Core/Impl/Claim.lean","profile":"port-indexed.json","support":"Percolator/Core/Impl/HandOn.lean","output":"claim_resolved.root"},

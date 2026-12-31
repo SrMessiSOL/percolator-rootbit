@@ -32,13 +32,18 @@ def read(root, filename):
     return path.read_text(encoding="utf8")
 
 
-def collect(manifest, root):
+def collect(manifest, root, additional=()):
     cfg = json.loads(manifest.read_text(encoding="utf8"))
     require(set(cfg) == {"records","constants","dispatcher","modules"}, "unknown project key")
     records, constants, dispatcher = [read(root, cfg[k]) for k in ("records","constants","dispatcher")]
     entries = rows(dispatcher, constants)
     sources = {}
-    for module in cfg["modules"]:
+    modules = list(cfg["modules"])
+    for extra in additional:
+        extension = json.loads(read(manifest.parent,extra))
+        require(set(extension)=={"modules"} and isinstance(extension["modules"],list), "invalid extra module list")
+        modules.extend(extension["modules"])
+    for module in modules:
         require(set(module) <= {"handler","profile","linked","output","support"}, "unknown module key")
         handler = read(root, module["handler"])
         profile_text = read(manifest.parent, module["profile"])
@@ -50,6 +55,18 @@ def collect(manifest, root):
         if profile.get("family") == "create-token":
             from port_token_init import creation_tag
             tags = [creation_tag(handler,dispatcher,constants)]
+        elif profile.get("family") == "lookup-debit":
+            from port_lookup import lookup_entry
+            _, tag, _ = lookup_entry(clean(handler),clean(dispatcher),clean(constants),profile["module"])
+            tags = [tag]
+        elif profile.get("family") in ("debit","guarded"):
+            from port_credit import dispatch_entries
+            _, wrappers = dispatch_entries(handler, dispatcher, constants)
+            if profile["family"] == "guarded":
+                tags = [wrappers[profile["entry"]][0]]
+            else:
+                require(len(wrappers)==1,"multiple signed debit entries require a named export")
+                tags = [next(iter(wrappers.values()))[0]]
         elif profile.get("family") == "credit":
             from port_credit import dispatch_entries
             _, wrappers = dispatch_entries(handler, dispatcher, constants)
@@ -57,7 +74,11 @@ def collect(manifest, root):
         else:
             _, _, tag = dispatch_target(handler, dispatcher, constants)
             tags = [tag]
-        support = read(root,module["support"]) if "support" in module else None
+        support = module.get("support")
+        if isinstance(support,dict):
+            support = json.dumps({k:read(root,path) for k,path in support.items()},ensure_ascii=False,sort_keys=True)
+        elif support is not None:
+            support = read(root,support)
         source = lower(handler, records, constants, profile, dispatcher=dispatcher, support=support,
                        linked_selector=tags[0] if linked else None)
         require(tags and len(tags) == len(set(tags)), "invalid selector set")
@@ -78,11 +99,13 @@ def main(argv):
     p = argparse.ArgumentParser(prog="port_cli project", description=__doc__)
     p.add_argument("manifest", type=Path)
     p.add_argument("reference", type=Path)
+    p.add_argument("--additional",action="append",default=[], metavar="FILE",
+                   help="add a module list relative to the manifest directory. Duplicate selectors fail.")
     p.add_argument("--inventory", action="store_true",
                    help="emit supported files with an explicit incomplete inventory")
     p.add_argument("-o","--output", required=True, type=Path)
     a = p.parse_args(argv)
-    report, sources = collect(a.manifest, a.reference)
+    report, sources = collect(a.manifest, a.reference, a.additional)
     require(not a.output.exists(), "output must be a new directory")
     if report["missing"] and not a.inventory:
         p.error("untranslated selectors: " + ", ".join(map(str,report["missing"])))
