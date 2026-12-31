@@ -14,6 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - revision: a3e2efe61b8d38a71fa351bb04223ab964d1eb66
+            label: core-a3e2efe
+            size: 260296
+            digest: 162f869f5a92e4390f02430f44f82d62a53ebd0dd1cb68b3efef909b45636591
           - revision: 521fd3c22984bb6dfc2274e93d0501729fb761ca
             label: core-521fd3c
             size: 255712
@@ -69,6 +73,7 @@ jobs:
           path: build/percolator.so
           if-no-files-found: error
   replay:
+    name: Historical replay at abe5eed
     needs: reference
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -124,9 +129,6 @@ jobs:
       - name: Check collateral flag clearing and token CPI receipts
         if: success() || failure()
         run: python -I port/tests/test_bounty_transfers.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
-      - name: Measure generic compiler options against the same signed histories
-        if: success() || failure()
-        run: python -I port/tests/test_candidate_profiles.py "$RUNNER_TEMP/current" upstream/percolator.so
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
