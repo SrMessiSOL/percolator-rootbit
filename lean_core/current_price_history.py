@@ -66,7 +66,7 @@ def frame(source,tag):
     program = Program(ir.encode_typed(source)[0])
     require(program.checked_integers, "checked source")
     roles = {**program.accounts, **program.group}
-    writes, hits, close, calls = set(),set(),[],0
+    writes, hits, close, calls, vaults = set(),set(),[],0,[]
     for line,row in program.body:
         op = row[0]
         if op in ("let","var","require","if","else","end","for","done","break","accept",
@@ -76,8 +76,22 @@ def frame(source,tag):
             # System, token and the external matcher do not own Core data.
             calls += 1
             continue
-        if op == "__rbi_close_owned":
-            close.append(row[1])
+        if op == "create_pda":
+            # The existing InitDex proof checks the fresh system-owned vault
+            # and the 165-byte token layout. Neither is an existing market.
+            require(tag == 0 and len(row) == 2 and isinstance(row[1],ast.Call)
+                    and [ast.unparse(x) for x in row[1].args] ==
+                    ["payer","vault","system","classic","mint","vault"], "unexpected creation")
+            vaults.append("vault")
+            continue
+        if op == "close":
+            require(tag in (19,26,27) and len(row)==2 and isinstance(row[1],ast.Call)
+                    and len(row[1].args)==3, "unexpected close")
+            src, dst, _ = row[1].args
+            require(isinstance(src,ast.Name) and isinstance(dst,ast.Name)
+                    and roles[src.id].size == (472 if tag == 26 else 904)
+                    and dst.id == ("destination" if tag == 26 else "beneficiary"),"terminal close")
+            close.append(src.id)
             continue
         if op == "__rbi_zero_tail":
             require(tag == 5 and row[1] == "portfolio", "unexpected zero_tail")
@@ -102,7 +116,7 @@ def frame(source,tag):
             if start < at+8 and end > at:
                 hits.add((role.name,field))
     terminal = {19:["portfolio"],26:["market"],27:["portfolio"]}.get(tag,[])
-    require(close == terminal, (tag,close))
+    require(close == terminal and vaults == (["vault"] if tag == 0 else []), (tag,close,vaults))
     # A closed market is absent afterwards. An opened market had the zero
     # marker beforehand, so it cannot be the continuing market in Never.
     if tag in (2,4):
@@ -113,7 +127,7 @@ def frame(source,tag):
     else:
         require(not hits, (tag,"unexpected price write",hits))
     return dict(market_write_ranges=sorted(writes), protected_fields=sorted(hits),
-                closed=close, external_calls=calls)
+                closed=close, created_token_vaults=vaults, external_calls=calls)
 
 
 def proof(project,source):
