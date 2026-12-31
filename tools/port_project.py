@@ -44,7 +44,7 @@ def collect(manifest, root, additional=()):
         require(set(extension)=={"modules"} and isinstance(extension["modules"],list), "invalid extra module list")
         modules.extend(extension["modules"])
     for module in modules:
-        require(set(module) <= {"handler","profile","linked","output","support"}, "unknown module key")
+        require(set(module) <= {"handler","profile","linked","output","support","instance"}, "unknown module key")
         handler = read(root, module["handler"])
         profile_text = read(manifest.parent, module["profile"])
         profile = json.loads(profile_text)
@@ -52,7 +52,11 @@ def collect(manifest, root, additional=()):
         require(re.fullmatch(r"[a-zA-Z_]\w*\.root", name) and name not in sources, "invalid output or collision")
         linked = module.get("linked", False)
         require(type(linked) is bool, "linked must be boolean")
-        if profile.get("family") == "create-token":
+        walk=profile.get("family")=="passed-walk"
+        require(walk==("instance" in module),"missing or extraneous instance")
+        if walk:
+            require(not linked and isinstance(module.get("support"),dict),"invalid walk support")
+        elif profile.get("family") == "create-token":
             from port_token_init import creation_tag
             tags = [creation_tag(handler,dispatcher,constants)]
         elif profile.get("family") == "lookup-debit":
@@ -79,7 +83,15 @@ def collect(manifest, root, additional=()):
             support = json.dumps({k:read(root,path) for k,path in support.items()},ensure_ascii=False,sort_keys=True)
         elif support is not None:
             support = read(root,support)
-        source = lower(handler, records, constants, profile, dispatcher=dispatcher, support=support,
+        if walk:
+            from port_walk_emit import generate
+            parts=json.loads(support)
+            require(parts.keys()=={"wrapper","settle","portfolio"},"unknown callback modules")
+            tag,source=generate(handler,parts["wrapper"],dispatcher,records,constants,
+                                parts["settle"],parts["portfolio"],profile,module["instance"])
+            tags=[tag]
+        else:
+            source = lower(handler, records, constants, profile, dispatcher=dispatcher, support=support,
                        linked_selector=tags[0] if linked else None)
         require(tags and len(tags) == len(set(tags)), "invalid selector set")
         for tag in tags:
