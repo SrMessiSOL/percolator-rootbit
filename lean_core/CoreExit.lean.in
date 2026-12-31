@@ -1,5 +1,4 @@
-import Percolator.Core.Proofs.WithdrawExample
-import Percolator.Core.Proofs.WithdrawWorks
+import Percolator.Core.Proofs.WithdrawMargin
 import Percolator.Core.Proofs.CloseEmptied
 import Percolator.Core.Proofs.OwnerExamples
 import Percolator.Core.Proofs.CloseAnytime

@@ -88,7 +88,7 @@ theorem closeWithdrawal (d : Call)
     word d = Impl.Withdraw.ALL ∧ resolved d = d.pfl.before.capital ∧ (update d).capital = 0 := by
   have sent : word d = @sentinel@ :=
     (congrArg (fun data => byteArrayReadU64 data @amount@) ask).trans (by decide)
-  have paid : resolved d = d.pfl.before.capital := by simp only [resolved, sent, ↓reduceIte]
+  have paid : resolved d = d.pfl.before.capital := by rw [resolved, ite_eq_left sent]
   refine ⟨sent, paid, ?_⟩
   change d.pfl.before.capital - resolved d = 0
   rw [paid, UInt64.sub_self]
@@ -110,6 +110,17 @@ theorem witnesses :
   obtain ⟨⟨a, ha, rest⟩, ⟨b, hb, more⟩⟩ := Percolator.Core.Proofs.Withdraw.examples
   exact ⟨⟨a, (basic_iff a).mpr ha, rest⟩, ⟨b, (allowed_iff b).mpr hb, more⟩⟩
 
+-- As in the audit, coverage of all open positions needs reachability.
+-- It is stated here using the predicted portfolio, with the markets on
+-- the reference chain after the call.
+theorem margin (dep : Deployment) (d : Call)
+    (reached : Reached Percolator.Core.program dep d.c) (programId : d.pid = dep.progId) (ok : d.ok) :
+    TradeText.initialMargins d.after d.pfl.key ≤
+      (update d).capital.toNat + (update d).totalLockedMm.toNat := by
+  rw [← record_agrees d ok]
+  exact Percolator.Core.Proofs.Withdraw.leavesTheInitialMargin dep d reached programId ok
+
+#print axioms Rootbit.CoreWithdraw.margin
 #print axioms Rootbit.CoreWithdraw.tokens
 #print axioms Rootbit.CoreWithdraw.noOpen
 #print axioms Rootbit.CoreWithdraw.witnesses

@@ -37,9 +37,13 @@ and regression controls. The reference for current behavior is always be20f92.
   zero request still fails. The close uses the state after the withdrawal.
   The proof preserves the original owner, token, rent and capacity conditions.
   The loop's settlement and pricing predicates come from the audit. The source
-  model checks the scan separately. The witnesses still execute on Lean Core.
-* `WindDown.lean` checks the decoded guards for 14 against `WindDown.Allowed`
-  and uses the upstream proof to check success and the market fields written.
+  model checks the scan separately. The initial margin statement uses
+  reachability on the reference chain. The witnesses still execute on Lean Core.
+* `CorePortfolio.lean` checks portfolio creation (5) and matcher selection
+  (22), including the reference examples, position slots and data fields.
+* `WindDown.lean` checks the decoded guards for 14 against `WindDown.Allowed`.
+  On a loaded market the checked unsigned clock calculation returns exactly
+  the market record produced by an accepted reference call.
 * The other close projections in `CoreExit.lean` check the stored rent recipient
   for 26 and a distinct writable recipient without a signature for 27. The
   latter requires the four bankruptcy bytes to encode exactly one. The
@@ -66,6 +70,9 @@ and regression controls. The reference for current behavior is always be20f92.
   The continuous ledger, seeded boundary cases and rollbacks are concrete witnesses.
   [Owner exits](../tests/test_current_exit.py) include an exit signed before
   a third party deposits and a withdrawal rolled back by a failed close.
+  The exit run has three successful closures and four expected rollbacks.
+  Separately the main ledger commits 82 of 87 transactions and rolls back five.
+  The bankruptcy buffer cases commit nine of twelve and roll back three.
 
 ## Remaining work
 

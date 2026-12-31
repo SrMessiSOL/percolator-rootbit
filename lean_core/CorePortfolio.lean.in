@@ -1,0 +1,80 @@
+import Percolator.Core.Proofs.Cranks
+import Percolator.Core.Proofs.OwnerExamples
+
+/- Source projections on the audit's typed input domain. The reader checks the
+   complete operation including zero_tail (5) and a single key store (22).
+   The loader and interpretation of these primitives are trusted. The observed
+   success and post-state are those of Core at the same inputs.
+   new_portfolio.root @digest5@
+   set_matcher.root @digest22@ -/
+set_option autoImplicit false
+namespace Rootbit.CorePortfolio
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Audit
+open Percolator.Core.Audit.Cranks Percolator.Core.Audit.OwnerOps
+
+theorem layout :
+    Rec.Dex.size = @dexsize@ ∧ Rec.Dex.marker = @dexMagic@ ∧
+    Rec.Portfolio.accountSize = @initLen@ ∧ Rec.Portfolio.accountSize = @editsize@ ∧
+    Rec.Portfolio.marker = @initMagic@ ∧ Rec.Portfolio.marker = @editMagic@ ∧
+    Rec.Portfolio.dexOff = @initexchange@ ∧ Rec.Portfolio.ownerOff = @inittrader@ ∧
+    Rec.Portfolio.ownerOff = @edittrader@ ∧ Rec.Portfolio.matcherCtxOff = @editmatcher@ ∧
+    Rec.Portfolio.matcherCtxOff = @initsize@ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+def canCreate (d : NewPfl) : Prop :=
+  byteArrayRead d.ix 0 = @initTag@ ∧
+  d.metas.length = 3 ∧ d.Distinct ∧ d.ix.size = 1 ∧ d.pfl.writable ∧ d.pfl.signed ∧ d.owner.signed ∧
+  IsRecord d.dex.old d.pid @dexsize@ @dexMagic@ ∧
+  d.pfl.old.lamports ≠ 0 ∧ d.pfl.old.owner = d.pid ∧ d.pfl.old.data.size = @initLen@ ∧
+  byteArrayReadU32 d.pfl.old.data 0 = 0
+
+theorem create_iff (d : NewPfl) : canCreate d ↔ d.Allowed :=
+  ⟨fun h => h.2, fun h => ⟨d.opcode.2, h⟩⟩
+
+theorem creates (d : NewPfl) : canCreate d ↔ d.ok :=
+  (create_iff d).trans (init_works d).symm
+
+def emptyPortfolio (d : NewPfl) : Rec.Portfolio :=
+  { Rec.Portfolio.readBytes ByteArray.empty with dex := d.dex.key, owner := d.owner.key }
+
+theorem created (d : NewPfl) (h : canCreate d) :
+    d.pfl.after = emptyPortfolio d ∧
+    (∀ j < MAX_LEGS.toNat, positionIn d.pfl.new.data j = noPosition) ∧
+    PortfolioAt d.pfl.new d.pid ∧ d.pfl.OnlyDataChanges ∧ d.OnlyChanges [d.pfl.key] :=
+  init_effect d ((creates d).mp h)
+
+def canSet (d : Matcher) : Prop :=
+  byteArrayRead d.ix 0 = @editTag@ ∧
+  d.metas.length = 3 ∧ d.Distinct ∧ d.ix.size = 1 ∧ d.pfl.writable ∧ d.owner.signed ∧
+  IsRecord d.pfl.old d.pid @editsize@ @editMagic@ ∧
+  (Rec.Portfolio.readBytes d.pfl.old.data).owner = d.owner.key
+
+theorem set_iff (d : Matcher) : canSet d ↔ d.Allowed :=
+  ⟨fun h => h.2, fun h => ⟨d.opcode.2, h⟩⟩
+
+theorem sets (d : Matcher) : canSet d ↔ d.ok :=
+  (set_iff d).trans ⟨matcher_works d, matcher_onlyIf d⟩
+
+def updated (d : Matcher) : Rec.Portfolio :=
+  { Rec.Portfolio.readBytes d.pfl.old.data with matcherCtx := d.ctx.key }
+
+theorem assigned (d : Matcher) (h : canSet d) :
+    d.pfl.after = updated d ∧
+    (∀ j < MAX_LEGS.toNat, positionIn d.pfl.new.data j = positionIn d.pfl.old.data j) ∧
+    d.pfl.OnlyDataChanges ∧ PortfolioAt d.pfl.new d.pid ∧ d.OnlyChanges [d.pfl.key] :=
+  matcher_effect d ((sets d).mp h)
+
+theorem witnesses : (∃ d : NewPfl, canCreate d ∧ d.ok) ∧ ∃ d : Matcher, canSet d ∧ d.ok := by
+  obtain ⟨p, hp⟩ := init_example
+  obtain ⟨m, hm⟩ := Percolator.Core.Proofs.OwnerExamples.examples.1
+  exact ⟨⟨p, (creates p).mpr hp, hp⟩, ⟨m, (sets m).mpr hm, hm⟩⟩
+
+#print axioms Rootbit.CorePortfolio.layout
+#print axioms Rootbit.CorePortfolio.create_iff
+#print axioms Rootbit.CorePortfolio.creates
+#print axioms Rootbit.CorePortfolio.created
+#print axioms Rootbit.CorePortfolio.set_iff
+#print axioms Rootbit.CorePortfolio.sets
+#print axioms Rootbit.CorePortfolio.assigned
+#print axioms Rootbit.CorePortfolio.witnesses
+end Rootbit.CorePortfolio
