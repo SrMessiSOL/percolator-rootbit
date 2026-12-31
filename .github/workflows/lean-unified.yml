@@ -35,13 +35,29 @@ jobs:
           python-version: '3.13'
       - name: Install pinned solver and local VM
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Lower and check the owner-bound CPI and quote transport
+        run: |
+          mkdir "$RUNNER_TEMP/offer"
+          python -I port/tests/test_offer_cpi.py lean-reference "$RUNNER_TEMP/offer"
+      - name: Lower the shared Scalar logic and test independent inputs and mutations
+        if: success() || failure()
+        run: python -I port/tests/test_offer_scalar.py lean-reference
+      - name: Compile positioned first-pass callbacks for all three OfferCall entry points
+        if: success() || failure()
+        run: python -I port/tests/test_offer_calc.py lean-reference "$RUNNER_TEMP/offer"
       - name: Exercise both passes and the original callbacks with the shared emitter
+        if: success() || failure()
         run: python -I port/tests/test_walk_project.py lean-reference "$RUNNER_TEMP/walks"
+      - name: Prove Walk ordering, capped debt decision and terminal sums under stated callback assumptions
+        if: success() || failure()
+        run: python -I port/lean_core/source_walk.py "$RUNNER_TEMP/walks"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: walk-build
-          path: ${{ runner.temp }}/walks/
+          path: |
+            ${{ runner.temp }}/walks/
+            ${{ runner.temp }}/offer/
           if-no-files-found: warn
   migration:
     runs-on: ubuntu-24.04
@@ -318,6 +334,8 @@ jobs:
           export ROOTBIT_HOME="$GITHUB_WORKSPACE/unified-cli"
           python -I port/lean_core/build_port.py lean-reference --allow-partial -o "$RUNNER_TEMP/unified-report/cli-sdk"
           cmp "$RUNNER_TEMP/unified-report/cli-sdk/partial.elf" "$RUNNER_TEMP/unified-report/combined/candidate.elf"
+      - name: Bind scoped evidence to the exact ELF and report open obligations
+        run: python -I port/lean_core/evidence_summary.py "$RUNNER_TEMP/unified-report"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

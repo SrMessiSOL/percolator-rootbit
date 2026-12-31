@@ -77,9 +77,18 @@ It does not yet drive end-to-end generation of all handler bodies.
 | Earlier CLI with five manual operations | 316264 | `e78d58c7c9b39e9f4fb93f0537ab13b8ee32b5ffb773439e492107ad55602005` |
 | CLI with three manual operations | 377488 | `75b707b2f642bcf606517263afee20149c0746a46d03d6180636df294624dada` |
 
+The unified-report artifact includes `verification-summary.json`. Each row links the
+source definition, upstream review page, typed IR binding where available, and
+the independently checked machine scopes. Each claim is limited to the hypotheses
+of the corresponding proof. The CLI requires all translations in strict mode.
+Formal parity remains a separate review decision.
+
 The 13 base translations reproduce the field ranges control byte for byte.
 The four signed payouts, price update and the two portfolio walks are independent generated implementations.
-Their combined image is larger. The current work measures correctness and does
+Their combined image is larger. The two-pass implementation repeats the settlement
+calculations. At the 200,000 CU ceiling on the signed two-owner refresh, Lean used
+11,102 CU and the generated Rootbit route used 22,524 CU. This is one case from
+[the controlled replay](https://github.com/SrMessiSOL/percolator-rootbit/actions/runs/52875281283/job/163690430070). The current work measures correctness and does
 not establish a performance advantage.
 
 | Selectors | Generated input | Evidence and open work |
@@ -94,7 +103,15 @@ not establish a performance advantage.
 | 13, 17 | Indexed first-match close and claim | Indexed source checks under the loader and arithmetic assumptions in each proof. |
 | 19, 26 | Dispatched account closures | Source closure proofs and 95 signed cases. Both bodies require the dispatcher. |
 | 10, 12 | Two-pass Walk, nested records and Scalar callbacks | Both passes, conditional writes and sums come from the Lean modules. WholePortfolio, the exact closure rule and history proofs remain open. |
-| 11, 15, 23 | Partial OfferCall extraction | Only instruction row decoding, signer positions and group dimensions are checked here. Fills, takeover, external matcher behavior and final state updates remain manual. |
+| 11, 15, 23 | Partial OfferCall extraction | Wire rows, individual look callbacks and a separate matcher call fragment. Fills, takeover, external matcher behavior and final updates still need end-to-end lowering. |
+
+[Walk accounting](source_walk.py) checks the ordering, solvency decision and
+sums under the contracts of the two callbacks. The callbacks themselves
+are translated and tested. An independent proof of their formulas remains open.
+The [matcher CPI fragment](../tools/port_offer_cpi.py) binds the request header,
+access flags, writable answer account and response checks. It does not certify
+an external matcher. The [first-pass generator](../tools/port_offer_views.py)
+works on already located positions. It cannot stand in for the full group loop.
 
 [Review index](audit_index.py) maps all 23 entries to the implementation hashes
 and named propositions from the upstream guide. This is a reading index.
