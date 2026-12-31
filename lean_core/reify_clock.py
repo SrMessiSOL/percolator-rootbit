@@ -12,7 +12,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from current_core import CURRENT_COMPILER, ROOTBIT_DIGEST, UPSTREAM
+from current_core import CURRENT_COMPILER, verify_image, UPSTREAM
 from port_cli import WIDTH, require
 
 SOURCE = "start_wind_down.root"
@@ -61,9 +61,9 @@ def main(project):
     require(upstream["reference"] == build["reference"] == UPSTREAM
             and build["compiler"] == CURRENT_COMPILER
             and inventory["complete"] and not inventory["missing"]
-            and build["complete"] and not build["manual"] and 14 in build["generated"]
-            and sha256((project/"program.elf").read_bytes()).hexdigest()
-            == build["elf_sha256"] == ROOTBIT_DIGEST, "expected the reviewed current project")
+            and build["complete"] and not build["manual"] and 14 in build["generated"],
+            "expected the reviewed current project")
+    verify_image(build, (project/"program.elf").read_bytes())
     row = inventory["selectors"]["14"]
     raw = (project/SOURCE).read_bytes()
     require(row["generated"] and not row["linked_only"] and row["output"] == SOURCE

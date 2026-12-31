@@ -12,7 +12,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from current_core import CURRENT_COMPILER, ROOTBIT_DIGEST, TAGS, UPSTREAM, pin, require
+from current_core import CURRENT_COMPILER, verify_image, TAGS, UPSTREAM, pin, require
 
 
 def main(project):
@@ -27,9 +27,9 @@ def main(project):
     inv = json.loads((project/"inventory.json").read_bytes())
     require(__debug__ and meta["reference"] == UPSTREAM and meta["compiler"] == CURRENT_COMPILER
             and meta["generated"] == TAGS and meta["complete"] and not meta["manual"]
-            and inv["complete"] and not inv["missing"] and meta["source_changes"] == [12, 25]
-            and meta["elf_sha256"] == ROOTBIT_DIGEST == sha256((project/"program.elf").read_bytes()).hexdigest(),
+            and inv["complete"] and not inv["missing"] and meta["source_changes"] == [7, 12, 25],
             "unexpected current project")
+    verify_image(meta, (project/"program.elf").read_bytes())
     sources, hashes = {}, {}
     for tag in (0, 4, 6, 7, 8, 11, 13, 15, 17, 23, 24):
         row = inv["selectors"][str(tag)]
@@ -42,7 +42,7 @@ def main(project):
     require(sources[8] == sources[24], "expected a single shared PayIn")
     source_credit.verify(sources[6], (6,), current=True)
     source_credit.verify(sources[8], (8, 24), current=True)
-    source_lookup.verify(sources[7], current=True)
+    source_lookup.verify(sources[7], current=True, withdraw_all=True)
     source_claim.verify(sources[17])
     source_search.main(sources[13])
     source_offer.main(project)
@@ -50,7 +50,7 @@ def main(project):
     source_price.main(project)
     scope = {model.__name__:model.__doc__ for model in (source_credit, source_lookup, source_claim,
              source_search, source_offer, source_init, source_price)}
-    report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=ROOTBIT_DIGEST,
+    report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=meta["elf_sha256"],
                   source_sha256=hashes, model_scopes=scope, formal_equivalence=False)
     (project/"current-source.json").write_text(json.dumps(report, indent=2)+"\n")
     print("Rechecked existing conditional source models", sorted(sources))

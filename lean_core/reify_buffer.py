@@ -12,7 +12,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from current_core import ROOTBIT_DIGEST, UPSTREAM, require
+from current_core import verify_image, UPSTREAM, require
 
 
 def decode(text):
@@ -63,7 +63,8 @@ def decode(text):
 def main(project):
     data = json.loads((project/"build.json").read_bytes())
     raw = (project/"payout_buffer.root").read_bytes()
-    require(data["elf_sha256"] == ROOTBIT_DIGEST and data["reference"] == UPSTREAM
+    verify_image(data, (project/"program.elf").read_bytes())
+    require(data["reference"] == UPSTREAM
             and data["bindings"]["25"]["source"] == sha256(raw).hexdigest(), "unbound withdrawal")
     template = (HERE/"CoreBuffer.lean.in").read_text(encoding="utf8")
     require(template.count("@FLAG@")==1, "invalid template")

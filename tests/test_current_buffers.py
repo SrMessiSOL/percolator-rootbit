@@ -137,7 +137,7 @@ def main(project, reference):
     assert meta["reference"] == UPSTREAM and meta["compiler"] == CURRENT_COMPILER
     assert meta["complete"] is True and meta["manual"] == [] and meta["generated"] == TAGS
     assert meta["elf_sha256"] == sha256(image).hexdigest() and image != lean
-    assert len(lean) == 260296 and sha256(lean).hexdigest() == CORE_DIGEST
+    assert len(lean) == 260608 and sha256(lean).hexdigest() == CORE_DIGEST
     images, rows = (image, lean), []
     broke = Position(0, True, buffer=11*U, broke=True)
     reset = close(images, rows, "debt paid, short units above limit", broke, LIMIT+1, pool=10*U)

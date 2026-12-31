@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aeyakovenko/percolator-lean
-          ref: a3e2efe61b8d38a71fa351bb04223ab964d1eb66
+          ref: be20f92b596b5ed8779714cc9aa4f4eb62838234
           path: upstream
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -53,6 +53,8 @@ jobs:
           python -I port/lean_core/reify_clock.py "$RUNNER_TEMP/project"
       - name: Check both buffers, reward withdrawals and the new uncleared rule
         run: python -I port/lean_core/current_payout.py previous upstream "$RUNNER_TEMP/project"
+      - name: Check source models including literal and full collateral withdrawals
+        run: python -I port/lean_core/current_source.py "$RUNNER_TEMP/project"
       - name: Check liquidation, cut and wind-down effects
         if: success() || failure()
         run: |
@@ -64,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: core-a3e2efe-port
+          name: core-be20f92-port
           path: ${{ runner.temp }}/project/
           if-no-files-found: error
   targets:
@@ -79,7 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aeyakovenko/percolator-lean
-          ref: a3e2efe61b8d38a71fa351bb04223ab964d1eb66
+          ref: be20f92b596b5ed8779714cc9aa4f4eb62838234
           path: upstream
           persist-credentials: false
       - name: Install pinned Lean release
@@ -96,7 +98,7 @@ jobs:
         run: python3 -I port/lean_core/core_promises.py upstream "$RUNNER_TEMP/core-targets.json"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: core-a3e2efe-port
+          name: core-be20f92-port
           path: project
       - name: Recheck the conditional vault theorem on current account definitions
         working-directory: upstream
@@ -111,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: core-a3e2efe-specification
+          name: core-be20f92-specification
           path: |
             ${{ runner.temp }}/core-targets.json
             ${{ runner.temp }}/vault-axioms.txt
@@ -129,7 +131,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aeyakovenko/percolator-lean
-          ref: a3e2efe61b8d38a71fa351bb04223ab964d1eb66
+          ref: be20f92b596b5ed8779714cc9aa4f4eb62838234
           path: upstream
           persist-credentials: false
       - name: Install pinned Lean release
@@ -144,14 +146,14 @@ jobs:
           echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: core-a3e2efe-port
+          name: core-be20f92-port
           path: project
       - name: Check OnlyListed with the generated selector table and upstream predicates
         working-directory: upstream
         run: |
           set -euo pipefail
           lake build --wfail +Percolator.Core.Audit.Program +Percolator.Core.Proofs.Program
-          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = 8393f43f591e5caf7a0b4e68725d0d231bc7bc44
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = 7f545795dafe1424c436162726da5c09634775c0
           cp ../project/CoreListed.lean CoreListed.lean
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/CoreListed.olean CoreListed.lean | tee "$RUNNER_TEMP/dispatch-axioms.txt"
           if grep -E 'sorryAx|ofReduceBool|ofReduceNat' "$RUNNER_TEMP/dispatch-axioms.txt"; then exit 1; fi
@@ -162,6 +164,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: core-a3e2efe-axioms
+          name: core-be20f92-axioms
           path: ${{ runner.temp }}/dispatch-axioms.txt
           if-no-files-found: error

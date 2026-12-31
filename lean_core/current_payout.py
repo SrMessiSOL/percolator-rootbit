@@ -24,7 +24,7 @@ from port_guarded import lower_guarded
 from source_payout import Payout, specification, verify, witness
 
 OLD = "abe5eed176d2a18e48cf4c430c3c76d571fc74ee"
-NEW = "a3e2efe61b8d38a71fa351bb04223ab964d1eb66"
+NEW = "be20f92b596b5ed8779714cc9aa4f4eb62838234"
 HANDLER = "Percolator/Core/Impl/PotPayout.lean"
 SUPPORT = "Percolator/Core/Impl/Settle.lean"
 SCHEMA = "Percolator/Records.lean"

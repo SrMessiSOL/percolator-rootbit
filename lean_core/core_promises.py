@@ -19,8 +19,8 @@ from port_cli import require
 from port_project import rows
 
 
-REFERENCE = "a3e2efe61b8d38a71fa351bb04223ab964d1eb66"
-SVM = "8393f43f591e5caf7a0b4e68725d0d231bc7bc44"
+REFERENCE = "be20f92b596b5ed8779714cc9aa4f4eb62838234"
+SVM = "7f545795dafe1424c436162726da5c09634775c0"
 CORE = "Percolator.Core.Audit."
 KEEPERS = "Percolator.Audit.Keepers"
 CHECKS = "Percolator.Audit.ChecksInside"
@@ -57,7 +57,7 @@ def checkout(root):
             name = ".".join(path.with_suffix("").parts)
             require(name not in modules, name)
             modules[name] = dict(path=filename, sha256=digest(root/path))
-    require(len(modules) == 91 and sum(k.startswith(CORE) for k in modules) == 29,
+    require(len(modules) == 92 and sum(k.startswith(CORE) for k in modules) == 29,
             "unexpected audit module set")
     return modules
 
@@ -178,6 +178,7 @@ def main(root, output):
             and {n.rsplit(".", 1)[-1] for n in context} == MIXED_KEEPERS, "keeper scope mismatch")
     for n in ("Percolator.CoreChecksInside", CORE+"Program.OnlyListed", CORE+"Headline.StaysSane",
               CORE+"Never.RecordsFollowTheVault", CORE+"Exit.EverybodyLeavesTheDex",
+              CORE+"Exit.AlwaysCanClose",
               CORE+"NoRugText.NoRug", CORE+"CloseThinText.NoFreeRide"):
         require(n in core, f"missing {n}")
     require(not git(root, "status", "--porcelain", "--", "Percolator", "scripts", "AUDIT.md"),

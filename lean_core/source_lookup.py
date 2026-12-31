@@ -1,4 +1,4 @@
-"""WithdrawCollateral source obligations on CLI output, Core 521fd3c and abe5eed.
+"""WithdrawCollateral source obligations on CLI output, including the ALL rule.
 
 Assume fixed declared ABI, distinct first seven roles, correct ownership
 and writable checks, available clock, local setup, and lookup's contract:
@@ -71,15 +71,36 @@ def reviewed_source(project,compiler):
     return raw.decode("utf8"),current
 
 
-def fixed(lines,current):
+class WithdrawalSource(CheckedSource):
+    """Interpret the single conditional assignment lowered by fixed()."""
+    def read(self,node):
+        if isinstance(node,ast.IfExp):
+            return z.If(self.read(node.test),self.read(node.body),self.read(node.orelse))
+        return super().read(node)
+
+
+def fixed(lines,current,withdraw_all=False):
     """Delete the read-only scan only after isolating its entire body."""
     start = lines.index("for i in 0..8")
     stop = lines.index("done")
     require(lines[9:11] == [f'callee spl "{SPL}"',"account markets remaining lookup 248"]
             and lines[start-1] == "let now:u64 = clock_slot()" and stop > start, "scan ABI")
-    body = lines[:9]+lines[11:start]+lines[stop+1:-3]+lines[-2:]
+    tail = lines[stop+1:-3]
+    if withdraw_all:
+        # Read both arms from the generated program. Their values are u64
+        # inputs or fields, so taking either arm adds no arithmetic effects.
+        require(current and lines[2]=="input tag:u8 amount:u64" and
+                not any(s.startswith("portfolio.") for s in lines[11:start]),
+                "withdrawal ALL ABI")
+        operand = r"(amount|portfolio\.capital)"
+        old = re.fullmatch(r"var resolved:u64 = "+operand, tail[0])
+        cond = re.fullmatch(r"if (amount == [0-9]+)", tail[1])
+        new = re.fullmatch("resolved = "+operand, tail[2])
+        require(old and cond and new and tail[3]=="end", "withdrawal ALL branch")
+        tail = [f"let resolved:u64 = {new[1]} if {cond[1]} else {old[1]}", *tail[4:]]
+    body = lines[:9]+lines[11:start]+tail+lines[-2:]
     require(all(s.startswith(("require ","let ","portfolio.")) for s in body[9:-2]), "unexpected effect")
-    p = CheckedSource("\n".join(body))
+    p = (WithdrawalSource if withdraw_all else CheckedSource)("\n".join(body))
     require(p.roles == [("dex",("owned",),80),("portfolio",("mut","owned"),904),
                         ("owner",("signer",),0),("destination",("mut",),0),("mint",(),0),("vault",("mut",),0)]
             and p.size == 9 and p.regions["portfolio.positions"] == ("portfolio",136,768), "layout")
@@ -95,7 +116,9 @@ def fixed(lines,current):
     p.ok = z.And(p.signed,*p.constraints,fits(code,1),fits(qty,8),fits(dec,1))
     p.domain.append(z.Distinct(*(m["key"] for m in p.meta.values())))
     k = ("portfolio",104,8)
-    amount,cap,locked,initial = p.ix[1,8],p.before[k],p.before["portfolio",112,8],p.before["portfolio",128,8]
+    word,cap,locked,initial = p.ix[1,8],p.before[k],p.before["portfolio",112,8],p.before["portfolio",128,8]
+    amount = z.If(word==MAX,cap,word) if withdraw_all else word
+    p.amount = amount
     stays = cap - amount + locked
     p.basic = z.And(p.ix[0,1]==7,p.signed,
         *(p.meta[r]["lamports"]>0 for r in ("dex","portfolio","destination","vault")),
@@ -104,7 +127,7 @@ def fixed(lines,current):
         p.before["portfolio",8,32]==p.meta["dex"]["key"],
         p.before["portfolio",40,32]==p.meta["owner"]["key"],
         p.before["dex",8,32]==p.meta["mint"]["key"],p.before["dex",40,32]==p.meta["vault"]["key"],
-        amount > 0,amount <= cap,stays <= MAX)
+        word > 0,amount <= cap,stays <= MAX)
     p.allowed = z.And(p.basic,initial <= stays)
     p.initial = initial
     writes={k,FLAG} if current else {k}
@@ -234,11 +257,11 @@ class Leg(CheckedSource):
             l[72]==margin(self.mm),l[80]==margin(self.im),l[88]>=l[72]))
 
 
-def parse(source,current):
+def parse(source,current,withdraw_all=False):
     from rb import ir
     require(ir.encode_typed(source)[0],"typed source")
     lines=[s for raw in source.splitlines() if (s:=raw.split("#",1)[0].strip())]
-    p,body=fixed(lines,current)
+    p,body=fixed(lines,current,withdraw_all)
     return p, Leg(body,p.clock)
 
 
@@ -250,12 +273,12 @@ def sample(r):
                  r.value==1,r.mm==1,r.im==1)
 
 
-def verify(source,current):
+def verify(source,current,withdraw_all=False):
     products()
     a,b,d=z.Reals("raw oi basis")
     prove("cut quotient fits",z.And(0<=a,a<=MAX,0<=b,b<d,1<=d,d<=MAX),
           z.And(a*b<=a*d,0<=a*b+d-1,a*b+d-1<(a+1)*d,a*b+d-1<2**128),"QF_NRA")
-    p,r=parse(source,current)
+    p,r=parse(source,current,withdraw_all)
     domain=z.And(*p.domain)
     row=z.And(*r.domain)
     prove("Withdraw Basic and initial coverage",domain,p.ok==p.allowed)
@@ -265,7 +288,7 @@ def verify(source,current):
     vault,dest=z.Ints("vault_balance dest_balance")
     funded=z.And(fits(vault,8),fits(dest,8),vault>=p.qty,dest+p.qty<=MAX)
     prove("Withdraw funded SPL",z.And(domain,p.ok,funded),
-          z.And(fits(vault-p.qty,8),fits(dest+p.qty,8),p.qty==p.ix[1,8]))
+          z.And(fits(vault-p.qty,8),fits(dest+p.qty,8),p.qty==p.amount))
     prove("Withdraw open position iff lookup",row,r.look==r.active)
     for i,((reached,x,y,d),(u,v,w)) in enumerate(zip(r.ops,r.inputs,strict=True)):
         prove(f"Withdraw ceiling {i} operands",z.And(row,reached),
@@ -282,6 +305,27 @@ def verify(source,current):
     signed=z.And(domain,p.ok,funded,z.Not(z.substitute(p.ok,(p.signed,z.BoolVal(False)))))
     witness("Withdraw no positions",signed,p.initial==0,row,r.ok,z.Not(r.active),z.Not(r.passed))
     witness("Withdraw one open position",signed,p.initial==1,row,r.ok,sample(r))
+    if withdraw_all:
+        key = ("portfolio",104,8)
+        cap,locked = p.before[key],p.before["portfolio",112,8]
+        all_free = p.ix[1,8]==MAX
+        prove("Withdraw resolves amount word",domain,p.env["resolved"]==p.amount)
+        prove("Withdraw ALL margin",z.And(domain,p.basic,all_free),p.ok==(p.initial<=locked))
+        prove("Withdraw ALL pays free balance",z.And(domain,p.ok,all_free),
+              z.And(p.after[key]==0,p.qty==cap,p.event[1]==cap))
+        for balance in (0,37):
+            witness(f"Withdraw ALL balance {balance}",signed,all_free,cap==balance,p.qty==balance,
+                    p.initial==0,row,r.ok,z.Not(r.active),z.Not(r.passed))
+        for old,new,label in [
+            (f"if amount == {MAX}",f"if amount == {MAX-1}","different sentinel"),
+            ("resolved = portfolio.capital","resolved = amount","raw transfer word"),
+            ("u64(resolved)","u64(amount)","CPI uses word"),
+            ("log64(tag, resolved,","log64(tag, amount,","event uses word")]:
+            require(source.count(old)==1,old)
+            q,_=parse(source.replace(old,new),current,withdraw_all)
+            witness("Withdraw ALL MUTATION REJECTED "+label,*q.domain,q.allowed,
+                    q.ix[1,8]==MAX,q.before[key]==0,
+                    z.Not(z.And(q.ok,q.effects["PaysOut"],q.effects["event"])))
     if current:
         other=z.Int("other_bankrupt")
         prove("Withdraw admission independent of the old u32",z.And(domain,fits(other,4)),
@@ -293,25 +337,26 @@ def verify(source,current):
         require(source.count(reset)==1 and reset+"invoke(" in source,"reset before transfer")
         for replacement,label in [("", "omitted reset"),("portfolio.bankrupt = 1\n","wrong reset"),
                                   ("portfolio.magic = 0\n","wrong field")]:
-            q,_=parse(source.replace(reset,replacement),current)
+            q,_=parse(source.replace(reset,replacement),current,withdraw_all)
             witness("Withdraw MUTATION REJECTED "+label,*q.domain,q.ok,q.before[FLAG]==1,
                     z.Not(q.effects["clean header"] if label!="wrong field" else q.effects["frame"]))
         admission="require amount > 0"
-        q,_=parse(source.replace(admission,"require portfolio.bankrupt == 0 else 119\n"+admission),current)
+        q,_=parse(source.replace(admission,"require portfolio.bankrupt == 0 else 119\n"+admission),current,withdraw_all)
         witness("Withdraw MUTATION REJECTED old flag guard",*q.domain,q.allowed,
                 q.before[FLAG]==1,z.Not(q.ok))
+    paid = "resolved" if withdraw_all else "amount"
     for old,new,label in [
         ("require amount > 0","require amount >= 0","admission"),
         ("portfolio.capital = left","portfolio.capital = amount","capital"),
         ("portfolio.capital = left","portfolio.locked = left","frame"),
         ("explicit_bump(dex.vault_bump)","explicit_bump(dex.decimals)","PaysOut"),
-        ("u64(amount)","u64(1)","PaysOut"),
-        ("log64(tag, amount,","log64(tag, 0,","event"),
+        (f"u64({paid})","u64(1)","PaysOut"),
+        (f"log64(tag, {paid},","log64(tag, 0,","event"),
         ("load64(found, 264)","load64(found, 256)","row"),
         ("load64(portfolio, base + 88)","load64(portfolio, base + 72)","row"),
         ("load8(portfolio, base + 0) != 0","load8(portfolio, base + 0) != 1","row")]:
         require(source.count(old)==1,old)
-        q,s=parse(source.replace(old,new),current)
+        q,s=parse(source.replace(old,new),current,withdraw_all)
         if label=="row":
             mismatch=z.And(*s.domain,sample(s),s.ok,z.Not(s.allowed))
         else:

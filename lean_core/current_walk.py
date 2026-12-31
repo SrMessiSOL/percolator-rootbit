@@ -22,7 +22,7 @@ from source_walk_close import Fragment, conservation, purse
 from source_thin_lock import margin_bounds
 import source_walk as walk
 
-REFERENCE = "a3e2efe61b8d38a71fa351bb04223ab964d1eb66"
+REFERENCE = "be20f92b596b5ed8779714cc9aa4f4eb62838234"
 
 
 def writes(lines):

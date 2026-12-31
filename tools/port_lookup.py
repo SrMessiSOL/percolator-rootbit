@@ -158,20 +158,40 @@ def lower_lookup(handler,record_source,constants,profile,dispatcher,support):
     require(set(aliases)==set(roles) and len(set(aliases.values()))==len(roles)==7,"ambiguous account roles")
     domain,target,signer,out,mint,vault,token=[identifier(aliases[r]) for r in roles]
     table=identifier(profile["table"])
+    # The ALL form changes the read and the two writable specs together.
+    # Keep the literal-amount form exact for earlier revisions.
+    sentinel=None
+    writable=""
+    snapshot=r"return ⟨(?P=amount), "
+    if re.search(r"\bALL\b",source):
+        literal=full(r": UInt64 := (?P<value>0x[0-9A-F]{16})",definition(source,"ALL"),"ALL word")
+        sentinel=int(literal["value"],16)
+        require(sentinel==2**64-1,"unexpected ALL word")
+        writable=(r", \((?P<write_out>\w+), \{ writable := true \}\), "
+                  r"\((?P<write_vault>\w+), \{ writable := true \}\)")
+        snapshot=(r"let (?P<capital>\w+) ← (?P=B)\.q\.(?P<balance>\w+) (?P=target) "
+                  r"return ⟨if (?P=amount) == ALL then (?P=capital) else (?P=amount), (?P=capital), ")
     spec=full(
         r"\((?P<now>\w+) : UInt64\) : Handler 1 \(Fin (?P<group>\w+)\.count\) 9 (?P<ty>\w+) UInt64 where "
         r"targets := fun _ => (?P<target>\w+) specs := \[\((?P<domain>\w+), (?P<A>\w+)\.account \{\}\), "
         r"\((?P=target), (?P<B>\w+)\.accountOf Rec\.(?P=B)\.accountSize \{ writable := true \}\), "
-        r"\((?P<signer>\w+), \{ signer := true \}\)\] distinct := \[\] errAlias := (?P<alias>[\w.]+) "
+        r"\((?P<signer>\w+), \{ signer := true \}\)"+writable+
+        r"\] distinct := \[\] errAlias := (?P<alias>[\w.]+) "
         r"read := do (?P<checks>.+?) requireLamports (?P<out>\w+) requireLamports (?P<vault>\w+) "
         r"let (?P<amount>\w+) ← arg 1 Query\.check \((?P=amount) > 0\) (?P<zero>[\w.]+) "
-        r"(?P<scan>\w+) (?P=target) (?P=now) return ⟨(?P=amount), (?P<data>[^⟩]+)⟩ "
+        r"(?P<scan>\w+) (?P=target) (?P=now) "+snapshot+r"(?P<data>[^⟩]+)⟩ "
         r"compute := fun (?P<v>\w+) _ => (?P<fn>\w+) (?P=v) "
         r"fields := fun _ _ _ (?P<new>\w+) => (?P<updates>.+?) "
         r"event := fun (?P<v2>\w+) _ _ => ⟨(?P<tag>[\w.]+)\.toUInt64, (?P=v2)\.(?P<item>\w+), 0, 0, 0⟩ "
         r"after := (?P<effect>.+)",definition(source,entry),"lookup debit")
     require(spec["group"]==group and number(cs,spec["tag"])==tag and number(cs,spec["alias"])==errors["alias"],
             "tag, group or alias mismatch")
+    if sentinel is not None:
+        require((spec["write_out"],spec["write_vault"])==(spec["out"],spec["vault"]),
+                "incorrect writable payment accounts")
+        require(len({spec["amount"],spec["capital"],spec["now"],"ALL"})==4,
+                "shadowed withdrawal input")
+        require("resolved" not in aliases.values() and table!="resolved","ambiguous amount local")
     snap=unique(r"^structure "+re.escape(spec["ty"])+r" where\s*"
                 r"\((\w+) (\w+) (\w+) (\w+) : UInt64\)\s*\((\w+) (\w+) : UInt8\)\s*(?=^open )",
                 source,"snapshot")
@@ -219,13 +239,16 @@ def lower_lookup(handler,record_source,constants,profile,dispatcher,support):
     require(spec["checks"].startswith("Query.check ") and pairs==[(roles[1],roles[0]),(roles[1],roles[2]),
             (roles[0],roles[4]),(roles[0],roles[5])],"missing or reordered key checks")
     values=[]
-    for raw,t in zip(spec["data"].split(", "),["u64"]*3+["u8"]*2,strict=True):
+    if sentinel is not None:
+        values.append(address(spec["target"],b,spec["balance"],"u64"))
+    for raw,t in zip(spec["data"].split(", "),["u64"]*(3-len(values))+["u8"]*2,strict=True):
         info=full(r"← (?P<record>\w+)\.q\.(?P<field>\w+) (?P<role>\w+)",raw,"snapshot projection")
         values.append(address(info["role"],info["record"],info["field"],t))
     held,locked,floor,digits,bump=values
     write,word=field_update(spec["updates"],b,spec["new"])
     require(held==address(roles[1],b,write,"u64") and len(set(values))==5,"incorrect debit target")
     reset=header_reset(schema,types,b,word)
+    require(sentinel is None or reset is not None,"ALL withdrawal requires the header reset")
     extra=[]
     if reset:
         require(reset in profile["layout"][roles[1]]["fields"],"missing header field")
@@ -235,10 +258,16 @@ def lower_lookup(handler,record_source,constants,profile,dispatcher,support):
                   f"require {out}.lamports != 0 else {errors['rent']}",f"require {vault}.lamports != 0 else {errors['rent']}",
                   f"require amount > 0 else {number(cs,spec['zero'])}"])
     lines.extend(emit_scan(source,spec["scan"],modules,types,cs,target,b,item,count,errors,table))
+    # Only the input word must be positive. Snapshot the resolved amount
+    # before the write so the transfer and event see it even for an empty account.
+    amount="amount"
+    if sentinel is not None:
+        amount="resolved"
+        lines.extend(["var resolved:u64 = amount",f"if amount == {sentinel}",f"    resolved = {held}","end"])
     seed=f'sign_with({vault}, ["{call["seed"]}", {domain}.key, explicit_bump({bump})])'
-    lines.extend([f"require amount <= {held} else {number(cs,arithmetic['funds'])}",f"let left:u64 = {held} - amount",
+    lines.extend([f"require {amount} <= {held} else {number(cs,arithmetic['funds'])}",f"let left:u64 = {held} - {amount}",
                   f"require {locked} <= 18446744073709551615 - left else {errors['overflow']}",
                   f"require left + {locked} >= {floor} else {number(cs,arithmetic['low'])}",
-                  f"{held} = left",*extra,f"invoke({token},[write({vault}),read({mint}),write({out}),{seed}],[u8(12),u64(amount),u8({digits})])",
-                  "log64(tag, amount, 0, 0, 0)","accept",""])
+                  f"{held} = left",*extra,f"invoke({token},[write({vault}),read({mint}),write({out}),{seed}],[u8(12),u64({amount}),u8({digits})])",
+                  f"log64(tag, {amount}, 0, 0, 0)","accept",""])
     return "\n".join(lines)

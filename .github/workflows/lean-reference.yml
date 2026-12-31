@@ -78,7 +78,7 @@ jobs:
           path: build/percolator.so
           if-no-files-found: error
   current-replay:
-    name: Core at a3e2efe against the certified reference
+    name: Core at be20f92 against the certified reference
     needs: reference
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aeyakovenko/percolator-lean
-          ref: a3e2efe61b8d38a71fa351bb04223ab964d1eb66
+          ref: be20f92b596b5ed8779714cc9aa4f4eb62838234
           path: upstream
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -120,21 +120,22 @@ jobs:
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: core-a3e2efe
+          name: core-be20f92
           path: reference
       - name: Generate all current Core entries
         run: python -I port/lean_core/current_core.py base previous upstream "$RUNNER_TEMP/project"
+      - name: Withdraw all and close in one signed transaction
+        run: python -I port/tests/test_current_exit.py "$RUNNER_TEMP/project" reference/percolator.so
       - name: Compare liquidations, clearance and withdrawals on both sides
+        if: success() || failure()
         run: python -I port/tests/test_current_buffers.py "$RUNNER_TEMP/project" reference/percolator.so
       - name: Compare the signed history, ledger, closures and rollbacks
         if: success() || failure()
         run: python -I port/tests/test_current_history.py "$RUNNER_TEMP/project" reference/percolator.so
-      - name: Recheck the existing source models on current bindings
-        run: python -I port/lean_core/current_source.py "$RUNNER_TEMP/project"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: core-a3e2efe-differential
+          name: core-be20f92-differential
           path: ${{ runner.temp }}/project/
           if-no-files-found: error
   replay:
