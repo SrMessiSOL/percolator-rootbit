@@ -4,6 +4,7 @@ on:
     branches: [develop]
     paths:
       - 'tools/lean_export/**'
+      - 'lean_core/VaultHistory.lean'
       - '.github/workflows/lean-elaborated-candidate.yml'
       - 'tools/kernel_*.py'
       - 'tests/test_kernel_*.py'
@@ -59,6 +60,13 @@ jobs:
           lean --version
           lake build +Percolator.Core.Program
           test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = 8393f43f591e5caf7a0b4e68725d0d231bc7bc44
+      - name: Compose local accounting bounds on upstream Chain and VaultCovers
+        working-directory: lean-reference
+        run: |
+          set -euo pipefail
+          lake build +Percolator.Core.Audit.Never
+          lake env lean -DwarningAsError=true ../port/lean_core/VaultHistory.lean | tee "$RUNNER_TEMP/kernel-export/vault-kernel.txt"
+          if grep -E 'sorryAx|ofReduceBool|ofReduceNat' "$RUNNER_TEMP/kernel-export/vault-kernel.txt"; then exit 1; fi
       - name: Export checked terms and domain closure
         working-directory: lean-reference
         run: |
