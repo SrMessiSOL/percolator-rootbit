@@ -1,4 +1,4 @@
-"""Screen generic, opt-in compiler options without replacing the reviewed image.
+"""Regenerate the original control and screen generic compiler options.
 
 Each successful build must pass the normal Port CLI link checks and replay on
 the same signed messages as both the exact baseline ELF and independent Lean
@@ -19,7 +19,7 @@ from test_candidate_replay import LEAN, core
 from build_port import BASE, CANDIDATE, CURRENT_COMPILER
 from certify_dispatch import scan_lemma, verify as verify_dispatch
 from generated_policy import plan
-from port_link import build
+from port_link import build, register_options
 from rb import build_profile
 
 
@@ -86,12 +86,14 @@ def main(folder, reference):
     assert len(tags)==24 and meta["generated"]==tags and meta["manual"]==[]
     assert meta["compiler"]==CURRENT_COMPILER and meta["profile_base"]==BASE
     assert meta["reference"]==CANDIDATE and meta["complete"] and not meta["formal_equivalence"]
-    baseline,lean = (folder/"program.elf").read_bytes(),reference.read_bytes()
+    selected,lean = (folder/"program.elf").read_bytes(),reference.read_bytes()
     assert len(lean)==260200 and sha256(lean).hexdigest()==LEAN
-    assert len(baseline)==meta["size"] and sha256(baseline).hexdigest()==meta["elf_sha256"]
+    assert len(selected)==meta["size"] and sha256(selected).hexdigest()==meta["elf_sha256"]
+    assert meta["optimization"]==register_options()
     routes,options = plan(inventory,sources)
-    rebuilt,review = build(inventory,sources,routes,options)
-    assert rebuilt==baseline and {str(k):v for k,v in review["bindings"].items()}==meta["bindings"]
+    baseline,review = build(inventory,sources,routes,options)
+    assert sha256(baseline).hexdigest()=="6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad"
+    assert len(baseline)==581920 and review["generated"]==tags and not review["manual"]
     scan_lemma()
     verify_dispatch(list(struct.iter_unpack("<BBhi",baseline[120:])),tags)
     control = measure("baseline",baseline,lean,baseline,tags)
@@ -100,7 +102,7 @@ def main(folder, reference):
     output = folder/"profile-screen"
     output.mkdir()
     report = dict(compiler=CURRENT_COMPILER,reference=CANDIDATE,reference_sha256=LEAN,
-                  selectors=tags,baseline=control,variants=results,default_changed=False,
+                  selectors=tags,baseline=control,variants=results,selected="registers",
                   machine_certificates_transferred=False,formal_equivalence=False)
     for name,overlay in variants():
         print("Trying",name,json.dumps(overlay,sort_keys=True),flush=True)
@@ -114,7 +116,7 @@ def main(folder, reference):
             while tb.tb_next:
                 tb = tb.tb_next
             origin = Path(tb.tb_frame.f_code.co_filename).resolve()
-            if name in ("combined","cpi","ratios") or compiler/"rb" not in origin.parents:
+            if name not in ("dispatch","dispatch-ratios","outline") or compiler/"rb" not in origin.parents:
                 raise
             stage = "checker_refused" if compiler/"rb"/"checks" in origin.parents else "compiler_refused"
             results[name] = dict(status=stage,reason=str(error),options=overlay,
@@ -131,13 +133,20 @@ def main(folder, reference):
                 for key in ("index","name","rollback","wire_bytes","baseline_cu","lean_cu"):
                     assert row[key]==base[key], (name,key,row,base)
             assert trial["summary"]["elf_sha256"]==record["elf_sha256"]
+            if name=="registers":
+                assert overlay==register_options() and image==selected
+                assert {str(k):v for k,v in record["bindings"].items()}==meta["bindings"]
+                measured=json.loads((folder/"history-costs.json").read_text())
+                assert measured["elf_sha256"]==record["elf_sha256"]
+                for a,b in zip(trial["transactions"],measured["transactions"],strict=True):
+                    assert a["name"]==b["name"] and a["cu"]==b["rootbit_cu"] and a["lean_cu"]==b["lean_cu"]
             results[name] = dict(**trial,options=overlay,bindings=record["bindings"])
             (output/(name+".elf")).write_bytes(image)
         (output/"results.json").write_text(json.dumps(report,indent=2)+"\n")
-    for name in ("cpi","ratios","combined"):
+    for name in ("cpi","ratios","combined","registers"):
         trial=results[name]["summary"]
         assert trial["elf_bytes"]<len(baseline) and trial["costlier"]==0 and trial["cheaper"]>0
-    assert baseline==(folder/"program.elf").read_bytes()
+    assert selected==(folder/"program.elf").read_bytes()
 
 
 if __name__=="__main__":

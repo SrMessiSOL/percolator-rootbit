@@ -91,6 +91,9 @@ def linked_site(compiler,project,output,tags):
     assert meta["complete"] is True and meta["manual"]==[] and not (project/"partial.elf").exists()
     sources={path.name:path.read_bytes().decode("utf8") for path in project.glob("*.root")}
     routes,options=plan(inventory,sources)
+    from port_link import register_options
+    assert meta["optimization"]==register_options()
+    options.update(register_options())
     assert len(routes)==24 and sorted(tag for tag,_ in routes)==meta["generated"]
     image=(project/"program.elf").read_bytes()
     digest=sha256(image).hexdigest()

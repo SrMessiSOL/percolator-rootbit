@@ -670,7 +670,7 @@ jobs:
           dest="$RUNNER_TEMP/fill/project"
           python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$dest"
           echo "digest=$(sha256sum "$dest/program.elf" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad  $dest/program.elf" | sha256sum -c -
+          echo "8fbc00eabf74dbf0906be76ce949e99c8fb818725da3f4e6e6e10fabb9fd1e38  $dest/program.elf" | sha256sum -c -
           cmp "$dest/inventory.json" "$RUNNER_TEMP/fill/bounty/generated/inventory.json"
           for src in "$dest"/*.root; do cmp "$src" "$RUNNER_TEMP/fill/bounty/generated/$(basename "$src")"; done
       - name: Bind all generated rows to the current upstream audit guide
@@ -816,7 +816,7 @@ jobs:
       - name: Reprove fixed ABI scopes at PC zero in the 24-operation ELF
         if: success() || failure()
         run: bash port/lean_core/certify_project.sh
-      - name: Check every machine scope against the same CLI image
+      - name: Collect the conditional history reports
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: current-source-reports

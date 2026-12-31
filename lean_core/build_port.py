@@ -10,7 +10,7 @@ import tempfile
 HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE.parent/"tools")]
 from port_project import collect
-from port_link import build
+from port_link import build, register_options
 from project_candidate import derive, CANDIDATE, BASE
 
 CURRENT_COMPILER="a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47"
@@ -55,10 +55,12 @@ def main():
         import integrated
         routes,options=integrated.plan()
         options["field_ranges"]=True
+    if args.candidate:
+        options.update(register_options())
     image,result=build(inventory,sources,routes,options,partial=args.allow_partial)
     result["compiler"]=revision
     if args.candidate:
-        result.update(reference=CANDIDATE,profile_base=BASE)
+        result.update(reference=CANDIDATE,profile_base=BASE,optimization=register_options())
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         work=Path(tmp)/"result"

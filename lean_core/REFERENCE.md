@@ -9,7 +9,7 @@ Keep it off production networks. The 23-operation comparison below is historical
 | Lean source and audit | [abe5eed](https://github.com/aeyakovenko/percolator-lean/tree/abe5eed176d2a18e48cf4c430c3c76d571fc74ee) |
 | Unified Rootbit compiler and verification VM | [a66f656](https://github.com/SrMessiSOL/rootbit/tree/a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47) |
 | Lean Core | 260,200 bytes · `4bb51399a2b554d185b2802cb9fbe683bf9bbc5d86d276ca96e814b7717ffdf8` |
-| Generated Rootbit program | 581,920 bytes · `6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad` |
+| Generated Rootbit program | 547,152 bytes · `8fbc00eabf74dbf0906be76ce949e99c8fb818725da3f4e6e6e10fabb9fd1e38` |
 
 ## Reproduce the current comparison
 
@@ -23,7 +23,7 @@ export ROOTBIT_HOME="$PWD/rootbit"
 python -m pip install --no-deps --only-binary=:all: --require-hashes \
   -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
 python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o current
-echo "6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad  current/program.elf" | sha256sum -c -
+echo "8fbc00eabf74dbf0906be76ce949e99c8fb818725da3f4e6e6e10fabb9fd1e38  current/program.elf" | sha256sum -c -
 python -I port/lean_core/audit_index.py lean-latest current --current
 python -I port/lean_core/certify_dispatch.py lean-latest current
 ```
@@ -51,6 +51,9 @@ signed transactions in isolated LiteSVM banks. No external funds or RPC.
 | `current-certificates/current-evidence.json` | 18 fixed ABI scopes across selectors 2, 5, 14, 16, 19, 22, 26 and 27. Checks admission in both directions, effects and events on the supplied ELF. Three closure contracts additionally check exact first errors for distinct accounts and recipient data sizes 0, 3 and 128. Resolve has an additional one-step balance lemma. |
 | `current-sources` job and `current-core` walk reports | Conditional source checks cover initialization, pricing, credits, withdrawals, walks, clearing, claims, grouped trade and takeover control. The checks use explicit premises on loaded accounts, arithmetic, settlement, callback results and external programs. |
 | `current-differential` | The 86-transaction control overlaps the 87-transaction public-exit history. The latter covers all 24 operations, 82 commits and five rollbacks. Only this history contributes to `history-costs.json`. Separate seeded tests cover liquidation boundaries, funded rescue, SPL receipts, account aliasing and dispatch. |
+| `current-differential/ledger-history.json` | A separate observer of the signed messages, SPL receipts, gross transfers, authorizations, pre/post ledger hashes and exact position counts in both banks. Observations are at transaction boundaries and cover this complete fixture only. |
+| `current-source-reports/mixed-history.json` | Conditional composition of the local money projections. The generation, per-family reports, exact ELF and required fixed scopes are bound together by `current_evidence.py`. |
+| `vault-kernel.txt` in the kernel export | Lean checks [VaultHistory.lean](VaultHistory.lean) against the pinned upstream audit definitions and prints the dependencies of the theorems. |
 
 Selector 12 can remove a position with a thin lock under the new settlement
 conditions. Selector 27 can then pay out the full portfolio rent to a distinct
@@ -59,8 +62,72 @@ word equal to one, four empty balances and all eight slots inactive. A deposit
 or withdrawal clears the word. Duplicate accounts fail at entry with code 1
 before the body-level distinctness test. The previous build returned 109.
 
-The exact build is larger than the Lean reference. Compare CU at equal budgets
-on the same signed messages. Neither a smaller binary nor a speedup is claimed.
+### Accounting over histories
+
+For one DEX, paid money includes capital and locked margin in portfolios,
+and realized pool, insurance, buffer and accrued rewards in markets. Unpaid
+gains and fronted insurance are excluded to avoid counting the same money
+twice. Account rent is denominated in SOL and is tracked separately.
+
+The Lean proof uses upstream `owedBy`, `signedAway`, `VaultCovers` and
+`HistoryPath`. Given a duplicate-free touched set whose increase in paid
+money is bounded by the vault increase, and no increase outside that set,
+coverage extends to every finite duplicate-free selection of accounts.
+The proof allows a reserved surplus and changes of the touched set between
+calls. A separate local bound checks the vault decrease against losses
+authorized by pre-state signers. The gross bound sums step decreases, so a
+later deposit cannot compensate for an unauthorized withdrawal.
+
+The bridge from Core takes `RecordsFollowTheVault` and
+`VaultFallsOnlyForSigners` as hypotheses. The general path theorem requires
+preservation of the chosen state invariant, including account cleanup and
+clock steps. It does not assume a particular history length or number of keys.
+
+For Rootbit, the solver checks a finite-ledger model under the assumptions
+in each report. Starting with a covered ledger, the difference between
+vault tokens and paid money remains the initial reserve plus any external
+donations. Transaction failure restores the entry snapshot by assumption.
+The following table identifies the local arguments used in the induction.
+
+| Operations | Local check | Main boundary |
+|---|---|---|
+| 0, 2, 5 | Fresh vault and records start empty | Fresh addresses, classic token initialization and exact zero fill |
+| 4, 14, 22 | Parsed stores preserve paid fields | Valid layouts, clock and role isolation |
+| 6, 7, 8, 9, 21, 24, 25 | The amount credited or debited matches the transfer and the signing authority on withdrawals | Successful funded SPL transfer, token semantics and lookup assumptions |
+| 10, 12 | Settlement, release and lock changes conserve cash over both passes | Correct callbacks, complete visits, valid initial locks and checked arithmetic |
+| 11, 15, 23 | Fill cash, fees, deferred gains and taker compensation | Scalar settlement model, stable tables and isolated matcher |
+| 13, 16, 17 | Clear, redistribute pool and claim without changing the total | Indexed lookup and successful arithmetic on distinct records |
+| 19, 26, 27 | The retirement guards imply zero remaining paid money | Proved recipient lengths and fixed loader scopes |
+
+There is no general refinement theorem connecting every executable path
+to these models. The fixture observer checks both implementations separately
+on the same signed transactions. Its results cannot discharge a universal
+premise about callbacks, arbitrary programs or all reachable protocol states.
+
+### Cost on the 87 signed messages
+
+| Program | ELF bytes | CU on commits | CU on rollbacks | Total CU |
+|---|---:|---:|---:|---:|
+| Lean reference | 260,200 | 185,487 | 23,689 | 209,176 |
+| Rootbit control | 581,920 | 298,094 | 33,825 | 331,919 |
+| Rootbit with register options | 547,152 | 280,126 | 31,952 | 312,078 |
+
+The candidate applies a single set of compiler flags to every route, including
+frame registers, compact words, scalar cleanup, bounded ratios and CPI slots.
+The comparison rebuilds the control from the same sources and checks its
+original digest `6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad`.
+The selected image must match the strict CLI output byte for byte. On these
+messages 77 costs fall and 10 stay unchanged. The candidate still consumes
+49.2% more CU than Lean and occupies 2.10 times the space.
+
+See `profile-screen/results.json` in the differential artifact for the ten
+probes and the per-message costs. The verifier rejected both dispatch
+profiles during read checks and the outlining profile during loop checks.
+No rejected image is replayed or eligible for selection. Every admitted
+image goes through the full link checker, dispatcher proof and comparison
+with both the control and Lean. Only the selected image is submitted for
+fresh fixed-scope machine certificates.
+
 The current work leaves full reachable-history proofs, including Headline,
 Never, Exit and NoFreeRide, arbitrary external calls and complete compiler
 refinement open. None of the scope counts establishes formal parity.

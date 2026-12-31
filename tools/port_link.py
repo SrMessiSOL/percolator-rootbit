@@ -10,6 +10,13 @@ from port_cli import require
 from port_project import digest
 
 
+def register_options():
+    """Apply the same opt-in compiler flags to every route of a bundle."""
+    from rb.build_profile import CALLS
+    return dict(**CALLS, compact_ratios=True, path_bounds=True, bounded_ratios=True,
+                word_quotients=True, scalar_cleanup=True, compact_words=True, frame_registers=True)
+
+
 def link_plan(inventory,sources,routes,options,*,partial=False):
     rows={int(tag):row for tag,row in inventory["selectors"].items()}
     counts=Counter(t for t,_ in routes)

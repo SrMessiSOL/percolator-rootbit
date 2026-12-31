@@ -109,7 +109,7 @@ jobs:
       - name: Generate the reviewed 24-selector project
         run: python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$RUNNER_TEMP/current"
       - name: Verify the exact independently linked program
-        run: echo "6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad  $RUNNER_TEMP/current/program.elf" | sha256sum -c -
+        run: echo "8fbc00eabf74dbf0906be76ce949e99c8fb818725da3f4e6e6e10fabb9fd1e38  $RUNNER_TEMP/current/program.elf" | sha256sum -c -
       - name: Compare signed histories, liquidation, close and late rollback
         run: python -I port/tests/test_candidate_replay.py "$RUNNER_TEMP/current" upstream/percolator.so
       - name: Compare thin liquidations at and around the fee boundary
