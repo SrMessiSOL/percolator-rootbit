@@ -340,21 +340,17 @@ class OfferRecords(Records):
                 self.lines.extend([f"var {v}:u64 = {a}",f"if ({a} / {fixed}) % 2 == 0",
                     f"    {v} = {a} + {fixed}","else",f"    {v} = {a} - {fixed}","end"])
                 return v
-            v=self.fresh()
-            self.lines.append(f"var {v}:u64 = 0")
-            for index in range(64):
-                weight=1<<index
-                x=f"(({a} / {weight}) % 2)"
-                y=f"(({b} / {weight}) % 2)" if fixed is None else str((fixed>>index)&1)
-                if op=="&&&":
-                    if y=="0":
-                        continue
-                    digit=f"({x} * {y})"
-                elif op=="|||":
-                    digit=f"(({x} + {y} + 1) / 2)"
-                else:
-                    digit=f"(({x} + {y}) % 2)"
-                self.lines.append(f"{v} = {v} + {digit} * {weight}")
+            v,weight,left,right,index=(self.fresh() for _ in range(5))
+            x,y=f"({left} % 2)",f"({right} % 2)"
+            digit={"&&&":f"({x} * {y})","|||":f"(({x} + {y} + 1) / 2)",
+                   "^^^":f"(({x} + {y}) % 2)"}[op]
+            # Process all but the high bit in a bounded loop. Stop doubling
+            # at 2^63, then consume the last bit without overflowing the word.
+            self.lines.extend([f"var {v}:u64 = 0",f"var {weight}:u64 = 1",
+                f"var {left}:u64 = {a}",f"var {right}:u64 = {b}",
+                f"for {index} in 0..63",f"    {v} = {v} + {digit} * {weight}",
+                f"    {left} = {left} / 2",f"    {right} = {right} / 2",
+                f"    {weight} = {weight} * 2","done",f"{v} = {v} + {digit} * {weight}"])
             return v
         if op in (">>>","<<<"):
             require(b.isdecimal() and 0<=int(b)<64,"expected a fixed shift")

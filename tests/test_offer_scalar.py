@@ -34,7 +34,24 @@ def execute(pair,values):
     def expr(s):
         return read(ast.parse(s,mode="eval").body)
     active = [True]
-    for line in lines:
+    def flat(program):
+        block=None
+        for line in program:
+            s=line.strip()
+            if s.startswith("for "):
+                assert block is None and re.fullmatch(r"for \w+ in 0\.\.63",s)
+                block=[]
+            elif s=="done":
+                assert block is not None and len(block)==4
+                for _ in range(63):
+                    yield from block
+                block=None
+            elif block is not None:
+                block.append(line)
+            else:
+                yield line
+        assert block is None
+    for line in flat(lines):
         s = line.strip()
         if s.startswith("if "):
             active.append(active[-1] and expr(s[3:]))

@@ -54,6 +54,7 @@ def main(lean,report):
                         for offset in [0,48,56,64,72,80,88])
         assert [(x["role"],x["base"],x["offset"]) for x in row["view_loads"]]==expected
         assert all(x["bits"]==64 for x in row["view_loads"])
+        (report/f"offer-look-{tag}.root").write_text(row["harness"])
         encoded=ir.encode_typed(row["harness"])[0]
         row["ir_sha256"]=sha256(encoded).hexdigest()
         alternative=lib.replace("← View.u64 Rec.Leg.cachedMmOff","← View.u64 Rec.Leg.cachedImOff")
@@ -71,7 +72,7 @@ def main(lean,report):
             except ValueError:
                 continue
             raise AssertionError("unsupported view change accepted")
-        (report/f"offer-look-{tag}.root").write_text(row.pop("harness"))
+        row.pop("harness")
         rows[tag]=row
         print("Partial OfferCall",tag,"one positioned callback",row["ir_sha256"])
     (report/"offer-look.json").write_text(json.dumps(rows,indent=2)+"\n")
