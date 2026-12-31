@@ -192,6 +192,8 @@ jobs:
       - name: Link without partial mode on the unified compiler
         if: success() || failure()
         run: python -I port/lean_core/build_port.py lean-reference -o "$RUNNER_TEMP/fill/project"
+      - name: Check generated lookup, group coverage and update order against independent predicates
+        run: python -I port/lean_core/source_offer.py "$RUNNER_TEMP/fill/project"
       - name: Compare signed histories, account bytes and CPIs on the generated ELF
         if: success() || failure()
         run: |
@@ -622,3 +624,106 @@ jobs:
           name: unified-core-${{ github.sha }}
           path: ${{ runner.temp }}/unified-report/
           if-no-files-found: warn
+  current:
+    name: Generate the full 24-operation Core project
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      digest: ${{ steps.link.outputs.digest }}
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-latest
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Check the public policy, paired fields and typed IR
+        run: python -I port/tests/test_bounty_close.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/bounty"
+      - name: Generate, link and independently check all operations
+        if: success() || failure()
+        id: link
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/fill/project"
+          python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$dest"
+          echo "digest=$(sha256sum "$dest/program.elf" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cmp "$dest/inventory.json" "$RUNNER_TEMP/fill/bounty/generated/inventory.json"
+          for src in "$dest"/*.root; do cmp "$src" "$RUNNER_TEMP/fill/bounty/generated/$(basename "$src")"; done
+      - name: Confirm the previous strict build is byte-identical on this compiler
+        if: success() || failure()
+        run: |
+          python -I port/lean_core/build_port.py lean-reference -o "$RUNNER_TEMP/baseline"
+          echo "fd602ab3bfd56dccb312eaf13187fcd0977f734f42d965d8ecf6399d5ba128ad  $RUNNER_TEMP/baseline/program.elf" | sha256sum -c -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: current-core
+          path: ${{ runner.temp }}/fill/
+          if-no-files-found: error
+  current-promises:
+    needs: current
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PROJECT24_COMPILER: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+      PROJECT24_ELF_SHA256: ${{ needs.current.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          path: rootbit-verifier
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: current-core
+          path: ${{ runner.temp }}/fill
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit-verifier/tools/security/z3.lock -r rootbit-verifier/tools/security/litesvm.lock
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+          path: rootbit
+          persist-credentials: false
+      - name: Verify the public close site and its fixed ABI scopes
+        run: python -I port/lean_core/certify_linked_bounty.py rootbit rootbit-verifier "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/cli-certificates/27"
+      - name: Reprove fixed ABI scopes at PC zero in the 24-operation ELF
+        if: success() || failure()
+        run: bash port/lean_core/certify_project.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: current-certificates
+          path: ${{ runner.temp }}/fill/cli-certificates/
+          if-no-files-found: error

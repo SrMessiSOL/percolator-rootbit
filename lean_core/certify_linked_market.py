@@ -136,13 +136,13 @@ def main():
         proof=core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
         assert proof["elf_sha256"]==FIELD_SHA
         digest=FIELD_SHA
-        built_by=PIN
+        build={"compiler":PIN,"verifier":PIN}
     else:
         # Never rebuild or slice a supplied image. Use the generated witness
         # only for its ABI and verify the complete program from PC zero.
-        from linked_project import PROJECT_PIN,load_project,write_scopes
+        from linked_project import provenance,load_project,write_scopes
         image,digest=load_project(core,compiler,a.project,2,source)
-        built_by=PROJECT_PIN
+        build=provenance(a.project,PIN)
         assert digest==sha256(image).hexdigest()
     elf=a.output/"full-core.elf";elf.write_bytes(image)
     results={}
@@ -155,7 +155,7 @@ def main():
             report={"status":"inconclusive","reason":str(exc)}
         results[label]=report
         print(label,json.dumps(report),flush=True)
-        (a.output/"selector2.json").write_text(json.dumps({"selector":2,"compiler":built_by,"verifier":PIN,
+        (a.output/"selector2.json").write_text(json.dumps({"selector":2,**build,
               "core_elf_sha256":digest,"port_cli_project":a.project is not None,"scopes":results},indent=2)+"\n")
     assert results["linked"].get("elf_sha256")==digest,results
     assert all(r.get("claims")==dict(OnlyIf="proved",Works="proved",Effect="proved",Event="proved")

@@ -24,7 +24,7 @@ def main():
     a=p.parse_args()
     compiler=a.compiler.resolve()
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from linked_project import check_revision,load_project,write_scopes,provenance
+    from linked_project import check_revision,load_project,write_scopes,provenance,portfolio_witness
     revision=check_revision(compiler,a.project,PIN)
     if a.project is not None:
         assert a.generated.resolve(strict=True)==(a.project/"set_matcher.root").resolve(strict=True)
@@ -37,7 +37,8 @@ def main():
     from rb.checks.promises import certify,certify_linked
     source=a.generated.read_bytes()
     contract=json.loads((here/"port-promises.json").read_text())["22"]
-    assert source==(here/contract["file"]).read_bytes()
+    witness=(here/contract["file"]).read_bytes().decode("utf8")
+    assert source==portfolio_witness(witness,a.project).encode("utf8")
     assert contract["allow"]==["tag == 22","portfolio.lamports != 0","portfolio.magic == 1330398800","portfolio.trader == authority.key"]
     assert contract["set"]=={"portfolio.matcher":"context.key"} and contract["frame"]==[["portfolio","matcher",72,32]]
     assert contract["event"]==["22","clock","0","0","0"]

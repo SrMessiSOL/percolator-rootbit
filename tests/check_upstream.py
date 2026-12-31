@@ -58,7 +58,7 @@ def inspect_close(files):
     assert reads+" return "+" && ".join(f"p{i} == 0" for i in range(8)) in before
     return dict(record="Portfolio",beneficiary="taker",signer=False,distinct=True,bankrupt=1,
                 zero_fields=zeros,empty_slots=8,generated=False,linked=False,
-                pending="The public refund policy requires a stored payee. This operation accepts any distinct writable taker.")
+                policy="Any distinct writable taker. Generation requires the opt-in public bounty profile and is tested separately.")
 
 
 def decisions(files):

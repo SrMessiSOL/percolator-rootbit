@@ -45,12 +45,15 @@ def main():
         core.inventory(checked["handlers"])
     elf = a.output/"full-core.elf"
     elf.write_bytes(image)
-    print("Full linked Core ELF",len(image),digest,"routes",len(core.SELECTORS) if a.project is not None else len(routes),flush=True)
+    build=provenance(a.project,revision)
+    if a.project is None:
+        build["core_selectors"]=len(core.SELECTORS)
+    print("Full linked Core ELF",len(image),digest,"routes",build["core_selectors"],flush=True)
     try:
         _, report = certify_linked(promise,elf,selector=14,back_edge_limit=8)
     except (ValueError, TypeError, KeyError, IndexError) as exc:
         report = dict(status="inconclusive",reason=str(exc),elf_sha256=digest,selected_input_byte=14)
-    result = dict(selector=14,**provenance(a.project,revision),core_selectors=len(core.SELECTORS),
+    result = dict(selector=14,**build,
                   linked_elf=report,scope="Fixed one-account exact one-byte loader ABI; successful clock; no CPI, precise errors or rollback.")
     (a.output/"selector14-linked.json").write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result,indent=2),flush=True)

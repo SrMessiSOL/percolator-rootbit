@@ -68,3 +68,54 @@ jobs:
           name: ${{ matrix.label }}
           path: build/percolator.so
           if-no-files-found: error
+  replay:
+    needs: reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 05a5e120bd4ea42747477f01ffdda2ce317b8160
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-latest
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-abe5eed
+          path: upstream
+      - name: Generate the reviewed 24-selector project
+        run: python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$RUNNER_TEMP/current"
+      - name: Compare signed histories, liquidation, close and late rollback
+        run: python -I port/tests/test_candidate_replay.py "$RUNNER_TEMP/current" upstream/percolator.so
+      - name: Check collateral flag clearing and token CPI receipts
+        if: success() || failure()
+        run: python -I port/tests/test_bounty_transfers.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: current-differential
+          path: ${{ runner.temp }}/current/
+          if-no-files-found: error

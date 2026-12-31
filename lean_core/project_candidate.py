@@ -1,9 +1,10 @@
 """Derive a separate project for the reviewed 24-operation Lean revision.
 
-The existing 23-operation profiles and worktree stay untouched. The generated
-manifest still needs the Port CLI's explicit inventory mode while a handler
-is unavailable.
+The existing 23-operation profiles and worktree stay untouched. The default
+manifest excludes the permissionless bounty. Opt in explicitly with
+--include-bounty to generate the additional close from its own profile.
 """
+import argparse
 from pathlib import Path
 import json
 import subprocess
@@ -29,7 +30,8 @@ def reviewed_layout(before,after):
     require(digest(after.strip())==SCHEMA,"unexpected candidate schema")
 
 
-def derive(baseline,candidate,out):
+def derive(baseline,candidate,out,bounty=False):
+    require(type(bounty) is bool,"invalid bounty mode")
     require(not out.exists(),"candidate project output must be new")
     for source,pin in ((baseline,BASE),(candidate,CANDIDATE)):
         git=["git","-C",str(source)]
@@ -45,6 +47,11 @@ def derive(baseline,candidate,out):
             and current[27]["operation"]=="IxOp.closeEmptied","unreviewed dispatcher")
     for extra in ("port-payouts.json","port-tuple-candidate.json","port-walk.json","port-offers.json"):
         manifest["modules"].extend(json.loads(read(HERE,extra))["modules"])
+    if bounty:
+        original, = [m for m in manifest["modules"] if m["profile"]=="port-close-account-profile.json"]
+        require(original.get("linked") is True and current[27]["entry"]=="ClosePortfolio.closeEmptiedEntry",
+                "unexpected bounty export")
+        manifest["modules"].append(dict(original,profile="port-close-bounty.json",output="close_emptied.root"))
     profiles={}
     for m in manifest["modules"]:
         name=m["profile"]
@@ -82,4 +89,10 @@ def derive(baseline,candidate,out):
 
 
 if __name__=="__main__":
-    print(derive(*map(Path,sys.argv[1:])))
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("baseline",type=Path)
+    parser.add_argument("candidate",type=Path)
+    parser.add_argument("out",type=Path)
+    parser.add_argument("--include-bounty",action="store_true")
+    args=parser.parse_args()
+    print(derive(args.baseline,args.candidate,args.out,bounty=args.include_bounty))

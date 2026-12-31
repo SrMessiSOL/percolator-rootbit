@@ -22,7 +22,7 @@ def main():
     a=p.parse_args()
     compiler=a.compiler.resolve()
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from linked_project import check_revision,load_project,write_scopes,provenance
+    from linked_project import check_revision,load_project,write_scopes,provenance,portfolio_witness
     revision=check_revision(compiler,a.project,PIN)
     os.environ["ROOTBIT_HOME"]=str(compiler)
     here=Path(__file__).resolve().parent
@@ -31,7 +31,7 @@ def main():
     from rb import ir
     from rb.language import Program
     from rb.checks.promises import certify,certify_linked
-    source=(here/"new_portfolio.root").read_text()
+    source=portfolio_witness((here/"new_portfolio.root").read_text(),a.project)
     model=Program(ir.encode_typed(source)[0])
     assert model.inputs=={"tag":(0,"u8")} and list(model.accounts)==["dex","portfolio","owner"]
     dex,portfolio,owner=model.accounts.values()

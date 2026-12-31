@@ -41,8 +41,8 @@ def main(baseline,candidate,compiler,out):
     assert src==control.replace("reserved:u32","bankrupt:u32")
     assert "close(portfolio, beneficiary, portfolio.trader)" in src and "account beneficiary signer mut" in src
     assert ir.encode_typed(src)[0]
-    # Selecting the other entry must reach its real body, then refuse the
-    # unsupported permissionless destination. No implicit authority fallback.
+    # Selecting the other entry reaches its real body. The stored-key
+    # profile still cannot opt into a permissionless bounty by inference.
     other = dict(cfg,entry="closeEmptied",signer=False,roles={"pfl":"portfolio","taker":"beneficiary"})
     def select(profile):
         return record_target(args["handler"],args["dispatcher"],args["constants"],profile)
@@ -67,7 +67,7 @@ def main(baseline,candidate,compiler,out):
         changed=args[key].replace(old,new)
         assert changed!=args[key]
         reject(**{key:changed})
-    print("Preserved owner-authorized closure at 19. Dispatch to 27 resolves but generation remains unsupported.")
+    print("Preserved owner-authorized closure at 19. Selector 27 requires its explicit bounty profile.")
 
 
 if __name__=="__main__":

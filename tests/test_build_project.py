@@ -47,8 +47,13 @@ def main(lean,report):
     controls()
     out=report/"cli-build"
     cmd=[sys.executable,"-I",str(ROOT/"lean_core/build_port.py"),str(lean),"-o",str(out)]
-    result=subprocess.run(cmd,capture_output=True,text=True)
-    assert result.returncode==2 and "untranslated selectors: [11, 15, 23]" in result.stderr and not out.exists(),result
+    # Keep the original refusal check on the pre-offers inventory.
+    inventory_cmd=[sys.executable,"-I",str(ROOT/"tools/port_cli.py"),"project",
+                   str(ROOT/"lean_core/port-project.json"),str(lean),"-o",str(out)]
+    for filename in ("port-payouts.json","port-tuple-candidate.json","port-walk.json"):
+        inventory_cmd.extend(["--additional",filename])
+    result=subprocess.run(inventory_cmd,capture_output=True,text=True)
+    assert result.returncode==2 and "untranslated selectors: 11, 15, 23" in result.stderr and not out.exists(),result
     subprocess.run([*cmd,"--allow-partial"],check=True)
     info=json.loads((out/"build.json").read_text())
     previous=json.loads((report/"combined/report.json").read_text())
@@ -62,7 +67,7 @@ def main(lean,report):
         assert name.read_bytes()==(report/"combined/project"/name.name).read_bytes()
     result=subprocess.run([*cmd,"--allow-partial"],capture_output=True,text=True)
     assert result.returncode==2 and sha256((out/"partial.elf").read_bytes()).hexdigest()==info["elf_sha256"]
-    print("CLI partial image independently reproduced after refusing strict mode",info["elf_sha256"])
+    print("CLI historical image independently reproduced after refusing incomplete inventory",info["elf_sha256"])
     sys.path.insert(0,str(ROOT/"lean_core"))
     import integrated as c
     binary=(out/"partial.elf").read_bytes()

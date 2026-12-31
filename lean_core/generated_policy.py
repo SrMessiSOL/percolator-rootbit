@@ -1,8 +1,7 @@
 """Link policy for generated Core handlers. No handwritten programs are loaded.
 
-A complete build requires all 23 rows of the reviewed baseline. An explicit
-projection can instead exercise these rows from the 24-row candidate, whose
-inventory must continue to report its missing permissionless close.
+The reviewed projects have 23 and 24 entries respectively. An explicit
+projection preserves the negative control without the public close policy.
 """
 from hashlib import sha256
 
@@ -16,6 +15,7 @@ OPERATIONS = dict(zip(sorted(PLACEMENT), (
     "trade", "liquidate", "clearDeadLeg", "startWindDown", "takeover", "resolveMarket",
     "claimResolved", "closeAccount", "claimReward", "setPortfolioMatcher",
     "tradeWithMatcher", "depositBuffer", "withdrawBuffer", "closeMarket"), strict=True))
+OPERATIONS[27]="closeEmptied"
 CREDITS = (6,8,24)
 DEBITS = (7,9,21,25)
 
@@ -81,18 +81,24 @@ def plan(inventory,sources,*,projection=False):
         rows[tag]=row
     require(inventory["complete"] is (not projection)
             and inventory["missing"]==([27] if projection else []),"incompatible project status")
-    require(set(rows)==set(PLACEMENT)|({27} if projection else set()),"unexpected dispatcher")
-    if projection:
+    current=27 in rows
+    require(set(rows)==set(PLACEMENT)|({27} if current else set()) and (current or not projection),
+            "unexpected dispatcher")
+    if current:
         require(rows[27].get("operation")=="IxOp.closeEmptied"
-                and rows[27].get("entry")=="ClosePortfolio.closeEmptiedEntry"
-                and rows[27].get("generated") is False and "output" not in rows[27],
-                "unexpected excluded selector")
+                and rows[27].get("entry")=="ClosePortfolio.closeEmptiedEntry","unreviewed closure")
+        if projection:
+            require(rows[27].get("generated") is False and "output" not in rows[27],
+                    "unexpected excluded selector")
+        else:
+            require(rows[27].get("output")=="close_emptied.root","unexpected public close output")
+    placement=(*PLACEMENT,27) if current and not projection else PLACEMENT
     by_tag={}
     seen={}
-    for tag in PLACEMENT:
+    for tag in placement:
         row=rows[tag]
         require(row.get("generated") is True and row.get("operation")=="IxOp."+OPERATIONS[tag]
-                and row.get("linked_only") is (tag in (19,26)),"unexpected export "+str(tag))
+                and row.get("linked_only") is (tag in (19,26,27)),"unexpected export "+str(tag))
         name=row.get("output")
         require(name in sources,"missing source "+str(tag))
         source=sources[name]
@@ -102,14 +108,14 @@ def plan(inventory,sources,*,projection=False):
         by_tag[tag]=source
         seen[source]=tag
     require(by_tag[8]==by_tag[24] and rows[8]["output"]==rows[24]["output"]
-            and {rows[t]["output"] for t in PLACEMENT}==set(sources),"unexpected project outputs")
+            and {rows[t]["output"] for t in placement}==set(sources),"unexpected project outputs")
     options=dict(
         decode_first=True,typed_ranges=True,record_bounds=True,register_alloc=True,
         compact_math=True,compact_scan=True,compact_predicates=True,signed_word=True,
         reuse_literals=True,word_proofs=True,owner_before_size=True,packed_loads=True,
         prefix_loops=True,wide_ratio=True,tail_zero=True,group_fallback=True,
         private_spills=True,long_dispatch=True,field_ranges=True,
-        dispatch_order=sorted(PLACEMENT),errors=errors(),
+        dispatch_order=sorted(placement),errors=errors(),
         trailing_inputs={by_tag[t] for t in (*CREDITS,*DEBITS,11,15,23)},
         header_guards={by_tag[19]:2,by_tag[26]:2,by_tag[0]:1},
         handler_errors={by_tag[26]:{"mut.destination":"InvalidAccountData","alias.destination.market":1},
@@ -117,4 +123,7 @@ def plan(inventory,sources,*,projection=False):
         runtime_cpi_writes={by_tag[t]:("vault","source" if t in CREDITS else "destination")
                             for t in (*CREDITS,*DEBITS)},
     )
+    if 27 in by_tag:
+        options["header_guards"][by_tag[27]]=2
+        options["handler_errors"][by_tag[27]]={"alias.beneficiary.portfolio":109}
     return list(by_tag.items()),options

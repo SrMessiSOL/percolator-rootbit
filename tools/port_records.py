@@ -172,7 +172,7 @@ def initialize(src, group, roles, name, tag, schema, types, cs, profile):
             *writes,f"zero_tail({dest})","let now:u64 = clock_slot()",f"log64({tag}, now, 0, 0, 0)"]
 
 
-def shape_for_close(fields, size, tail, profile):
+def shape_for_close(fields, size, tail, profile, split=None):
     # Each opaque region is identified by its first unobserved record
     # member. Never take a byte offset or length from an ABI profile.
     aliases, gaps = profile["fields"], profile["gaps"]
@@ -184,7 +184,14 @@ def shape_for_close(fields, size, tail, profile):
     require("magic" not in aliases and "magic" not in gaps and
             aliases.keys() <= present and gaps.keys() <= present, "unknown layout member")
     for field, kind, offset in fields:
-        if field in aliases or field=="magic":
+        if field == split:
+            # Keep the full little-endian predicate. The low byte is also
+            # the authority operand consumed by the public close primitive.
+            require(kind=="u32" and field in aliases, "expected u32 bounty flag")
+            layout.append((aliases[field],"u8",offset))
+            layout.extend((f"flag{i}","u8",offset+i) for i in range(1,4))
+            in_gap = False
+        elif field in aliases or field=="magic":
             layout.append((aliases.get(field,field),kind,offset))
             in_gap = False
         elif field in gaps:
@@ -204,7 +211,7 @@ def shape_for_close(fields, size, tail, profile):
     return " ".join(result)
 
 
-def array_check(helper, function, schema, types, record, item, count, source, error):
+def array_check(helper, function, schema, types, record, item, count, source, error, empty_byte=None):
     # Only compact a conjunction when every index of the array is read
     # exactly once in order, with the same byte projection and zero test.
     g = full(
@@ -234,6 +241,8 @@ def array_check(helper, function, schema, types, record, item, count, source, er
     require(len(re.findall(expected,schema))==1, "unknown array address")
     matches = [at for f,t,at in types[item][2] if f==field and t=="u8"]
     require(len(matches)==1, "byte field required")
+    if empty_byte is not None:
+        require(field==empty_byte and matches==[0], "unexpected occupancy byte")
     at, stride = types[record][3]+matches[0],types[item][3]
     return [f"for i in 0..{count}", f"    require load8({source}, {at} + i * {stride}) == 0 else {error}", "done"]
 
@@ -246,6 +255,7 @@ def retire(src, group, roles, name, tag, schema, types, cs, profile, linked):
         r"targets := fun _ => (?P<target>\w+) specs := \[\((?P=target), (?P<rec>\w+)\.account"
         r"(?P<array>Of (?P=rec)\.accountSize)? \{ writable := true \}\), "
         r"\((?P<payee>\w+), \{ (?P<signer>signer := true, )?writable := true \}\)\] "
+        r"(?P<distinct>distinct := \[\((?P=target), (?P=payee)\), \((?P=payee), (?P=target)\)\] )?"
         r"errAlias := (?P<alias>[\w.]+) read := do check \(\(← ixLen\) == 1\) Err\.invalidInstructionData "
         r"(?P<checks>.+) compute := fun _ _ => Pure\.pure \(\) fields := fun _ _ _ _ => Writes\.nil "
         r"event := fun _ (?P<t>\w+) _ => ⟨(?P<tag>\d+), (?P=t), 0, 0, 0⟩ "
@@ -261,7 +271,27 @@ def retire(src, group, roles, name, tag, schema, types, cs, profile, linked):
     record = g["rec"]
     magic, bad, fields, size = marked(types, record, cs)
     item,count,tail = extent(schema,types,cs,record) if g["array"] else (None,0,0)
-    shape = shape_for_close(fields,size,tail,profile)
+    # No inference from an omitted recipient check. A public bounty must
+    # have its own named export, unsigned payee, symmetric distinct clause,
+    # checked eligibility flag, zero balances and complete empty-table test.
+    bounty = profile.get("public_bounty")
+    require(("public_bounty" in profile)==bool(g["distinct"]), "unexpected close authority policy")
+    flag = empty_byte = None
+    expected = []
+    if g["distinct"]:
+        require(isinstance(bounty,dict) and set(bounty)=={"flag","empty_byte","balances"}
+                and profile.get("entry")==name and not signed and tail and helper,
+                "invalid public bounty profile")
+        flag = identifier(bounty["flag"])
+        empty_byte = identifier(bounty["empty_byte"])
+        balances = bounty["balances"]
+        require(len(fields)>1 and fields[1]==(flag,"u32",4) and flag in profile["fields"]
+                and balances and balances==[f for f,k,_ in fields if k=="u64"]
+                and all(k in ("u64","pubkey") for _,k,_ in fields[2:])
+                and set(balances)<=profile["fields"].keys() and "state" in error,
+                "unreviewed public bounty layout")
+        expected = [(flag,1), *((f,0) for f in balances)]
+    shape = shape_for_close(fields,size,tail,profile,flag)
     members = {field:kind for field,kind,_ in fields}
     key = None
     lines = [f"account {source} mut owned {shape}",
@@ -274,8 +304,11 @@ def retire(src, group, roles, name, tag, schema, types, cs, profile, linked):
     for check in g["checks"][6:].split(" check "):
         condition = full(r"\((?P<test>.+)\) (?P<error>[\w.]+)",check,"close condition")
         fail = numeric_constant(cs,condition["error"])
+        if flag:
+            require(helper and fail==error["state"], "changed bounty check order or rejection")
         for term in condition["test"].split(" && "):
             if term.startswith("← same "):
+                require(not flag, "bounty cannot replace a stored refund key")
                 match = full(r"← same \((?P<rec>\w+)\.q\.(?P<field>\w+) (?P<target>\w+)\) "
                              r"\(\.account (?P<payee>\w+)\)",term,"refund key comparison")
                 require(key is None and match["payee"]==g["payee"] and
@@ -285,7 +318,8 @@ def retire(src, group, roles, name, tag, schema, types, cs, profile, linked):
             elif term.startswith("← "):
                 call = full(r"← (?P<fn>\w+) (?P<arg>\w+)",term,"array call")
                 require(tail and helper and call["arg"]==roles[0], "unexpected array predicate")
-                lines.extend(array_check(helper.strip(),call["fn"],schema,types,record,item,count,source,fail))
+                require(not expected, "missing bounty checks before array")
+                lines.extend(array_check(helper.strip(),call["fn"],schema,types,record,item,count,source,fail,empty_byte))
                 helper = ""
                 continue
             else:
@@ -295,9 +329,17 @@ def retire(src, group, roles, name, tag, schema, types, cs, profile, linked):
                 kind = members.get(field)
                 value = number(cs,match["val"])
                 require(kind in WIDTH and kind!="pubkey" and 0<=value<1<<(8*WIDTH[kind]), "bad comparison")
+                if flag:
+                    require(expected and expected.pop(0)==(field,value), "invalid bounty predicate")
                 lines.append(f"require {source}.{profile['fields'][field]} == {value} else {fail}")
+                if field==flag:
+                    lines.extend(f"require {source}.flag{i} == 0 else {fail}" for i in range(1,4))
             require(match["rec"]==record and match["target"]==roles[0], "wrong close account")
-    require(key and not helper, "missing refund check or unused helper")
-    authority = key if signed else f"public_refund({key})"
+    require(not helper and not expected, "unused array helper or pending bounty check")
+    if flag:
+        authority = f"public_bounty({source}.{profile['fields'][flag]})"
+    else:
+        require(key, "missing refund check")
+        authority = key if signed else f"public_refund({key})"
     return [*lines, f"require {dest}.lamports <= {2**64-1} - {source}.lamports else {error['overflow']}",
             "let now:u64 = clock_slot()",f"close({source}, {dest}, {authority})","log64(tag, now, 0, 0, 0)"]
