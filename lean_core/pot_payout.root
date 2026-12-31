@@ -1,0 +1,27 @@
+# Audit.PotPayout at the committed transfer for 9, 21 and 25.
+program pot_payout
+input tag:u8 asked:u64
+account balances mut owned pot:u64 vault:u64 received:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures balances.pot < old(balances.pot)
+ensures old(balances.pot) - balances.pot == old(balances.vault) - balances.vault
+ensures balances.received - old(balances.received) == old(balances.pot) - balances.pot
+
+var paid:u64 = asked
+if asked == 0
+    require tag == 21
+    paid = balances.pot
+end
+require paid > 0
+require paid <= balances.pot
+require paid <= balances.vault
+require balances.received <= 18446744073709551615 - paid
+prove safe(balances.pot - paid) == 1
+balances.pot = balances.pot - paid
+prove safe(balances.vault - paid) == 1
+balances.vault = balances.vault - paid
+prove safe(balances.received + paid) == 1
+balances.received = balances.received + paid
+accept

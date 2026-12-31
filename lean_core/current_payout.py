@@ -96,6 +96,23 @@ def check_change(source):
     no_positions()
 
 
+def payout_contract(project, tag, source):
+    from rootbit_observations import observations
+    from source_market import fits
+    p = Payout(source)
+    domain, _, _, _, _ = specification(p, tag, full_buffer_if_uncleared=tag==25)
+    location = ("market", POTS[tag][1], 8)
+    vault, dest = z.Ints("payout_vault payout_destination")
+    paid = p.payload[1]
+    funded = z.And(fits(vault,8), fits(dest,8), paid <= vault, dest + paid <= MAX)
+    return observations(project, "pot_payout", 4,
+        {"tag": p.ix[0,1], "asked": p.ix[1,8], "balances.pot": p.before[location],
+         "balances.vault": vault, "balances.received": dest, "balances.key": p.meta["market"]["key"],
+         "authority.key": p.meta["authority"]["key"]},
+        {"balances.pot": p.after[location], "balances.vault": vault-paid, "balances.received": dest+paid},
+        "authority", z.And(domain,p.ok,funded), "PotPayout "+str(tag))
+
+
 def main(old, new, project):
     from build_port import CURRENT_COMPILER
     import rb
@@ -141,7 +158,7 @@ def main(old, new, project):
                           ("rawBasisShort","u64",344),("minBankruptcyBufferBps","u64",464)):
         require((key,kind,at) in fields,"unexpected market layout " + key)
     products()
-    hashes = {}
+    hashes, contracts = {}, {}
     for tag, name in ((9,"payout_insurance.root"),(21,"claim_reward.root"),(25,"payout_buffer.root")):
         key = str(tag)
         row = inv["selectors"][key]
@@ -156,6 +173,7 @@ def main(old, new, project):
         hashes[key] = digest(raw)
         source = raw.decode()
         verify(source,tag,full_buffer_if_uncleared=tag==25)
+        contracts[key] = payout_contract(project, tag, source)
         if tag == 25:
             cfg = json.loads((HERE/"port-guarded-buffer.json").read_bytes())
             layout = cfg["layout"]["mkt"]
@@ -166,7 +184,7 @@ def main(old, new, project):
             require(generated == source, "unexpected withdrawal lowering")
             check_change(source)
     report = dict(reference=NEW,prior=OLD,compiler=CURRENT_COMPILER,elf_sha256=sha,
-                  source_sha256=hashes,selectors=[9,21,25],audit_sha256=audit,offsets=POTS,
+                  source_sha256=hashes,contracts=contracts,selectors=[9,21,25],audit_sha256=audit,offsets=POTS,
                   status="proved",scope=__doc__,formal_equivalence=False,
                   change="25 refuses every positive withdrawal while either side is uncleared",
                   unchanged=[9,21],negative_controls=["long only","short only"])

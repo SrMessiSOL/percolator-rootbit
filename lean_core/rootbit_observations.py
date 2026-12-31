@@ -21,10 +21,11 @@ def observations(project, name, count, before, after, signer, domain, label):
     raw = path.read_bytes()
     program = Program(ir.encode(raw.decode("utf8")))
     report = verify(program)
-    require(program.checked_integers and report["status"] == "proved"
+    require(report["status"] == "proved"
+            and all(path["proofs"] for path in report["accepting_paths"])
             and len(program.contracts) == count and set(program.accounts) == {"balances", signer}
             and "signer" in program.accounts[signer].flags,
-            "expected checked Rootbit contract " + name)
+            "expected verified Rootbit contract " + name)
     alternatives = []
     for state in paths(program):
         require(set(after) == {"balances."+field for field in program.accounts["balances"].fields},
