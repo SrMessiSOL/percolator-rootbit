@@ -47,7 +47,10 @@ def collect(manifest, root):
         require(re.fullmatch(r"[a-zA-Z_]\w*\.root", name) and name not in sources, "invalid output or collision")
         linked = module.get("linked", False)
         require(type(linked) is bool, "linked must be boolean")
-        if profile.get("family") == "credit":
+        if profile.get("family") == "create-token":
+            from port_token_init import creation_tag
+            tags = [creation_tag(handler,dispatcher,constants)]
+        elif profile.get("family") == "credit":
             from port_credit import dispatch_entries
             _, wrappers = dispatch_entries(handler, dispatcher, constants)
             tags = [wrappers[n][0] for n in profile["entries"]]

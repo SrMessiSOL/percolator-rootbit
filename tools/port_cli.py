@@ -394,12 +394,16 @@ def lower(handler, record_source, constants, profile, *, dispatcher=None, linked
     # Dispatch on the accepted structural grammar, never on project or
     # selector names. A malformed key handler must not fall back to another.
     family = profile.get("family")
-    require(family in (None, "record", "credit", "debit"), "unknown handler family")
+    require(family in (None, "record", "credit", "debit", "create-token"), "unknown handler family")
     if family == "debit":
         from port_debit import lower_debit
         require(dispatcher and support and linked_selector is None, "debit requires support and dispatcher")
         return lower_debit(handler, record_source, constants, profile, dispatcher, support)
     require(support is None, "unexpected support module")
+    if family == "create-token":
+        from port_token_init import lower_token
+        require(dispatcher and linked_selector is None, "expected standalone creation")
+        return lower_token(handler,record_source,constants,profile,dispatcher)
     if family == "credit":
         from port_credit import lower_credit
         require(dispatcher and linked_selector is None, "expected a credit dispatcher")

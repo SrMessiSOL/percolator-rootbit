@@ -42,7 +42,8 @@ class CheckedSource:
         for token in declarations:
             name, kind = token.split(":")
             ref = role + "." + name if role else name
-            require(re.fullmatch(ID, name) and ref not in self.refs and ref not in self.env, token)
+            require(re.fullmatch(ID, name) and ref not in self.refs and ref not in self.regions and ref not in self.env, token)
+            require(not role or name not in ("lamports", "key"), "reserved metadata name")
             opaque = re.fullmatch(r"opaque(\d+)", kind)
             width = int(opaque[1]) if opaque else WIDTH[kind]
             if not role:
@@ -50,11 +51,11 @@ class CheckedSource:
                 self.ix[at, width] = self.env[name] = self.symbol("ix_" + str(at), width)
             else:
                 if opaque:
-                    require(width and width % 8 == 0, token)
+                    require(width > 0, token)
                     self.regions[ref] = (role, at, width)
                 else:
                     self.refs[ref] = (role, at, width)
-                lane = 8 if opaque else width
+                lane = 8 if opaque and width % 8 == 0 else width
                 for pos in range(at, at + width, lane):
                     self.before[role, pos, lane] = self.symbol(f"{role}_{pos}", lane)
             at += width
@@ -157,7 +158,7 @@ class CheckedSource:
             a, b = self.read(node.left), self.read(node.right)
             if isinstance(node.op, (ast.Div, ast.Mod)):
                 require(z.is_int_value(b) and b.as_long() > 0, "nonconstant or zero divisor")
-            value = {ast.Add: lambda: a+b, ast.Mul: lambda: a*b, ast.Div: lambda: a/b,
+            value = {ast.Add: lambda: a+b, ast.Mult: lambda: a*b, ast.Div: lambda: a/b,
                      ast.Mod: lambda: a%b, ast.Sub: lambda: a-b}[type(node.op)]()
             self.guard(fits(value, 8))
             return value

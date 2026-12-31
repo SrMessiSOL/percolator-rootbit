@@ -66,6 +66,14 @@ jobs:
       - name: Generate and validate classic SPL deposit handlers
         if: success() || failure()
         run: python -I port/tests/test_credit_port.py lean-reference rootbit
+      - name: Verify closure conditions and wind-down history model
+        if: success() || failure()
+        run: |
+          python -I port/lean_core/source_close.py
+          python -I port/lean_core/wind_history.py
+      - name: Generate and validate token account creation
+        if: success() || failure()
+        run: python -I port/tests/test_token_port.py lean-reference rootbit
       - name: Check linked variants with the unified compiler
         if: success() || failure()
         working-directory: port/lean_core
@@ -99,6 +107,9 @@ jobs:
       - name: Generate and replay a conditional signed payout
         if: success() || failure()
         run: python -I port/tests/test_debit_port.py lean-reference "$RUNNER_TEMP/generated-debit" "$RUNNER_TEMP/unified-report/core.elf"
+      - name: Re-link conditional payout and check the full history on two Rootbit images
+        if: success() || failure()
+        run: python -I port/tests/test_linked_debit.py lean-reference "$RUNNER_TEMP/unified-report"
       - name: Verify dispatch, independent source obligations and linked writes
         if: success() || failure()
         run: python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/unified-report" "$RUNNER_TEMP"

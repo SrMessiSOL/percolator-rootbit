@@ -64,6 +64,12 @@ def generate(lean, out):
 def main(lean, out, integrated_image, lean_image=None):
     src = generate(lean,out)
     _, options, _ = check.plan()
+    # The single-route compiler rejects pair-specific error mappings for
+    # accounts that belong exclusively to other dispatch rows.
+    roles = {line.split()[1] for line in src.splitlines() if line.startswith(("account ","callee "))}
+    options["errors"] = {key:value for key,value in options["errors"].items()
+                         if not key.startswith("alias.") or set(key.split(".")[1:]) <= roles}
+    assert {k for k in options["errors"] if k.startswith("alias.")} == {"alias.authority.market"}
     options.update(owner_before_size=True,trailing_inputs={src},runtime_cpi_writes={src:("vault","destination")})
     routes = [(21,src)]
     image = check.bundle(routes,**options)
