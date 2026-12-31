@@ -200,10 +200,19 @@ def main(root):
           and resolution["promise_sha256"]==digest(certs/"16/resolve_market.promise"),"Resolve invariant")
     missing = sorted(set(TAGS)-machine.keys())
     total = sum(item["count"] for item in machine.values())
+    reports = root/"reports"
+    history = read(reports/"mixed-history.json")
+    group = {"history-transfers.json","walk-funds.json","history-trades.json","history-resolution.json"}
+    check(history["fixed_effects_required"]==sorted(machine) and history["selectors"]==TAGS
+          and history["formal_equivalence"] is history["release_ready"] is False
+          and history["source_sha256"]=={k:b["source"] for k,b in build["bindings"].items()}
+          and history["reports"]=={name:digest(reports/name) for name in group}
+          and all(history[key]==build[key] for key in ("elf_sha256","reference","compiler")),
+          "mixed accounting evidence mismatch")
     result = dict(compiler=compiler,reference=build["reference"],elf_sha256=expected,elf_bytes=len(image),
                   generated=TAGS,manual=[],review=index,dispatch=dispatch,
                   fixed_abi_machine=machine,scope_count=total,without_fixed_abi_proof=missing,
-                  conditional_source=[walk,thin],resolve_transition=resolution,
+                  conditional_source=[walk,thin],resolve_transition=resolution,conditional_accounting=history,
                   signed_replays="Separate workflow. No runtime result inferred here.",
                   formal_equivalence=False,release_ready=False,
                   open_obligations=["Full upstream promises for all selectors, including arbitrary layouts",
@@ -214,7 +223,7 @@ def main(root):
     print("OnlyListed covers empty input and 232 unknown bytes.")
     print(total,"fixed ABI scopes from PC zero across",len(machine),"selectors",sorted(machine))
     print("No fixed ABI proof in this run for",missing)
-    print("Conditional source lemmas for 10 and 12. Separate one-step Resolve invariant.")
+    print(history["theorem"], "under local hypotheses for initialization and 23 successors.")
     print("Open obligations:",*result["open_obligations"],sep="\n  ")
 
 

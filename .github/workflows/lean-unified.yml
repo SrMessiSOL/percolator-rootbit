@@ -757,6 +757,14 @@ jobs:
       - name: Check both portfolio walks and the conservation of paid money
         if: success() || failure()
         run: python -I port/lean_core/history_walk_funds.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/walk-funds.json"
+      - name: Check trades, takeover fees, unpaid gains and lock top-ups
+        if: success() || failure()
+        run: python -I port/lean_core/history_trades.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/history-trades.json"
+      - name: Check clearing, resolution and claims
+        if: success() || failure()
+        run: python -I port/lean_core/history_resolution.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/history-resolution.json"
+      - name: Compose mixed histories under the local accounting premises
+        run: python -I port/lean_core/history_funds.py "$RUNNER_TEMP/fill"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -765,10 +773,13 @@ jobs:
             ${{ runner.temp }}/fill/*-source.json
             ${{ runner.temp }}/fill/history-transfers.json
             ${{ runner.temp }}/fill/walk-funds.json
+            ${{ runner.temp }}/fill/history-trades.json
+            ${{ runner.temp }}/fill/history-resolution.json
+            ${{ runner.temp }}/fill/mixed-history.json
             ${{ runner.temp }}/fill/project/offer-control.json
           if-no-files-found: error
   current-promises:
-    needs: current
+    needs: [current, current-sources]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -806,6 +817,11 @@ jobs:
         if: success() || failure()
         run: bash port/lean_core/certify_project.sh
       - name: Check every machine scope against the same CLI image
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: current-source-reports
+          path: ${{ runner.temp }}/fill/reports
+      - name: Bind accounting and machine reports to the same build
         run: |
           set -euo pipefail
           python -I port/lean_core/current_evidence.py "$RUNNER_TEMP/fill" | tee -a "$GITHUB_STEP_SUMMARY"
