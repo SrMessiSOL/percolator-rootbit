@@ -217,7 +217,7 @@ def main(lean, project, out):
     report = dict(reference=head, reviewed=reviewed, compiler=build["compiler"],
                   build_elf_sha256=build["elf_sha256"], solver=z.get_version_string(),
                   source_sha256={t: pin for t, (_, pin) in close.PINS.items()},
-                  selectors=[10, 12], formal_equivalence=False,
+                  selectors=[10, 12], formal_equivalence=False, status="proved", conserved=True,
                   scope="Conditional induction over arbitrary finite histories of unsigned 10 and 12",
                   claims=["Market cash and per-leg worth identities", "Two-pass prefix conservation",
                           "Touched paid money unchanged, outside records and vault framed",

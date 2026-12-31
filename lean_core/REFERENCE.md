@@ -76,7 +76,9 @@ coverage extends to every finite duplicate-free selection of accounts.
 The proof allows a reserved surplus and changes of the touched set between
 calls. A separate local bound checks the vault decrease against losses
 authorized by pre-state signers. The gross bound sums step decreases, so a
-later deposit cannot compensate for an unauthorized withdrawal.
+later deposit cannot compensate for an unauthorized withdrawal. The
+no-signers corollary requires an empty signer list at every Core entry.
+An absent portfolio owner alone does not satisfy that premise.
 
 The bridge from Core takes `RecordsFollowTheVault` and
 `VaultFallsOnlyForSigners` as hypotheses. The general path theorem requires
@@ -86,7 +88,10 @@ clock steps. It does not assume a particular history length or number of keys.
 For Rootbit, the solver checks a finite-ledger model under the assumptions
 in each report. Starting with a covered ledger, the difference between
 vault tokens and paid money remains the initial reserve plus any external
-donations. Transaction failure restores the entry snapshot by assumption.
+donations. The solver counts withdrawal authorizations on transfer steps.
+The Lean bound and fixture observer also count signed decreases on internal
+trades, so their upper bound can be higher than the amount withdrawn.
+Transaction failure restores the entry snapshot by assumption.
 The following table identifies the local arguments used in the induction.
 
 | Operations | Local check | Main boundary |

@@ -126,6 +126,11 @@ def induction(tags):
         print("MUTATION REJECTED", label)
 
 
+def established(data, name):
+    return (data.get("status") == "proved" and data.get("conserved") is True
+            and (name != "history-transfers.json" or data.get("signed_outflow") is True))
+
+
 def main(root):
     project = root/"project"
     meta = json.loads((project/"build.json").read_bytes())
@@ -145,6 +150,12 @@ def main(root):
     for name, group in INPUTS.items():
         raw = (root/name).read_bytes()
         data = json.loads(raw)
+        require(established(data, name), "missing or failed accounting proof " + name)
+        require(not established(dict(data, status="unknown"), name) and
+                not established(dict(data, conserved=False), name), "accepted failed report")
+        if name == "history-transfers.json":
+            require(not established(dict(data, signed_outflow=False), name),
+                    "accepted unproved withdrawal authority")
         require(data["reference"] == CANDIDATE and data["compiler"] == CURRENT_COMPILER
                 and data.get("elf_sha256", data.get("build_elf_sha256")) == digest
                 and data["formal_equivalence"] is False and sorted(data["selectors"]) == list(group)
@@ -155,6 +166,7 @@ def main(root):
     report = dict(compiler=CURRENT_COMPILER, reference=CANDIDATE, elf_sha256=digest,
                   source_sha256=hashes, reports=reports, selectors=tags, initialization=0,
                   fixed_effects_required=[2, 5, 14, 16, 19, 22, 26, 27], scope=__doc__,
+                  status="proved", conserved=True, signed_outflow=True,
                   theorem="Conditional finite-prefix coverage, reserve and signed gross outflow",
                   formal_equivalence=False, release_ready=False)
     (root/"mixed-history.json").write_text(json.dumps(report, indent=2)+"\n")

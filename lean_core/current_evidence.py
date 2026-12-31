@@ -204,6 +204,7 @@ def main(root):
     history = read(reports/"mixed-history.json")
     group = {"history-transfers.json","walk-funds.json","history-trades.json","history-resolution.json"}
     check(history["fixed_effects_required"]==sorted(machine) and history["selectors"]==TAGS
+          and history["status"]=="proved" and history["conserved"] is history["signed_outflow"] is True
           and history["formal_equivalence"] is history["release_ready"] is False
           and history["source_sha256"]=={k:b["source"] for k,b in build["bindings"].items()}
           and history["reports"]=={name:digest(reports/name) for name in group}

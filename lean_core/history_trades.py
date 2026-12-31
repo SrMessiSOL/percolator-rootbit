@@ -275,6 +275,7 @@ def main(lean, project, out):
     report = dict(reference=head, compiler=build["compiler"], elf_sha256=build["elf_sha256"],
                   source_sha256={str(t): p for t, (_, p) in offer.PINS.items()}, selectors=sorted(offer.PINS),
                   reviewed=reviewed, formal_equivalence=False, solver=z.get_version_string(),
+                  status="proved", conserved=True,
                   scope="Conditional accounting for arbitrary finite histories of 11, 15 and 23",
                   traversal=traversal,
                   claims=["Full-or-zero gain payout, equal market and leg claim deltas",
