@@ -4,8 +4,26 @@ from kernel_cpi import TOKEN
 from port_cli import clean, numeric_constant, records, require
 from port_credit import dispatch_entries
 from port_debit import declaration, payment, snapshot, unique
-from port_inline import Inline, members
+from port_inline import Flag, Inline, members
 from port_records import identifier, marked, full, shape_for_close
+
+
+def predicate(raw, env, address, emitter):
+    """Pure disjunction of conjunctions of bound word comparisons.
+
+    Branches select only 0/1 words. The input grammar rejects any operand
+    that could fail or cause effects when evaluated unconditionally.
+    """
+    result="0"
+    for clause in raw.split(" || "):
+        term="1"
+        for test in clause.split(" && "):
+            comparison=full(r"(?P<name>\w+) (?P<op>==|!=) (?P<n>0|[1-9][0-9]*)",test,"word comparison")
+            require(comparison["name"] in env and int(comparison["n"])<2**64,"snapshot operand")
+            value=address(env[comparison["name"]],"u64")
+            term=emitter.select((value,comparison["op"],comparison["n"]),term,"0")
+        result=emitter.select((term,"==","1"),"1",result)
+    return Flag(result)
 
 
 def read_snapshot(module, fn, context, record, target, kind, group, address, emitter):
@@ -23,13 +41,19 @@ def read_snapshot(module, fn, context, record, target, kind, group, address, emi
         env[match[1]]=projection(match[2])
         binds=binds[match.end():]
     fields=members(module,kind)
-    values={key:"0" for key in fields}
+    values={key:Flag("0") if ty=="Bool" else "0" for key,ty in fields.items()}
     assigned=set()
     for pair in read["fields"].split(", "):
         key,sep,raw=pair.partition(" := ")
-        require(sep and key not in assigned and fields.get(key)=="UInt64","invalid record field")
+        require(key not in assigned and fields.get(key) in ("Bool","UInt64"),"invalid record field")
         assigned.add(key)
-        if raw.startswith("if "):
+        if fields[key]=="Bool":
+            require(sep,"missing Boolean expression")
+            val=predicate(raw,env,address,emitter)
+        elif not sep:
+            require(key in env,"unknown shorthand field")
+            val=address(env[key],"u64")
+        elif raw.startswith("if "):
             q=full(r"if (?P<a>\w+) == (?P<value>[\w.]+) then 0 else (?P<b>\w+)",raw,"conditional field")
             a=address(env[q["a"]],"u8")
             b=address(env[q["b"]],"u64")

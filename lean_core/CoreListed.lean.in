@@ -1,0 +1,29 @@
+import Percolator.Core.Audit.Program
+
+/- The table is extracted from the generated dispatch policy checked against
+   the linked prefix. Handler bodies are arbitrary. Only successful dispatch
+   is specified by this proposition, matching Audit.Program.OnlyListed. -/
+set_option autoImplicit false
+namespace Rootbit.Core
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.CheckedDispatch Percolator
+
+def entries (run : UInt8 → Ptr → SolanaM Unit) : OpcodeRows :=
+  [@ENTRIES@]
+
+def OnlyListed : Prop := ∀ (run : UInt8 → Ptr → SolanaM Unit)
+    (c c' : Chain) (ms : List TxAccMeta) (sg : List Pubkey) (ix : ByteArray) (pid : Pubkey),
+    AgaveTxBounds c ms sg ix →
+    Ran (dispatchRows (entries run) Err.invalidInstructionData) c ms sg ix pid c' →
+    0 < ix.size ∧ byteArrayRead ix 0 ∈ Percolator.Core.Audit.Program.opcodes
+
+theorem onlyListed : OnlyListed := by
+  intro run c c' ms sg ix pid bounds ran
+  have same : (entries run).map Prod.fst = Percolator.Core.Audit.Program.opcodes := rfl
+  have unique : ((entries run).map Prod.fst).Nodup := by rw [same]; decide
+  obtain ⟨long, _, member, _⟩ := ran.row bounds unique
+  refine ⟨long, ?_⟩
+  rw [← same]
+  exact List.mem_map_of_mem (f := Prod.fst) member
+
+#print axioms Rootbit.Core.onlyListed
+end Rootbit.Core

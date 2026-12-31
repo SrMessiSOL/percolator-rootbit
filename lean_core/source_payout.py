@@ -145,7 +145,7 @@ class Payout(CheckedSource):
         return total / int(m[4])
 
 
-def policy(p, op, held, amount):
+def policy(p, op, held, amount, *, full_buffer_if_uncleared=False):
     """Audit/Positions and Audit/PotPayout, with exact natural-number division.
 
     A fresh product is a relaxation, never a free choice needed for success.
@@ -175,19 +175,26 @@ def policy(p, op, held, amount):
         side = z.If(m(320) >= m(328), m(320), m(328))
         worth = -((-x) / 1_000_000)
         ask = -((-y) / 10_000)
+        if full_buffer_if_uncleared:
+            # Positions.bankruptcyBufferAsks after #481. Use the upstream
+            # minimum, independently of how the generated branch rejects.
+            uncleared = z.Or(z.And(m(320) == 0, m(336) != 0),
+                             z.And(m(328) == 0, m(344) != 0))
+            ask = z.If(uncleared, held, ask)
         inputs = [(side, m(280)), (worth, m(464))]
         bounds.append(z.Implies(worth <= MAX, y <= MAX**2))
         permitted = z.And(worth <= MAX, ask <= left)
     return bounds, permitted, inputs
 
 
-def specification(p, op):
+def specification(p, op, *, full_buffer_if_uncleared=False):
     key_at, pot_at = POTS[op]
     k = ("market",pot_at,8)
     held = p.before[k]
     tag, asked = p.ix[0,1], p.ix[1,8]
     amount = z.If(asked == 0, held, asked) if op == 21 else asked
-    bounds, backing, inputs = policy(p, op, held, amount)
+    bounds, backing, inputs = policy(p, op, held, amount,
+                                      full_buffer_if_uncleared=full_buffer_if_uncleared)
     key = p.before["market",key_at,32]
     allowed = z.And(tag == op, p.signed,
         *(p.meta[r]["lamports"] > 0 for r in ("dex","market","destination","vault")),
@@ -233,7 +240,7 @@ def witness(label, *facts):
     print(label, "asked", s.model().eval(z.Int("ix_1")))
 
 
-def controls(source, op):
+def controls(source, op, *, full_buffer_if_uncleared=False):
     field = {9:"insurance", 21:"rewards", 25:"buffer"}[op]
     key = {9:"insurance_key", 21:"reward_key", 25:"buffer_key"}[op]
     rhs = "market.rewards - amount" if op == 21 else "left"
@@ -256,7 +263,8 @@ def controls(source, op):
     for label,old,new,asked in tests:
         require(source.count(old) == 1, old)
         q = Payout(source.replace(old,new))
-        domain, allowed, effects, _, _ = specification(q, op)
+        domain, allowed, effects, _, _ = specification(q, op,
+            full_buffer_if_uncleared=full_buffer_if_uncleared)
         if label == "OnlyIf":
             mismatch = z.And(q.ok, z.Not(allowed))
         elif label == "Works":
@@ -267,9 +275,10 @@ def controls(source, op):
                 domain, concrete(q,op,asked,short=old==" + 9999)"), mismatch)
 
 
-def verify(source, op):
+def verify(source, op, *, full_buffer_if_uncleared=False):
     p = Payout(source)
-    domain, allowed, effects, inputs, amount = specification(p,op)
+    domain, allowed, effects, inputs, amount = specification(p,op,
+        full_buffer_if_uncleared=full_buffer_if_uncleared)
     prefix = f"PotPayout {op} "
     # Discharge the premises of the product relaxation independently of
     # source acceptance and before using the bounds on the result.
@@ -301,7 +310,7 @@ def verify(source, op):
     for asked in ((10,0) if op == 21 else (10,)):
         witness(prefix + "WITNESS signed success and unsigned refusal",
                 domain, allowed, p.ok, z.Not(unsigned), funded, concrete(p,op,asked))
-    controls(source,op)
+    controls(source,op,full_buffer_if_uncleared=full_buffer_if_uncleared)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 Emit fresh ordinary Rootbit bindings. Calls inline their checked source
 definitions. Unknown names, recursive calls and unsupported effects fail.
 """
+from dataclasses import dataclass
 import re
 from port_cli import require, numeric_constant
 from port_debit import declaration, unique
@@ -16,13 +17,21 @@ def members(module, ty):
     raw = raw[6:]
     fields = {}
     while raw:
-        m = re.match(r"(?:\(([\w ]+) : (\w+)(?: := 0)?\)|(\w+) : (\w+))(?: |$)",raw)
+        m = re.match(r"(?:\(([\w ]+) : (\w+)(?: := (0|false))?\)|(\w+) : (\w+))(?: |$)",raw)
         require(m, "unsupported record declaration")
-        for name in (m[1] or m[3]).split():
+        require(m[3] is None or (m[2],m[3]) in (("UInt64","0"),("Bool","false")),
+                "invalid member default")
+        for name in (m[1] or m[4]).split():
             require(name not in fields, "duplicate projection")
-            fields[name] = m[2] or m[4]
+            fields[name] = m[2] or m[5]
         raw = raw[m.end():]
     return fields
+
+
+@dataclass(frozen=True)
+class Flag:
+    """A Bool projected as a word with value zero or one."""
+    word: str
 
 
 def scalar(value):
@@ -57,6 +66,9 @@ class Inline:
         return v
 
     def arithmetic(self, op, lhs, rhs):
+        if isinstance(lhs,Flag):
+            require(op in ("=","==") and type(rhs) is bool,"expected Boolean equality")
+            return lhs.word, "==", "1" if rhs else "0"
         a,b=scalar(lhs),scalar(rhs)
         if op in ("≤","<=","=="):
             return (a,"<=" if op=="≤" else op,b)
@@ -171,12 +183,18 @@ class Inline:
 
         def expr():
             v=atom()
-            while tokens and tokens[0] in ("+","-","≤","<=","=="):
+            while tokens and tokens[0] in ("+","-","≤","<=","==","="):
                 op=take()
                 v=self.arithmetic(op,v,atom())
             return v
 
-        while tokens and tokens[0]=="let":
+        while tokens and tokens[0] in ("let","Scalar.require"):
+            if tokens[0]=="Scalar.require":
+                require(atom() is None and ty=="Scalar Unit","invalid guard statement")
+                if not tokens:
+                    self.stack.pop()
+                    return None
+                continue
             take("let")
             tmp=identifier(take())
             require(take() in (":=","←") and tmp not in env,"invalid binding")

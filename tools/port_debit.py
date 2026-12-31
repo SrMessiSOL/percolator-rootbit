@@ -35,7 +35,8 @@ def snapshot(module, name):
                   declaration(module,name,"structure"), "debit snapshot")
     require(len({fields[k] for k in ("amount","held","digits","bump","unused")})==5, "ambiguous snapshot")
     ignored = declaration(module,fields["type"],"structure")
-    require(re.fullmatch(r"where(?: \([\w ]+ : UInt64 := 0\))+",ignored), "nonconstant default record")
+    require(re.fullmatch(r"where(?: \([\w ]+ : (?:UInt64 := 0|Bool := false)\))+",ignored),
+            "nonconstant default record")
     return fields
 
 
