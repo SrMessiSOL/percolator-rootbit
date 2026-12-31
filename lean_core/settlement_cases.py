@@ -169,7 +169,12 @@ def execute(image, pid, wallets, calls, before, tx=None):
     err = result.err() if failed else None
     assert vm.get_balance(payer) == 10**9 - meta.fee()
     assert not any(meta.inner_instructions())
-    assert not any(line.startswith("Program log:") for line in meta.logs())
+    events = [line for line in meta.logs() if line.startswith("Program log:")]
+    expected_events = []
+    if not failed and calls[-1].data == b"\x10":
+        gains = int.from_bytes(vm.get_account(calls[-1].keys[0]).data[376:384], "little")
+        expected_events.append("Program log: " + ", ".join(map(hex, (16, SLOT, gains, 0, 0))))
+    assert events == expected_events, (events, expected_events)
     after = {k: vm.get_account(k) for k in before}
     if failed:
         assert after == before

@@ -9,7 +9,7 @@ def main():
     directory=Path(sys.argv[1])
     port=Path(__file__).resolve().parents[1]
     sys.path.insert(0,str(port/"tools"))
-    from kernel_values import KernelValues,bind_scalar_origins,emit_from_ssa,scalar_leaves
+    from kernel_values import KernelValues,bind_scalar_origins,emit_from_ssa,scalar_leaves,emit_from_loads
     def read(name):return json.loads((directory/name).read_text())
     fixture=read("fixture-kernel.json")
     side=read("fixture-kernel.json.constructors.json")
@@ -50,6 +50,7 @@ def main():
     assert (resolved,projected)==(22,18),(resolved,projected)
     print("All scalar producer origins resolved",resolved,projected,flush=True)
     n=0; signed=0; projections=0; candidates=[]; signed_candidates=[]; choices=[]
+    physical=[]
     for e in entries:
         for contract in e["cpi_contracts"]:
             info=contract["scalar_origins"]
@@ -122,12 +123,45 @@ account slot5 mut"""
             assert len(image)>120
             if contract["signer_seeds"]:signed_candidates.append((image,conditional))
             else:candidates.append(image)
+            # The operand coordinates must be recovered from the actual loads,
+            # including the instruction cursor after all trailing accounts.
+            fields,loaded=emit_from_loads(contract,{i:f"slot{i}" for i in range(7)})
+            pda=bool(contract["signer_seeds"])
+            expected={None:"ix0:u8 ix1:u64",0:"gap0:opaque4 at4:u8 at5:u8" if pda else "gap0:opaque5 at5:u8"}
+            if conditional:expected[1]="gap0:opaque400 at400:u64"
+            assert fields==expected,(e["selector"],fields)
+            assert "u8(slot0.at5)" in loaded
+            if pda:assert "explicit_bump(slot0.at4)" in loaded
+            if conditional:assert "if ix1 == 0\n    port_choice0 = slot1.at400" in loaded
+            else:assert "u64(ix1)" in loaded
+            layout=roles.splitlines()
+            for index in fields:
+                if index is not None:layout[index]=f"account slot{index} owned "+fields[index]
+            fragment="\n".join(["program loaded_transfer","checked integers","input "+fields[None],
+                                *layout,f'callee slot6 "{TOKEN}"',loaded,"accept",""])
+            assert len(analyze(fragment).invocations)==1
+            physical.append((compile_program(ir.encode(fragment))[0],pda,conditional,e["selector"]))
             # A disappeared source value cannot be silently guessed.
             try:emit_from_ssa(contract,{i:f"slot{i}" for i in range(7)}, {})
             except ValueError as exc:assert "typed SSA" in str(exc)
             else:raise AssertionError("missing scalar producer accepted")
     assert (n,signed,projections,len(candidates),len(signed_candidates))==(22,4,18,3,4),(n,signed,projections,len(candidates),len(signed_candidates))
     assert choices==[(21,"payload",1)],choices
+    assert len(physical)==7
+    for name in ("LeanSVM.Input.skipAccounts","LeanSVM.AccountView.dataPtr","instSubUInt64","instAddUInt64"):
+        altered=dict(graph,nodes=[dict(n,name="Other."+name) if
+                     n.get("kind")=="const" and n.get("name")==name else n for n in graph["nodes"]])
+        # Alter the stored effect for skipAccounts as well since this test
+        # deliberately uses the existing plan rather than re-running extraction.
+        row=deepcopy(next(e for e in entries if e["selector"]==21))
+        for step in row["steps"]:
+            if step.get("callee")==name:step["callee"]="Other."+name
+        bind_scalar_origins(altered,side,row)
+        c=row["cpi_contracts"][0]
+        assert c["scalar_origins"]["status"]=="resolved" and c["scalar_loads"]["status"]=="unresolved"
+        try:emit_from_loads(c,{i:f"slot{i}" for i in range(7)})
+        except ValueError as exc:assert "unresolved scalar loads" in str(exc)
+        else:raise AssertionError("missing physical address accepted")
     # Equally shaped terms using a different equality or decision instance
     # must not be translated as ordinary integer equality.
     for name in ("instLinearOrderPackageUInt64","instDecidableEqBool"):
@@ -144,9 +178,22 @@ account slot5 mut"""
     assert row["cpi_contracts"][0]["scalar_origins"]["status"]=="unresolved"
     for image in candidates:replay(image,TOKEN)
     for image,conditional in signed_candidates:replay_signed(image,TOKEN,conditional)
+    for image,pda,conditional,tag in physical:
+        if pda:replay_signed(image,TOKEN,conditional,tag)
+        else:replay(image,TOKEN,tag)
+    print("Seven additional physical load fragments matched SPL receipts. Source control flow and effects remain separate.")
     print("Resolved",n,"scalar operands,",projections,"record projections; seven positional transfer fixtures built including four signed forms. No whole-handler lowering claimed.")
 
-def replay(image,token_id):
+def instruction_failure(result,ixs):
+    """Account contents can change between identical messages. Reject pre-execution failures."""
+    from solders.transaction_metadata import FailedTransactionMetadata
+    from solders.transaction_status import TransactionErrorInstructionError
+    assert isinstance(result,FailedTransactionMetadata),str(result)
+    error=result.err()
+    assert isinstance(error,TransactionErrorInstructionError) and error.index==len(ixs)-1,str(error)
+
+
+def replay(image,token_id,tag=None):
     from struct import pack
     from solders.account import Account
     from solders.instruction import AccountMeta,Instruction
@@ -162,13 +209,16 @@ def replay(image,token_id):
     pid,mint,src,dst,f0,f1=[Pubkey.new_unique() for _ in range(6)]
     vm.add_program(pid,image)
     for f in (f0,f1):vm.set_account(f,Account(10**7,b"",Pubkey.default()))
+    def precision(d):return Account(10**7,bytes([17,18,19,20,21,d]),pid)
+    if tag is not None:vm.set_account(f0,precision(6))
     vm.set_account(mint,Account(10**7,bytes(36)+pack("<QBB",100,6,1)+bytes(36),spl))
     def token(owner,amount):
         return Account(10**7,bytes(mint)+bytes(owner)+pack("<Q",amount)+bytes(36)+b"\x01"+bytes(56),spl)
     original_src=token(operator.pubkey(),80);original_dst=token(payer.pubkey(),20)
     vm.set_account(src,original_src);vm.set_account(dst,original_dst)
     def instruction(n,dec=6):
-        return Instruction(pid,pack("<QB",n,dec),[AccountMeta(f0,False,False),AccountMeta(f1,False,False),
+        data=pack("<QB",n,dec) if tag is None else pack("<BQ",tag,n)
+        return Instruction(pid,data,[AccountMeta(f0,False,False),AccountMeta(f1,False,False),
             AccountMeta(operator.pubkey(),True,False),AccountMeta(src,False,True),AccountMeta(mint,False,False),
             AccountMeta(dst,False,True),AccountMeta(spl,False,False)])
     tx=Transaction.new_signed_with_payer([instruction(25)],payer.pubkey(),[payer,operator],vm.latest_blockhash())
@@ -180,14 +230,15 @@ def replay(image,token_id):
     call=inner[0].instruction();keys=tx.message.account_keys
     assert keys[call.program_id_index]==spl and [keys[i] for i in call.accounts]==[src,mint,dst,operator.pubkey()]
     assert call.data==pack("<BQB",12,25,6)
-    for ixs in ([instruction(90)],[instruction(25,5)],[instruction(25),instruction(90)]):
+    for dec,ixs in ((6,[instruction(90)]),(5,[instruction(25,5)]),(6,[instruction(25),instruction(90)])):
+        if tag is not None:vm.set_account(f0,precision(dec))
         vm.set_account(src,original_src);vm.set_account(dst,original_dst)
         tx=Transaction.new_signed_with_payer(ixs,payer.pubkey(),[payer,operator],vm.latest_blockhash())
-        assert isinstance(vm.send_transaction(tx),FailedTransactionMetadata)
+        instruction_failure(vm.send_transaction(tx),ixs)
         assert vm.get_account(src)==original_src and vm.get_account(dst)==original_dst
     print("Position+SSA transfer fixture: exact CPI receipt, balances, rejecting and rollback controls passed.")
 
-def replay_signed(image,token_id,conditional=False):
+def replay_signed(image,token_id,conditional=False,tag=None):
     from struct import pack
     from solders.account import Account
     from solders.instruction import AccountMeta,Instruction
@@ -203,8 +254,10 @@ def replay_signed(image,token_id,conditional=False):
     src,bump=Pubkey.find_program_address([b"dvlt",bytes(f0)],pid)
     vm.add_program(pid,image)
     for f in (f1,f2):vm.set_account(f,Account(10**7,b"",Pubkey.default()))
-    def bump_record(b):return Account(10**7,bytes([b]),pid)
+    def bump_record(b):return Account(10**7,bytes([b]) if tag is None else bytes([17,18,19,20,b,6]),pid)
+    def balance_record(held):return Account(10**7,b"\x55"*400+pack("<Q",held),pid)
     vm.set_account(f0,bump_record(bump))
+    if conditional and tag is not None:vm.set_account(f1,balance_record(37))
     vm.set_account(mint,Account(10**7,bytes(36)+pack("<QBB",100,6,1)+bytes(36),spl))
     def token(owner,amount):
         return Account(10**7,bytes(mint)+bytes(owner)+pack("<Q",amount)+bytes(36)+b"\x01"+bytes(56),spl)
@@ -212,6 +265,7 @@ def replay_signed(image,token_id,conditional=False):
     vm.set_account(src,original_src);vm.set_account(dst,original_dst)
     def instruction(n,held=37):
         data=pack("<QQB",n,held,6) if conditional else pack("<QB",n,6)
+        if tag is not None:data=pack("<BQ",tag,n)
         return Instruction(pid,data,[AccountMeta(f0,False,False),AccountMeta(f1,False,False),
             AccountMeta(f2,False,False),AccountMeta(dst,False,True),AccountMeta(mint,False,False),
             AccountMeta(src,False,True),AccountMeta(spl,False,False)])
@@ -225,7 +279,7 @@ def replay_signed(image,token_id,conditional=False):
     assert keys[call.program_id_index]==spl and [keys[i] for i in call.accounts]==[src,mint,dst,src]
     assert call.data==pack("<BQB",12,25,6)
     assert vm.get_account(f0)==bump_record(bump)
-    failures=[(bump,[instruction(90)]),((bump+1)%256,[instruction(25)]),(bump,[instruction(25),instruction(90)])]
+    failures=[(bump,[instruction(90)],37),((bump+1)%256,[instruction(25)],37),(bump,[instruction(25),instruction(90)],37)]
     if conditional:
         vm.set_account(src,original_src);vm.set_account(dst,original_dst)
         tx=Transaction.new_signed_with_payer([instruction(0,37)],payer.pubkey(),[payer],vm.latest_blockhash())
@@ -237,12 +291,14 @@ def replay_signed(image,token_id,conditional=False):
         call=inner[0].instruction();keys=tx.message.account_keys
         assert keys[call.program_id_index]==spl and [keys[i] for i in call.accounts]==[src,mint,dst,src]
         assert call.data==pack("<BQB",12,37,6) and vm.get_account(f0)==bump_record(bump)
-        failures.extend([(bump,[instruction(0,90)]),(bump,[instruction(25),instruction(0,70)])])
-    for b,ixs in failures:
+        failures.extend([(bump,[instruction(0,90)],90),(bump,[instruction(25),instruction(0,70)],70)])
+    for b,ixs,held in failures:
+        if conditional and tag is not None:vm.set_account(f1,balance_record(held))
         vm.set_account(f0,bump_record(b));vm.set_account(src,original_src);vm.set_account(dst,original_dst)
         tx=Transaction.new_signed_with_payer(ixs,payer.pubkey(),[payer],vm.latest_blockhash())
-        assert isinstance(vm.send_transaction(tx),FailedTransactionMetadata),str(tx)
+        instruction_failure(vm.send_transaction(tx),ixs)
         assert vm.get_account(src)==original_src and vm.get_account(dst)==original_dst and vm.get_account(f0)==bump_record(b)
+        if conditional and tag is not None:assert vm.get_account(f1)==balance_record(held)
     print("PDA positional fixture: derived signer, repeated ordered meta, exact state and rollback matched.")
 
 

@@ -1,15 +1,16 @@
 """Typed reduction of simple constructor projections from elaborated Lean.
 
 Constructor identities/arity come from ConstantInfo.ctorInfo in the same
-checked environment, never from a guessed '.mk' suffix. This pass resolves
-scalar producers, not their physical account storage or runtime effects.
+checked environment, never from a guessed '.mk' suffix. Literal-offset
+loads have conditional coordinates. Full handler ordering still matters.
 """
 import re
-from kernel_word import KernelWord,require
+from kernel_word import require
+from kernel_accounts import AccountOrigins,NEXT,NONDUP
 
 TYPES={"u8":"UInt8","u32_le":"UInt32","u64":"UInt64"}
 
-class KernelValues(KernelWord):
+class KernelValues(AccountOrigins):
     def __init__(self,graph,sidecar):
         super().__init__(graph)
         require(sidecar.get("schema")==1 and sidecar.get("dispatcher")==graph["dispatcher"],
@@ -147,6 +148,79 @@ class KernelValues(KernelWord):
                         "type":TYPES[kind],"projection_trace":list(trace)}
         return None
 
+    def args_of(self,node,name,count):
+        head,args=self.split(node)
+        if head.get("kind")=="const" and head["name"]==name and len(args)==count:
+            return args
+        return None
+
+    def literal(self,node,ty):
+        """Exact standard numerals only, without narrowing or wrapping an offset."""
+        args=self.args_of(node,"OfNat.ofNat",3)
+        if not args or not self.constant(args[0],ty):return None
+        n=self.node(args[1])
+        instance="instOfNatNat" if ty=="Nat" else "UInt64.instOfNat"
+        if n["kind"]!="nat" or self.args_of(args[2],instance,1)!=[args[1]]:return None
+        v=n["value"]
+        if not isinstance(v,str) or not v.isascii() or not v.isdecimal() or len(v)>20:return None
+        return int(v) if int(v)<2**64 else None
+
+    def arithmetic(self,ref,op,ty):
+        args=self.args_of(ref["node"],"H"+op+".h"+op,6)
+        if not args or not all(self.constant(i,ty) for i in args[:3]):return None
+        inst=self.args_of(args[3],"instH"+op,2)
+        if not inst or not self.constant(inst[0],ty) or not self.constant(inst[1],"inst"+op+"UInt64"):
+            return None
+        return self.ref(args[4],ref["environment"]),args[5]
+
+    def instruction_cursor(self,row,bindings,counts):
+        args=row["args"]
+        if len(args)!=2 or not self.constant(row["result_type"],"LeanSVM.Ptr"):return False
+        cursor=self.cursor(args[0],bindings)
+        diff=self.arithmetic(args[1],"Sub","UInt64")
+        if cursor is None or not diff or self.variable(diff[0]) not in counts:return False
+        size=self.args_of(diff[1],"UInt64.ofNat",1)
+        if not size:return False
+        n=self.node(size[0])
+        if n["kind"]=="const":
+            decl=self.declarations.get(n["name"])
+            if not decl or decl["body"] is None or not self.constant(decl["type"],"Nat"):return False
+            size=[decl["body"]]
+        return self.literal(size[0],"Nat")==cursor[0]
+
+    def load_coordinates(self,rows,wanted):
+        """Retain locations at load time. Do not guess from field names or CPI roles."""
+        bindings={}; checked={}; counts=set(); lengths=set(); result={}
+        previous=None
+        for row in rows.values():
+            op=row.get("callee");args=row.get("args",[]);ident=row["id"]
+            ty=row["result_type"]
+            if op=="LeanSVM.Input.numAccounts" and len(args)==1 and self.constant(ty,"UInt64"):
+                if self.variable(args[0])=="input":counts.add(ident)
+            elif op==NONDUP and len(args)==2 and self.constant(ty,"Unit"):
+                cursor=self.cursor(args[0],bindings)
+                if cursor is not None:checked[cursor]=ident
+            elif op==NEXT and len(args)==1 and self.constant(ty,"LeanSVM.Ptr"):
+                cursor=self.cursor(args[0],bindings)
+                if cursor is not None and previous and checked.get(cursor)==previous and cursor[0]<255:
+                    bindings[ident]=(cursor[0]+1,(*cursor[1],ident))
+            elif op=="LeanSVM.Input.skipAccounts" and self.instruction_cursor(row,bindings,counts):
+                lengths.add(ident)
+            elif ident in wanted and op in ("LeanSVM.loadU8","LeanSVM.loadU32","LeanSVM.loadU64") and len(args)==2:
+                bits=int(op.removeprefix("LeanSVM.loadU"))
+                offset=self.literal(args[1]["node"],"UInt64")
+                if self.constant(ty,f"UInt{bits}") and offset is not None and offset+bits//8<=2**64:
+                    data=self.argument(args[0],"LeanSVM.AccountView.dataPtr")
+                    location=self.checked(data,bindings,checked) if data is not None else None
+                    adjusted=self.arithmetic(args[0],"Add","LeanSVM.Ptr")
+                    if location is not None:
+                        result[ident]=dict(kind="account-data",offset=offset,width=bits//8,**location)
+                    elif (adjusted and self.variable(adjusted[0]) in lengths
+                          and self.literal(adjusted[1],"LeanSVM.Ptr")==8):
+                        result[ident]=dict(kind="instruction-data",offset=offset,width=bits//8)
+            previous=ident
+        return result
+
     def walk(self,steps,contracts,rows=None):
         rows=dict(rows or {})
         for row in steps:
@@ -164,6 +238,14 @@ class KernelValues(KernelWord):
                             origins.append({"section":section,"operand":i,"origin":origin})
                 contract["scalar_origins"]={"status":"resolved" if all(o["origin"] is not None for o in origins) else "unresolved",
                                             "operands":origins,"machine_certified":False}
+                wanted={leaf["value"] for o in origins if o["origin"] is not None
+                        for leaf in scalar_leaves(o["origin"]) if leaf["kind"]=="ssa"}
+                loads=self.load_coordinates(rows,wanted)
+                complete=contract["scalar_origins"]["status"]=="resolved" and wanted==loads.keys()
+                contract["scalar_loads"]={"status":"conditional" if complete else "unresolved",
+                    "locations":loads,"machine_certified":False,
+                    "assumptions":["valid loader and account count","readable instruction and account fields",
+                        "values sampled at the original load before intervening writes"]}
             rows[row["id"]]=row
 
 def bind_scalar_origins(graph,sidecar,entry):
@@ -176,6 +258,46 @@ def scalar_leaves(origin):
     if origin["kind"]=="select-eq":
         return [origin[k] for k in ("lhs","rhs","then","otherwise")]
     return [origin]
+
+
+def emit_from_loads(contract,roles):
+    """Build a CPI fragment for a snapshot taken at the source loads.
+
+    The caller supplies account roles and privileges. Returned field lists
+    use exact byte offsets in that snapshot. This does not move a read past
+    a write, infer access permissions, or generate the surrounding handler.
+    """
+    plan=contract.get("scalar_loads",{})
+    require(plan.get("status")=="conditional","unresolved scalar loads")
+    grouped={}
+    for value,location in plan["locations"].items():
+        space=location["kind"]
+        require(space in ("instruction-data","account-data"),"unsupported load coordinate")
+        key=location["account_index"] if space=="account-data" else None
+        if space=="account-data":
+            require(type(key) is int and key in roles,"missing loaded account")
+        offset,width=location["offset"],location["width"]
+        require(type(offset) is int and offset>=0 and type(width) is int and width in (1,4,8),
+                "invalid scalar location")
+        grouped.setdefault(key,[]).append((offset,width,value))
+    variables={};layouts={}
+    for index,items in grouped.items():
+        cursor=0;fields=[]
+        for offset,width,value in sorted(items):
+            require(offset>=cursor,"overlapping scalar loads")
+            if index is None:
+                # Packed instruction with optional one-byte discriminator.
+                if cursor==0 and offset==1:fields.append("ix0:u8")
+                else:require(cursor==offset,"unsupported instruction padding")
+                name=f"ix{offset}";expr=name
+            else:
+                if cursor!=offset:fields.append(f"gap{cursor}:opaque{offset-cursor}")
+                name=f"at{offset}";expr=f"{roles[index]}.{name}"
+            fields.append(f"{name}:u{width*8}")
+            variables[value]=(expr,f"UInt{width*8}")
+            cursor=offset+width
+        layouts[index]=" ".join(fields)
+    return layouts,emit_from_ssa(contract,roles,variables)
 
 
 def emit_from_ssa(contract,roles,variables):

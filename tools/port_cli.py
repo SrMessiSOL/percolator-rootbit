@@ -92,7 +92,7 @@ def numeric_constant(source, name):
     return int(matches[0].replace("_", ""))
 
 
-def attach_dispatcher(handler, dispatcher, constants):
+def dispatch_target(handler, dispatcher, constants):
     """Bind a standalone Handler to its separate, named exact entry.
 
     Read the wrapper in its defining namespace and resolve the row through
@@ -109,11 +109,10 @@ def attach_dispatcher(handler, dispatcher, constants):
     parent = one(r"^namespace ([\w.]+)\s*$", program, "ambiguous dispatcher namespace")[1]
     require(namespace.startswith(parent+"."), "handler outside dispatcher namespace")
     require(re.search(r"^import "+re.escape(namespace)+r"\s*$", program, re.M), "handler import missing")
-    name = one(r"^@\[inline\]\s+def (\w+)\s+\(", src, "ambiguous handler")[1]
     prefix = re.escape(namespace[len(parent)+1:])
     wrapper = one(
         r"^def "+prefix+r"\.(\w+)\s+(\(input : Ptr\) : SolanaM Unit :=\s+"
-        r"dsl_entry exactly "+re.escape(name)+r" LeanSVM\.getClockSlot 1 input)\s*(?=^def )",
+        r"dsl_entry exactly (\w+) LeanSVM\.getClockSlot ([\w.]+) input)\s*(?=^def )",
         program, "missing or unsupported exact entry")
     entry = namespace+"."+wrapper[1]
     opened = [parent]+[part for line in re.findall(r"^open ([\w. ]+)$", program, re.M)
@@ -135,7 +134,14 @@ def attach_dispatcher(handler, dispatcher, constants):
     event = one(r"^\s*event := fun [\w ]+ => ⟨(\d+),", src, "expected an event tag")
     require(tags == [int(event[1])], "dispatcher entry and event disagree")
     end = one(r"^end "+re.escape(namespace)+r"\s*\Z", src, "expected handler namespace end")
-    return src[:end.start()]+"def "+wrapper[1]+" "+wrapper[2]+"\n"+src[end.start():]
+    return src[:end.start()], wrapper, tags[0]
+
+
+def attach_dispatcher(handler, dispatcher, constants):
+    src, wrapper, _ = dispatch_target(handler, dispatcher, constants)
+    # The exact checked-entry grammar in lower_key and lower_scalar also
+    # requires a matching handler name and supported account-count error.
+    return src+"def "+wrapper[1]+" "+wrapper[2]+"\n"
 
 
 def lower_key(handler, record_source, constants, profile):
@@ -384,9 +390,14 @@ def lower_scalar(handler, record_source, constants, profile):
         "log64("+", ".join(event)+")", "accept", ""])
 
 
-def lower(handler, record_source, constants, profile, *, dispatcher=None):
+def lower(handler, record_source, constants, profile, *, dispatcher=None, linked_selector=None):
     # Dispatch on the accepted structural grammar, never on project or
     # selector names. A malformed key handler must not fall back to another.
+    if profile.get("family") == "record":
+        from port_records import lower_record
+        require(dispatcher is not None, "record lifecycle requires a dispatcher")
+        return lower_record(handler, record_source, constants, profile, dispatcher, linked_selector)
+    require(linked_selector is None, "linked selector requires a record lifecycle")
     if dispatcher is not None:
         handler = attach_dispatcher(handler, dispatcher, constants)
     if "gaps" in profile:
@@ -439,8 +450,10 @@ def main():
             out.write(result)
         return
     p = argparse.ArgumentParser(description=__doc__)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     p.add_argument("handler", type=Path)
     p.add_argument("--dispatcher", type=Path, help="separate Lean module with dsl_entry wrappers and rows")
+    p.add_argument("--linked-selector", type=int, help="emit close body only for this already-dispatched opcode")
     p.add_argument("--records", required=True, type=Path)
     p.add_argument("--constants", required=True, type=Path)
     p.add_argument("--profile", required=True, type=Path)
@@ -448,7 +461,8 @@ def main():
     args = p.parse_args()
     result = lower(*(x.read_text(encoding="utf8") for x in (args.handler, args.records, args.constants)),
                    json.loads(args.profile.read_text(encoding="utf8")),
-                   dispatcher=args.dispatcher.read_text(encoding="utf8") if args.dispatcher else None)
+                   dispatcher=args.dispatcher.read_text(encoding="utf8") if args.dispatcher else None,
+                   linked_selector=args.linked_selector)
     with args.output.open("x", encoding="utf8", newline="\n") as out:
         out.write(result)
 

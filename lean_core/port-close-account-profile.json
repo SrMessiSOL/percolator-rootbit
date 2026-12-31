@@ -1,0 +1,12 @@
+{
+  "family": "record",
+  "program": "retire_portfolio",
+  "roles": {"pfl":"portfolio", "owner":"beneficiary"},
+  "signer": true,
+  "fields": {
+    "reserved":"reserved", "dex":"exchange", "owner":"trader", "matcherCtx":"matcher",
+    "capital":"capital", "totalLockedMm":"locked", "totalMm":"maintenance", "totalIm":"initial"
+  },
+  "gaps": {"array":"positions"},
+  "errors": {"entry":1, "alias":109, "instruction":30, "rent":31, "overflow":34}
+}

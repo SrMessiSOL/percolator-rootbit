@@ -23,7 +23,7 @@ from scale.matrix import lean_close, lean_market, lean_trading
 HERE = Path(__file__).resolve().parent
 SELECTORS = {0, 2, *range(4, 18), 19, *range(21, 27)}
 BASELINE_SHA = "19663c7c762316f0cd155dfe61cb8ad40e38783d2ebf15b99b6c3423daad46c5"
-ELF_SHA = "c597b80531388ffddd3c2c8c858378b80d69b433e74601f490655b57d8e3a0e6"
+ELF_SHA = "9c14796772ab896597461f9385d99ab749ca55845950a0ddbb527a927ecfeae7"
 
 
 def plan():

@@ -54,6 +54,12 @@ jobs:
           python -I port/tests/test_clock_port.py "$RUNNER_TEMP/generated-clock-synthetic.root"
           python -I port/lean_core/cpi_receipts.py
           echo 'Generated Lean handler equals the checked-in source byte for byte; CPI model obligations discharged.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Generate independent registration and close handlers
+        if: success() || failure()
+        run: python -I port/tests/test_record_port.py lean-reference "$RUNNER_TEMP/generated-records"
+      - name: Check payout arithmetic and boundary mutations
+        if: success() || failure()
+        run: python -I port/lean_core/backing_invariants.py
       - name: Check linked variants with the unified compiler
         if: success() || failure()
         working-directory: port/lean_core
@@ -80,10 +86,32 @@ jobs:
               (dest / (name + '.elf')).write_bytes(image)
           assert sha256((dest/'core.elf').read_bytes()).hexdigest() == core.ELF_SHA
           assert sha256((dest/'field-core.elf').read_bytes()).hexdigest() == FIELD_SHA
-          core.check.compile_core()
           PY
       - name: Verify dispatch, independent source obligations and linked writes
+        if: success() || failure()
         run: python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/unified-report" "$RUNNER_TEMP"
+      - name: Independent transition model on both Rootbit code generation profiles
+        if: success() || failure()
+        working-directory: port/lean_core
+        run: |
+          set -euo pipefail
+          python -I - <<'PY'
+          from pathlib import Path
+          import os, sys
+          sys.path.insert(0, str(Path.cwd()))
+          import integrated as core
+          dest = Path(os.environ['RUNNER_TEMP'], 'unified-report')
+          images = [(dest / (name + '.elf')).read_bytes() for name in ['core', 'field-core']]
+          core.check.check_invariants()
+          core.check.run_sample(images, strict=True, limits=core.trading, peer="Rootbit field ranges")
+          receipts, covered = core.economic_path(*images)
+          assert covered == core.SELECTORS and len(receipts) == 86
+          print('Two Rootbit profiles exercised all 23 selectors. This step does not load Lean.')
+          PY
+      - name: Inspect smaller component layout and digest
+        if: success() || failure()
+        working-directory: port/lean_core
+        run: python -I -c "import sys, os; sys.path.insert(0, os.getcwd()); import check; check.compile_core()"
       - name: Verify signed transactions and CPI against the certified Lean reference
         run: |
           set -euo pipefail

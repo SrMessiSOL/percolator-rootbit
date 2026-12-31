@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 PIN="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
-FIELD_SHA="e813edca29272d99c02fe42fba936bb981dbe5f04ffe51908a4f18b64fd401d8"
+FIELD_SHA="b0a2a978613db30b797d1fd90cf6cb1a4da6151d292ea614309def9cf2752af2"
 SIZES=((0,0),(3,19),(128,1))
 
 def main():

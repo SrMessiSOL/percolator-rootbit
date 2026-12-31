@@ -1,0 +1,8 @@
+{
+  "family": "record",
+  "program": "new_portfolio",
+  "roles": {"dex":"dex", "pfl":"portfolio", "owner":"owner"},
+  "fields": {"dex":"exchange", "owner":"trader"},
+  "gaps": {"body":"body"},
+  "errors": {"entry":109, "alias":109, "instruction":30, "rent":31, "size":32, "used":33}
+}

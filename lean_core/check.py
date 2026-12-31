@@ -406,12 +406,16 @@ def main():
     run_sample(images)
 
 
-def run_sample(images, *, strict=False, limits=trade_limits):
+def run_sample(images, *, strict=False, limits=trade_limits, peer="Lean"):
+    if peer == "Lean":
+        assert sha256(images[1]).hexdigest() == LEAN_SHA
+    elif peer != "Rootbit field ranges":
+        raise ValueError("unknown comparison")
     wallets = {k.pubkey(): k for k in (Keypair() for _ in range(6))}
     payer, dex, pfl, owner, other, ctx = wallets
     program = Pubkey.new_unique()
     commits = rejects = 0
-    print("Successful transactions, CU by implementation (Rootbit, Lean)")
+    print(f"Successful transactions, CU by implementation (Rootbit, {peer})")
     histories = list(cases(dex, pfl, owner, other, ctx, program))
     histories.extend(market_cases(dex, pfl, owner, other, ctx, program, DEPOSIT, SLOT))
     collateral = list(market_cases(dex, pfl, owner, other, ctx, program, DEPOSIT, SLOT, no_markets=True))
@@ -454,20 +458,20 @@ def run_sample(images, *, strict=False, limits=trade_limits):
                      sum(a for a, _ in costs), sum(b for _, b in costs)))
     assert (commits, rejects) == (393, 457), (commits, rejects)
     print("\n## Signed successful histories\n")
-    print("| Workload | Cases | Rootbit lower | Rootbit CU | Lean CU |")
+    print(f"| Workload | Cases | Rootbit lower | Rootbit CU | {peer} CU |")
     print("|---|---:|---:|---:|---:|")
     totals = tuple(map(sum, zip(*(row[1:] for row in rows))))
     for row in rows + [("All accepted", *totals)]:
         print("| " + " | ".join(map(str, row)) + " |")
     print("\n## Signed rollbacks with matching errors\n")
-    print("| Workload | Cases | Rootbit lower | Rootbit CU | Lean CU |")
+    print(f"| Workload | Cases | Rootbit lower | Rootbit CU | {peer} CU |")
     print("|---|---:|---:|---:|---:|")
     totals = tuple(map(sum, zip(*(row[1:] for row in rejected))))
     for row in rejected + [("All rejected", *totals)]:
         print("| " + " | ".join(map(str, row)) + " |")
     print()
     print(f"{commits} commits, {rejects} rollbacks against the independent acceptance/state model")
-    print("Lean Core 521fd3c matched outcomes, accounts, fees, return data and errors in this sample")
+    print(f"{peer} matched outcomes, accounts, fees, return data and errors in this sample")
     print("Exact application logs and SPL transfer instructions matched, including rollback traces")
     limits(images, wallets, program, DEPOSIT, SLOT)
     gaps = list(error_gaps(histories))
@@ -476,7 +480,7 @@ def run_sample(images, *, strict=False, limits=trade_limits):
         probe = None if strict else gap
         replay(name, calls, 0, state, program, wallets, payer, pfl, images, gap=probe)
     if strict:
-        print("22 absent records and 14 read-only accounts match the Lean error and rollback.")
+        print(f"22 absent records and 14 read-only accounts match {peer} error and rollback.")
         return
     print("Separate differences: 14 read-only transfer accounts reject with Rootbit Custom(4) "
           "versus Lean PrivilegeEscalation. 22 absent fixed records reject with Rootbit "
