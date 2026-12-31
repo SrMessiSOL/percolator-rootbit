@@ -1,6 +1,6 @@
-# Core at a3e2efe
+# Core at be20f92
 
-The target is the set of promises made by [Core's Lean audit](https://github.com/aeyakovenko/percolator-lean/blob/a3e2efe61b8d38a71fa351bb04223ab964d1eb66/AUDIT.md).
+The target is the set of promises made by [Core's Lean audit](https://github.com/aeyakovenko/percolator-lean/blob/be20f92b596b5ed8779714cc9aa4f4eb62838234/AUDIT.md).
 This is a partial verification of an experimental port. Keep it off production networks.
 
 ## Reproduction
@@ -8,31 +8,38 @@ This is a partial verification of an experimental port. Keep it off production n
 [Current Core formal parity](../.github/workflows/core-parity.yml) checks the exact inputs
 below. It records the original files and compatibility names used when reading them.
 The Port CLI rebuilds every handler. It rejects missing routes, manual bodies,
-record layout or dispatcher changes, and any source difference from the preceding
-port outside operations 12 and 25. Earlier references provide frontend profiles
-and regression controls. The reference for current behavior is always a3e2efe.
+record layout or dispatcher changes, and any source difference from the abe5eed
+port outside operations 7, 12 and 25. Earlier references provide frontend profiles
+and regression controls. The reference for current behavior is always be20f92.
 
 | Input | Identity |
 |---|---|
-| [Core program, audit and examples](https://github.com/aeyakovenko/percolator-lean/tree/a3e2efe61b8d38a71fa351bb04223ab964d1eb66) | `a3e2efe61b8d38a71fa351bb04223ab964d1eb66` |
+| [Core program, audit and examples](https://github.com/aeyakovenko/percolator-lean/tree/be20f92b596b5ed8779714cc9aa4f4eb62838234) | `be20f92b596b5ed8779714cc9aa4f4eb62838234` |
 | [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47) | `a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47` |
-| Lean 4.36.0, lean-svm | `8393f43f591e5caf7a0b4e68725d0d231bc7bc44` |
-| Lean Core from the upstream manifest, SHA-256 | `162f869f5a92e4390f02430f44f82d62a53ebd0dd1cb68b3efef909b45636591` |
-| Rootbit Core, SHA-256 | `3fd71779cbea5daa8ac0cba87e1eed5ed416f14c11e6f3bcf397d42b4ad9fa64` |
+| Lean 4.36.0, lean-svm | `7f545795dafe1424c436162726da5c09634775c0` |
+| Lean Core from the upstream manifest, SHA-256 | `1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca` |
+| Rootbit Core, SHA-256 | `07b91d6304a0eb95c2764bdcc126e78deafcdccbee8820cba9b27338e28fce7e` |
 
 ## What to count
 
 * `core-targets.json` lists the propositions from the actual elaborated audit pages.
-  At this revision there are 167 Core entries. The operation pages have 119,
-  history pages have 42, and six concern dispatch, input checks, keepers and
+  At this revision there are 168 Core entries. The operation pages have 119,
+  history pages have 43, and six concern dispatch, input checks, keepers and
   shared definitions. The list includes named conjunctions and examples.
   Three cross-program conjunctions are separate. These counts describe the
   specification and give no proof credit.
 * `CoreListed.lean` proves the success restriction on the generated dispatch table
   with arbitrary handlers. The generator separately checks how the linked prefix
   reads the selector. This says nothing about successful handlers' effects.
+* `CoreExit.lean` uses the reference witnesses of `Exit.AlwaysCanClose`.
+  On those same decoded calls, 7 and 19 satisfy the projected source guards.
+  The withdrawal uses the free capital at execution, including zero. A literal
+  zero request still fails. The close uses the state after the withdrawal.
+  The proof preserves the original owner, token, rent and capacity conditions.
+  The loop's settlement and pricing predicates come from the audit. The source
+  model checks the scan separately. The witnesses still execute on Lean Core.
 * `WindDown.lean` checks the decoded guards for 14 against `WindDown.Allowed`
-  and the market fields written. `CoreBuffer.lean` checks the withdrawal rule
+  and uses the upstream proof to check success and the market fields written. `CoreBuffer.lean` checks the withdrawal rule
   for 25 against `PotPayout.Call.Allowed` with the accounts already decoded.
   These projections trust the source readers. They do not interpret CPI execution.
 * [Withdrawal checks](current_payout.py) cover 9, 21 and 25 in a typed account
@@ -49,6 +56,8 @@ and regression controls. The reference for current behavior is always a3e2efe.
 * [Signed replay](../.github/workflows/lean-reference.yml) uses Core compiled
   with upstream `--certify` and verifies its digest against `programs.json`.
   The continuous ledger, seeded boundary cases and rollbacks are concrete witnesses.
+  [Owner exits](../tests/test_current_exit.py) include an exit signed before
+  a third party deposits and a withdrawal rolled back by a failed close.
 
 ## Remaining work
 
@@ -58,7 +67,7 @@ claim. Each history promise can be proved directly. Reusing a reference proof
 through the optional transport lemmas still requires simulation of the relevant
 steps. Existence and exit claims also need witnesses in the port. A bounded
 replay cannot supply these premises. Keep the exact Solana
-assumptions in [section 4](https://github.com/aeyakovenko/percolator-lean/blob/a3e2efe61b8d38a71fa351bb04223ab964d1eb66/AUDIT.md#4-what-is-assumed-about-solana).
+assumptions in [section 4](https://github.com/aeyakovenko/percolator-lean/blob/be20f92b596b5ed8779714cc9aa4f4eb62838234/AUDIT.md#4-what-is-assumed-about-solana).
 Only `propext`, `Classical.choice` and `Quot.sound` are allowed in Lean proofs.
 The model excludes compute units. A kernel certificate of the whole compiled
 Core binary is open upstream and outside the present source-level target.

@@ -1,0 +1,44 @@
+import Percolator.Core.Proofs.WithdrawWorks
+import Percolator.Core.Proofs.CloseAnytime
+
+@withdraw@
+@close@
+/- Keep the deployment, history, account, signer, amount and capacity
+   assumptions of Audit.Exit.AlwaysCanClose. Reuse its actual reference
+   witnesses for both source projections, including the intermediate state. -/
+namespace Rootbit.CoreExit
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core
+open Percolator.Core.Audit Percolator.Core.Audit.Positions Percolator.Core.Audit.Exact
+open Percolator.Core.Audit.Exit
+open Percolator.Core.Audit.Never (vaultOf)
+
+def ExitGuards : Prop := ∀ (dep : Deployment) (c : Chain) (dex p to : Pubkey),
+  Reached Percolator.Core.program dep c → DexOf c dep.progId dex → OnlyItSigns dep (vaultOf c dex) →
+  TokenInOrder c dex → PortfolioOf c dep.progId dex p → positions c p = [] → CanReceive c dex p to →
+  let owner := (portfolioAt c p).owner
+  tokens c to + free c p < 2 ^ 64 →
+  Fits ((c.acctOrEmpty owner).lamports.toNat + (c.acctOrEmpty p).lamports.toNat) →
+  ∃ (w : Withdraw.Call) (x : OwnerOps.ClosePfl),
+    w.c = c ∧ w.pid = dep.progId ∧ w.sg = [owner] ∧
+    w.ix = ⟨⟨IxOp.withdrawCollateral :: u64ToLeBytes Impl.Withdraw.ALL⟩⟩ ∧
+    w.metas = [⟨dex, false⟩, ⟨p, true⟩, ⟨owner, false⟩, ⟨to, true⟩, ⟨(dexAt c dex).quoteMint, false⟩,
+      ⟨vaultOf c dex, true⟩, ⟨splTokenProgId, false⟩] ∧
+    x.c = w.after ∧ x.pid = dep.progId ∧ x.sg = [owner] ∧ x.ix = ⟨⟨[IxOp.closeAccount]⟩⟩ ∧
+    x.metas = [⟨p, true⟩, ⟨owner, true⟩] ∧
+    CoreWithdraw.eligible w ∧ Rootbit.Core.OwnerClose.guards x ∧
+    CoreWithdraw.resolved w = w.pfl.before.capital ∧ w.pfl.after = CoreWithdraw.update w ∧
+    w.ok ∧ x.ok ∧ x.pfl.Closed ∧ tokens x.after to = tokens c to + free c p ∧
+    (x.after.acctOrEmpty owner).lamports.toNat =
+      (c.acctOrEmpty owner).lamports.toNat + (c.acctOrEmpty p).lamports.toNat
+
+theorem closeGuards : ExitGuards := by
+  intro dep c dex p to reached isDex only order mine none_ can owner room fits
+  obtain ⟨w, x, wc, wp, ws, wi, wm, xc, xp, xs, xi, xm, hw, hx, tail⟩ :=
+    Percolator.Core.Proofs.EverybodyOut.alwaysCanClose dep c dex p to reached isDex only order mine none_ can room fits
+  exact ⟨w, x, wc, wp, ws, wi, wm, xc, xp, xs, xi, xm,
+    (CoreWithdraw.allowed_iff w).mpr (Percolator.Core.Proofs.Withdraw.allowed_of_ok w hw),
+    (Rootbit.Core.OwnerClose.accepts x).mpr hx,
+    (CoreWithdraw.closeWithdrawal w wi).2.1, CoreWithdraw.record_agrees w hw, hw, hx, tail⟩
+
+#print axioms Rootbit.CoreExit.closeGuards
+end Rootbit.CoreExit

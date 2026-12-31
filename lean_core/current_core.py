@@ -25,6 +25,7 @@ from project_candidate import derive
 
 UPSTREAM = "be20f92b596b5ed8779714cc9aa4f4eb62838234"
 CORE_DIGEST = "1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca"
+ROOTBIT_DIGEST = "07b91d6304a0eb95c2764bdcc126e78deafcdccbee8820cba9b27338e28fce7e"
 TAGS = [0, 2, *range(4,18), 19, *range(21,28)]
 ALIASES = (
     ("crossMarginBacked","insured"), ("bankruptcyBacked","buffered"),
@@ -35,7 +36,8 @@ ALIASES = (
 
 
 def verify_image(meta, image):
-    require(meta["elf_sha256"] == sha256(image).hexdigest(), "unexpected linked program")
+    require(meta["elf_sha256"] == sha256(image).hexdigest() == ROOTBIT_DIGEST,
+            "unexpected linked program")
 
 
 def normalize(text):

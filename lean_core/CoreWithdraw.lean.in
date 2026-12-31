@@ -1,0 +1,104 @@
+/- Reified from lookup.root @sha256@. The reader translates the amount branch
+   and checked portfolio arithmetic on decoded accounts. The loader, scan and
+   token call are outside the fragment. d.ok and d.after are reference observations. -/
+set_option autoImplicit false
+namespace Rootbit.CoreWithdraw
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.ConstructiveChainAuto Percolator Percolator.Core
+open Percolator.Core.Audit Percolator.Core.Audit.Positions
+open Percolator.Core.Audit.Withdraw (Call ValueFits)
+
+theorem layout :
+    Rec.Portfolio.accountSize = @size@ ∧ Rec.Portfolio.bankruptOff = @bankrupt@ ∧
+    Rec.Portfolio.capitalOff = @capital@ ∧ Rec.Portfolio.totalLockedMmOff = @locked@ ∧
+    Rec.Portfolio.totalImOff = @initial@ := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+def word (d : Call) : UInt64 := byteArrayReadU64 d.ix @amount@
+def resolved (d : Call) : UInt64 :=
+  if word d = @sentinel@ then d.pfl.before.capital else word d
+def left (d : Call) : UInt64 := d.pfl.before.capital - resolved d
+def update (d : Call) : Rec.Portfolio :=
+  { d.pfl.before with capital := left d, bankrupt := @reset@ }
+
+theorem resolved_eq (d : Call) : resolved d = d.amount := rfl
+theorem update_eq (d : Call) :
+    update d = { d.pfl.before with capital := d.pfl.before.capital - d.amount, bankrupt := 0 } := rfl
+
+private theorem budget (free paid locked : UInt64) :
+    (paid ≤ free ∧ locked.toNat ≤ @limit@ - (free - paid).toNat) ↔
+    (paid ≤ free ∧ free.toNat - paid.toNat + locked.toNat < 2 ^ 64) := by
+  have bound : free.toNat < 2 ^ 64 := free.toNat_lt
+  constructor
+  · rintro ⟨le, room⟩
+    rw [UInt64.toNat_sub_of_le _ _ le] at room
+    exact ⟨le, by omega⟩
+  · rintro ⟨le, fits⟩
+    refine ⟨le, ?_⟩
+    rw [UInt64.toNat_sub_of_le _ _ le]
+    omega
+
+def basic (d : Call) : Prop :=
+  byteArrayRead d.ix @tag@ = @opcode@ ∧
+  ((d.metas.take 7).map (·.key)).Nodup ∧ @ixSize@ ≤ d.ix.size ∧
+  d.pfl.writable ∧ d.dest.writable ∧ d.vault.writable ∧
+  IsRecord d.dex.old d.pid Rec.Dex.size Rec.Dex.marker ∧
+  IsRecord d.pfl.old d.pid Rec.Portfolio.accountSize Rec.Portfolio.marker ∧
+  d.pfl.before.dex = d.dex.key ∧ d.pfl.before.owner = d.owner.key ∧ d.owner.signed ∧
+  d.vault.key = d.dex.before.vaultPda ∧ d.mint.key = d.dex.before.quoteMint ∧
+  Payment.TokenProgramAllowed d.token.key ∧ d.dest.old.lamports ≠ 0 ∧ d.vault.old.lamports ≠ 0 ∧
+  @minimum@ < word d ∧ resolved d ≤ d.pfl.before.capital ∧
+  d.pfl.before.totalLockedMm.toNat ≤ @limit@ - (left d).toNat
+
+theorem basic_iff (d : Call) : basic d ↔ d.Basic := by
+  unfold basic left
+  rw [budget]
+  exact ⟨fun h => h.2, fun h => ⟨d.opcode.2, h⟩⟩
+
+theorem stays_eq (d : Call) (le : resolved d ≤ d.pfl.before.capital) :
+    (left d).toNat + d.pfl.before.totalLockedMm.toNat = d.stays :=
+  congrArg (fun n : Nat => n + d.pfl.before.totalLockedMm.toNat)
+    (UInt64.toNat_sub_of_le _ _ le)
+
+def eligible (d : Call) : Prop :=
+  basic d ∧ d.pfl.before.totalIm.toNat ≤ (left d).toNat + d.pfl.before.totalLockedMm.toNat ∧
+  Settled d.c d.pfl.key ∧ Priced d.c d.pfl.key ∧
+  ∀ l ∈ d.positions, d.Passes l.market ∧ l.cachedMm ≤ l.lockedMm ∧ ValueFits l (marketAt d.c l.market)
+
+theorem allowed_iff (d : Call) : eligible d ↔ d.Allowed := by
+  by_cases le : resolved d ≤ d.pfl.before.capital
+  · simp only [eligible, basic_iff, stays_eq d le, Withdraw.Call.Allowed]
+  · have denied : ¬ basic d := by simp [basic, le]
+    have reject : ¬ d.Basic := fun ok => denied ((basic_iff d).mpr ok)
+    simp only [eligible, Withdraw.Call.Allowed, denied, reject, false_and]
+
+theorem accepts (d : Call) (ready : d.TokensReady) : eligible d ↔ d.ok :=
+  (allowed_iff d).trans ⟨fun ok => Percolator.Core.Proofs.Withdraw.works d ok ready,
+    Percolator.Core.Proofs.Withdraw.allowed_of_ok d⟩
+
+theorem record_agrees (d : Call) (ok : d.ok) :
+    d.pfl.after = update d :=
+  (Percolator.Core.Proofs.Withdraw.yourFreeMoneyPays d ok).1.trans (update_eq d).symm
+
+theorem payment_agrees (d : Call) (ok : d.ok) :
+    d.OnlyChanges [d.pfl.key, d.dest.key, d.vault.key] ∧
+    Payment.PaysOut d.calls d.vault.key d.mint.key d.dest.key (resolved d) d.dex.before.decimals :=
+  Percolator.Core.Proofs.Withdraw.nothingElseChanges d ok
+
+theorem closeWithdrawal (d : Call)
+    (ask : d.ix = ⟨⟨IxOp.withdrawCollateral :: u64ToLeBytes Impl.Withdraw.ALL⟩⟩) :
+    word d = Impl.Withdraw.ALL ∧ resolved d = d.pfl.before.capital ∧ (update d).capital = 0 := by
+  have sent : word d = @sentinel@ :=
+    (congrArg (fun data => byteArrayReadU64 data @amount@) ask).trans (by decide)
+  have paid : resolved d = d.pfl.before.capital := by simp only [resolved, sent, ↓reduceIte]
+  refine ⟨sent, paid, ?_⟩
+  change d.pfl.before.capital - resolved d = 0
+  rw [paid, UInt64.sub_self]
+
+#print axioms Rootbit.CoreWithdraw.layout
+#print axioms Rootbit.CoreWithdraw.resolved_eq
+#print axioms Rootbit.CoreWithdraw.basic_iff
+#print axioms Rootbit.CoreWithdraw.allowed_iff
+#print axioms Rootbit.CoreWithdraw.accepts
+#print axioms Rootbit.CoreWithdraw.record_agrees
+#print axioms Rootbit.CoreWithdraw.payment_agrees
+#print axioms Rootbit.CoreWithdraw.closeWithdrawal
+end Rootbit.CoreWithdraw
