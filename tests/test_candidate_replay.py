@@ -11,6 +11,7 @@ sys.path.insert(0,str(HERE/"lean_core"))
 import integrated as core
 from check import Account,AccountMeta,DEPOSIT,FailedTransactionMetadata,Instruction,Keypair,LiteSVM,Pubkey,SLOT,Transaction
 from liquidation_cases import liquidation_cases
+from history_ledger import report as ledger_report
 
 LEAN="4bb51399a2b554d185b2802cb9fbe683bf9bbc5d86d276ca96e814b7717ffdf8"
 
@@ -142,7 +143,8 @@ def main(folder,reference):
     assert covered==core.SELECTORS and len(receipts)==86
     print("All 23 shared operations passed the candidate continuous history",flush=True)
     costs=[]
-    public,all_covered=core.economic_path(image,lean,public_exit=True,costs=costs)
+    audit_steps=[]
+    public,all_covered=core.economic_path(image,lean,public_exit=True,costs=costs,audit_steps=audit_steps)
     assert all_covered==core.SELECTORS|{27} and len(public)==87
     assert len(costs)==len(public) and all(size<=1232 for _,_,size,*_ in costs)
     assert [(name,r,l) for name,_,_,r,l,_ in costs]==public
@@ -161,6 +163,9 @@ def main(folder,reference):
     print("All 24 operations passed a continuous history including public exit and late rollback",flush=True)
     assert counts["earned"]==counts["late rollback"]>0
     assert not (failures or mismatches),(failures,mismatches)
+    assert [(s["name"],s["rollback"]) for s in audit_steps]==[(n,f) for n,f,*_ in costs]
+    ledger=ledger_report(audit_steps,data,LEAN)
+    (folder/"ledger-history.json").write_text(json.dumps(ledger,indent=2)+"\n",encoding="utf8")
     (folder/"differential.json").write_text(json.dumps(dict(
         reference_sha256=LEAN,elf_sha256=data["elf_sha256"],liquidations=counts,
         shared_history=len(receipts),public_exit_history=len(public),histories_overlap=True,

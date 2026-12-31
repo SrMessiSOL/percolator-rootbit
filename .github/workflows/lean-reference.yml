@@ -125,6 +125,7 @@ jobs:
         if: success() || failure()
         run: python -I port/tests/test_bounty_transfers.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
       - name: Measure generic compiler options against the same signed histories
+        if: success() || failure()
         run: python -I port/tests/test_candidate_profiles.py "$RUNNER_TEMP/current" upstream/percolator.so
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

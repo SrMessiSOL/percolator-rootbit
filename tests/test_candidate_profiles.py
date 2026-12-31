@@ -19,9 +19,8 @@ from test_candidate_replay import LEAN, core
 from build_port import BASE, CANDIDATE, CURRENT_COMPILER
 from certify_dispatch import scan_lemma, verify as verify_dispatch
 from generated_policy import plan
-from port_link import build, link_plan
+from port_link import build
 from rb import build_profile
-from rb.dispatch import bundle
 
 
 def variants():
@@ -30,6 +29,13 @@ def variants():
     calls = dict(build_profile.CALLS)
     dispatch = dict(build_profile.DISPATCH)
     ratios = dict(compact_ratios=True, path_bounds=True, bounded_ratios=True)
+    common = {**calls, **ratios}
+    words = dict(**common, word_quotients=True, scalar_cleanup=True, compact_words=True)
+    yield "combined", common
+    yield "words", words
+    yield "width", dict(**words, shared_width=True, reuse_arity=True)
+    yield "registers", dict(**words, frame_registers=True)
+    yield "quotients", dict(**common, word_quotients=True)
     yield "cpi", calls
     yield "ratios", ratios
     yield "dispatch", dispatch
@@ -99,20 +105,23 @@ def main(folder, reference):
     for name,overlay in variants():
         print("Trying",name,json.dumps(overlay,sort_keys=True),flush=True)
         flags = {**options,**overlay}
-        bound,policy = link_plan(inventory,sources,routes,flags)
-        assert bound==routes
         try:
-            # Distinguish a refused optimization from an accepted executable
-            # failing verification. The latter must fail this workflow.
-            emitted = bundle(bound,**policy)
-        except ValueError as error:
-            results[name] = dict(status="compiler_refused",reason=str(error),options=overlay)
-            print("Compiler refused",name,str(error),flush=True)
-        else:
-            # build() repeats emission, checks the exact image with reads,
-            # fixed regions and direct fields, then verifies typed IR hashes.
+            # One strict link. Only the compiler and its independent checker
+            # can refuse a probe. No rejected executable is written or run.
             image,record = build(inventory,sources,routes,flags)
-            assert emitted==image and record["complete"] and record["manual"]==[]
+        except ValueError as error:
+            tb = error.__traceback__
+            while tb.tb_next:
+                tb = tb.tb_next
+            origin = Path(tb.tb_frame.f_code.co_filename).resolve()
+            if name in ("combined","cpi","ratios") or compiler/"rb" not in origin.parents:
+                raise
+            stage = "checker_refused" if compiler/"rb"/"checks" in origin.parents else "compiler_refused"
+            results[name] = dict(status=stage,reason=str(error),options=overlay,
+                                 origin=str(origin.relative_to(compiler)),eligible=False)
+            print("Rejected profile",name,stage,str(error),flush=True)
+        else:
+            assert record["complete"] and record["manual"]==[]
             assert record["generated"]==tags and set(record["bindings"])==set(tags)
             assert all(b["source"]==meta["bindings"][str(tag)]["source"]
                        for tag,b in record["bindings"].items())
@@ -125,7 +134,9 @@ def main(folder, reference):
             results[name] = dict(**trial,options=overlay,bindings=record["bindings"])
             (output/(name+".elf")).write_bytes(image)
         (output/"results.json").write_text(json.dumps(report,indent=2)+"\n")
-    assert any(r["status"]=="replayed" for r in results.values()),"all profiles refused"
+    for name in ("cpi","ratios","combined"):
+        trial=results[name]["summary"]
+        assert trial["elf_bytes"]<len(baseline) and trial["costlier"]==0 and trial["cheaper"]>0
     assert baseline==(folder/"program.elf").read_bytes()
 
 

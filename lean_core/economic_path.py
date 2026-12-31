@@ -13,7 +13,8 @@ CAPITAL = 10_000
 RENT = 10**8
 
 
-def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False, public_exit=False):
+def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False, public_exit=False,
+                  audit_steps=None):
     # Disposable local keys. Never use these deterministic seeds on a network.
     wallets = [Keypair.from_seed(bytes([i]) * 32) for i in range(121, 139)]
     keys = [w.pubkey() for w in wallets]
@@ -99,6 +100,15 @@ def economic_path(image, lean, *, baseline=None, costs=None, budget_checks=False
             rows.append((after, err, meta.fee(), logs, calls, meta.return_data(), meta.compute_units_consumed()))
         for row in rows[1:]:
             assert rows[0][:-1] == row[:-1], (name, rows[0][1], row[1])
+        if audit_steps is not None:
+            from history_ledger import observe
+            assert all(start == starts[0] for start in starts[1:]), (name, "different pre-states")
+            observations = [
+                observe(name, tx, instructions, start, row[0], row[4], failure,
+                        program=program, payer=payer, dex=dex, vault=vault, mint=mint, token=TOKEN)
+                for start, row in zip(starts, rows, strict=True)]
+            assert all(step == observations[0] for step in observations[1:]), (name, "different ledgers")
+            audit_steps.append(dict(index=len(receipts) + 1, **observations[0]))
         if budget_checks and name in ("match three markets", "refresh both owners", "close positions"):
             # These three valid operations occur at SLOT + 1. Reuse all
             # original pre-state snapshots in fresh, disposable local banks.
