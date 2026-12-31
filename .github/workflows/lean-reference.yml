@@ -109,12 +109,18 @@ jobs:
       - name: Generate the reviewed 24-selector project
         run: python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$RUNNER_TEMP/current"
       - name: Verify the exact independently linked program
-        run: echo "a78400019bc8568ce5c6e069acac017a6030cfe4bbd2c7cb822fd449b7b3dcff  $RUNNER_TEMP/current/program.elf" | sha256sum -c -
+        run: echo "6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad  $RUNNER_TEMP/current/program.elf" | sha256sum -c -
       - name: Compare signed histories, liquidation, close and late rollback
         run: python -I port/tests/test_candidate_replay.py "$RUNNER_TEMP/current" upstream/percolator.so
       - name: Compare thin liquidations at and around the fee boundary
         if: success() || failure()
         run: python -I port/tests/test_candidate_thin.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
+      - name: Check same-slot refresh and liquidation after an SPL deposit
+        if: success() || failure()
+        run: python -I port/tests/test_candidate_rescue.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
+      - name: Compare every unused opcode, empty input and a valid control
+        if: success() || failure()
+        run: python -I port/tests/test_candidate_dispatch.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
       - name: Check collateral flag clearing and token CPI receipts
         if: success() || failure()
         run: python -I port/tests/test_bounty_transfers.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so

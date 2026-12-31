@@ -670,11 +670,13 @@ jobs:
           dest="$RUNNER_TEMP/fill/project"
           python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$dest"
           echo "digest=$(sha256sum "$dest/program.elf" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "a78400019bc8568ce5c6e069acac017a6030cfe4bbd2c7cb822fd449b7b3dcff  $dest/program.elf" | sha256sum -c -
+          echo "6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad  $dest/program.elf" | sha256sum -c -
           cmp "$dest/inventory.json" "$RUNNER_TEMP/fill/bounty/generated/inventory.json"
           for src in "$dest"/*.root; do cmp "$src" "$RUNNER_TEMP/fill/bounty/generated/$(basename "$src")"; done
       - name: Bind all generated rows to the current upstream audit guide
         run: python -I port/lean_core/audit_index.py lean-latest "$RUNNER_TEMP/fill/project" --current
+      - name: Establish OnlyListed on the actual linked dispatch prefix
+        run: python -I port/lean_core/certify_dispatch.py lean-latest "$RUNNER_TEMP/fill/project"
       - name: Check the updated settlement and thin-position control flow
         run: python -I port/lean_core/source_walk_close.py lean-latest "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/walk-close.json"
       - name: Prove fee boundaries and conditional lock bounds for selector 12
