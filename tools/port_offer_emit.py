@@ -72,7 +72,6 @@ def header(shape,types,roles,group,fields,parties,cpi):
             out.append(label+{4:"",5:" mut prefix header:u64 nonce:u64 answers:opaque128",
                                6:' pinned "Sysvar1nstructions1111111111111111111111111"'}[i])
     out.extend([f"account {group} remaining group {shape['capacity']} market owned {fields}",
-                f"require wire_len() >= {shape['first']} + len({group}) * {shape['row_bytes']} else 50",
                 f"require tag == {tag} else 50",f"require dex.marker == {marker('Dex')} else 32"])
     for j in sorted(arity):
         out.extend([f"require data_len({roles[j]}) == 904 else 32",
@@ -86,6 +85,7 @@ def header(shape,types,roles,group,fields,parties,cpi):
                     f"require is_zero({maker}, 72, 32) == 0 else 35",
                     f"require {maker}.matcher == context.key else 35",
                     "require context.owner == matcher_program.key else 51","require context.lamports != 0 else 32"])
+    out.append(f"require wire_len() >= {shape['first']} + len({group}) * {shape['row_bytes']} else 50")
     return out
 
 
@@ -97,30 +97,25 @@ def scan(parties,place=False):
     lines=[f"var {name}{i}:u64 = 8" for i in range(2)]
     if place:
         for i in range(2):
-            lines.extend([f"var free{i}:u64 = 8",f"var freebit{i}:u64 = 0",f"var hitbit{i}:u64 = 0"])
-        lines.append("var bit:u64 = 1")
+            lines.append(f"var free{i}:u64 = 8")
     lines+=["for search in 0..8","    let at_row:u64 = 136 + search * 96"]
     for i,account in enumerate(parties):
         lines.append(f"    if load8({account}, at_row) != 0")
         lines.extend([f"        if load64({account}, at_row + 8) == market.number",
                       f"            if {name}{i} == 8",f"                require key_matches({account}, at_row + 16, market) == 1 else 35",
                       f"                {name}{i} = search"])
-        if place:
-            lines.append(f"                hitbit{i} = bit")
-        else:
+        if not place:
             lines.append(f"                covered{i} = covered{i} + 1")
         lines+=["            end","        end"]
         if place:
             lines.extend(["    else",f"        if free{i} == 8",f"            free{i} = search",
-                          f"            freebit{i} = bit","        end"])
+                          "        end"])
         lines+=["    end"]
-    if place:
-        lines+=["    bit = bit * 2"]
     lines+=["done"]
     if place:
         for i,account in enumerate(parties):
-            lines.extend([f"if place{i} == 8",f"    place{i} = free{i}",f"    hitbit{i} = freebit{i}","end",
-                          f"require place{i} < 8 else 35",f"touched{i} = touched{i} + hitbit{i}",
+            lines.extend([f"if place{i} == 8",f"    place{i} = free{i}","end",
+                          f"require place{i} < 8 else 35",f"touched{i} = touched{i} + weight * (place{i} + 1)",
                           f"let offset{i}:u64 = place{i} * 96",
                           f"store64(tail({account}), offset{i} + 8, market.number)"])
             lines.extend(f"store64(tail({account}), offset{i} + {16+8*j}, key_word(market, {j}))" for j in range(4))
@@ -181,30 +176,31 @@ def generate(handler,dispatcher,schema,constants,parts,profile):
     for name,expr in zip(state.values(),start.split(", "),strict=True):
         value={"slot":"clock_slot()","0":"0",**{"a."+k:v for k,v in reads.items()}}[expr]
         out.append(f"var {name}:u64 = {value}")
-    out+=matcher
+    out+=matcher if cpi else ["var offered:u64 = 0"]
+    out+=["var weight:u64 = 1"]
     for i in range(2):
         out.extend([f"var used{i}:u64 = 0",f"var covered{i}:u64 = 0",f"var touched{i}:u64 = 0"])
     out+=["for slot_no in 0..8"]
     for i,account in enumerate(parties):
         out.extend([f"    if load8({account}, 136 + slot_no * 96) != 0",f"        used{i} = used{i} + 1","    end"])
     marker=int.from_bytes(types["Market"][0].encode(),"little")
-    out+=["done","var last_id:u64 = 0",f"for check_row in 0..len({group})",
+    out+=["done","var last_id:u64 = 0",f"for market_index in 0..len({group})",
           f"    require market.marker == {marker} else 32","    require market.exchange == dex.key else 32",
-          "    require market.number > last_id else 35","    last_id = market.number","done"]
+          "    require market.number > last_id else 35","    last_id = market.number"]
     # The executable OfferCall combines the count and look in askOne.
     # Check coverage after look and before making any external call.
-    out+=[f"for market_index in 0..len({group})"]
     out+=nest(emit(shape,"market_index",order))
     out+=nest(scan(parties))
     out+=nest(first_pass(first,layout,parties,order,state))
-    if cpi:
-        out+=[f"    if {size} != 0"]+nest(match_legs,2)+["    end"]
+    if not cpi:
+        match_legs=["require offered < 8 else 35","offered = offered + 1"]
+    out+=[f"    if {size} != 0"]+nest(match_legs,2)+["    end"]
     out+=["done","require covered0 == used0 else 35","require covered1 == used1 else 35",*call,f"for fill_index in 0..len({group})"]
     out+=nest(emit(shape,"fill_index",order))
     out+=[f"    if {size} != 0"]
     out+=nest([*answers,*scan(parties,place=True),*fill["lines"]],2)
     out+=nest([f"{state[k]} = {v}" for k,v in fill["next"].items()],2)
-    out+=["    end","done"]
+    out+=["        weight = weight * 16","    end","done"]
     if cpi:
         out+=["require consumed == offered else 32"]
     out+=finish(sources,constants,schema,module,state,reads,parties,["touched0","touched1"])

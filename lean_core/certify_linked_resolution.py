@@ -8,7 +8,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 
 PIN="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
@@ -19,9 +18,12 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("compiler",type=Path)
     p.add_argument("output",type=Path)
+    p.add_argument("--project",type=Path,help="complete build_port.py output from the unified compiler")
     a=p.parse_args()
     compiler=a.compiler.resolve()
-    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()==PIN
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from linked_project import check_revision,load_project,write_scopes,provenance
+    revision=check_revision(compiler,a.project,PIN)
     os.environ["ROOTBIT_HOME"]=str(compiler)
     here=Path(__file__).resolve().parent
     sys.path[:0]=[str(compiler),str(here)]
@@ -76,13 +78,17 @@ def main():
            f"allow {new_ins} <= {MAX}",f"allow {new_rewards} <= {MAX}",
            *[f"set market.{n} = {v}" for n,v in updates.items()],
            "keep "+" ".join(keep),"event 16; clock; market.gains; 0; 0",""]
-    routes,options=core.plan()
-    assert {t for t,_ in routes}==core.SELECTORS and [s for t,s in routes if t==16]==[source]
-    options["field_ranges"]=True
-    image=core.check.bundle(routes,**options)
-    assert sha256(image).hexdigest()==FIELD_SHA
-    checked=core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
-    assert checked["elf_sha256"]==FIELD_SHA
+    if a.project is not None:
+        image,digest=load_project(core,compiler,a.project,16,source)
+    else:
+        digest=FIELD_SHA
+        routes,options=core.plan()
+        assert {t for t,_ in routes}==core.SELECTORS and [s for t,s in routes if t==16]==[source]
+        options["field_ranges"]=True
+        image=core.check.bundle(routes,**options)
+        assert sha256(image).hexdigest()==FIELD_SHA
+        checked=core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
+        assert checked["elf_sha256"]==FIELD_SHA
     a.output.mkdir(parents=True,exist_ok=False)
     (a.output/"resolve_market.root").write_text(source)
     promise=a.output/"resolve_market.promise";promise.write_text("\n".join(rules))
@@ -94,11 +100,15 @@ def main():
         except (ValueError,TypeError,KeyError,IndexError) as exc: report={"status":"inconclusive","reason":str(exc)}
         results[label]=report
         print(label,json.dumps(report),flush=True)
-    (a.output/"selector16.json").write_text(json.dumps({"selector":16,"compiler":PIN,"core_elf_sha256":FIELD_SHA,
-          "rootbit_source_automatically_generated":False,"results":results},indent=2)+"\n")
+    (a.output/"selector16.json").write_text(json.dumps({"selector":16,**provenance(a.project,revision),"core_elf_sha256":digest,
+          "rootbit_source_automatically_generated":a.project is not None,"results":results},indent=2)+"\n")
     assert all(r["status"]=="proved" and r["claims"]==dict(OnlyIf="proved",Works="proved",Effect="proved",Event="proved") for r in results.values()),results
     from resolution_invariant import conservation
     invariant=conservation(promise,results["linked"],results["standalone"])
     (a.output/"resolve-conservation.json").write_text(json.dumps(invariant,indent=2)+"\n")
     print("Resolve monetary invariant",json.dumps(invariant),flush=True)
+    if a.project is not None:
+        write_scopes(a.output,16,digest,[results["linked"]])
+
+
 if __name__=="__main__":main()

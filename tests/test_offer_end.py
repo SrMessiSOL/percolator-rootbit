@@ -55,10 +55,10 @@ def scenario(module,sources,constants,schema,report):
         pack_into("<6Q",buf,off+48,raw,0,unpaid,mm,im,lock)
     trade="counts" in state
     defaults=dict(capT=18,capM=10,capL=10,len=9,flags=65537,counts=65537,dT=3,fT=2,gT=5,pT=4)
-    def run(error=None,*,left=first,right=second,**edits):
+    def run(error=None,*,left=first,right=second,order=(0x21,8),**edits):
         assert set(edits)<=set(state)|set(reads)
         values={**defaults,**edits}
-        args=[values.get(k,0) for k in [*state,*reads]]+[3,128]
+        args=[values.get(k,0) for k in [*state,*reads]]+list(order)
         data=pack("<B"+"Q"*len(args),1,*args)
         before=[Account(10**8,bytes(x),pid) for x in [left,right]]
         for k,v in zip([a,b],before):
@@ -94,6 +94,17 @@ def scenario(module,sources,constants,schema,report):
         run(35,flags=65536)
         run(50,len=8)
     assert run()==list(map(bytes,expected)),module
+    run(35,order=(0x19,8))
+    if trade:
+        # Only three units of cash. The row that occurs first in the
+        # wire order must receive all three regardless of its slot.
+        scarce=bytearray(first)
+        pack_into("<Q",scarce,224+7*96,0)
+        def balances(sequence):
+            a,_=run(left=scarce,order=(sequence,8),capT=3,dT=0,fT=0,gT=0,pT=0,counts=0)
+            return tuple(int.from_bytes(a[pos:pos+8],"little") for pos in (224,224+7*96))
+        assert balances(0x18)==(1,3)
+        assert balances(0x81)==(4,0)
     wrap=bytearray(first)
     pack_into("<Q",wrap,224+7*96,2**64-1)
     run(34,left=wrap)

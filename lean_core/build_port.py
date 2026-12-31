@@ -22,22 +22,24 @@ def main():
     args=parser.parse_args()
     if not __debug__ or args.output.exists():
         parser.error("assertions and an unused output path are required")
-    inventory,sources=collect(HERE/"port-project.json",args.reference,["port-payouts.json","port-tuple-candidate.json","port-walk.json",*args.additional])
+    modules=["port-payouts.json","port-tuple-candidate.json","port-walk.json",*args.additional]
+    if not args.allow_partial and "port-offers.json" not in modules:
+        modules.append("port-offers.json")
+    inventory,sources=collect(HERE/"port-project.json",args.reference,modules)
     if inventory["missing"] and not args.allow_partial:
         parser.error("untranslated selectors: "+str(inventory["missing"]))
-    import integrated
     compiler=Path(os.environ.get("ROOTBIT_HOME",HERE.parents[1]/"rootbit")).resolve()
     revision=subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()
     if revision not in ("449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a","8e9d1820617833bec9a7260a8fb23917e7ae7504","542e5aa8ab029565c204ae90226eac12cf3fa593","2ef03425c13421145b0fc24e2ad89785360d8352"):
         parser.error("unrecognized compiler revision")
-    routes,options=integrated.plan()
-    if inventory["selectors"][11]["generated"]:
-        # One exported group also handles zero remaining accounts. Retire
-        # the old hand-written zero-market specialization with its policy.
-        empty,=[s for tag,s in routes if tag==11 and s.startswith("program trade_empty\n")]
-        routes=[(t,s) for t,s in routes if s!=empty]
-        options["trailing_inputs"].remove(empty)
-    options["field_ranges"]=True
+    sys.path.insert(0,str(compiler))
+    if inventory["complete"]:
+        from generated_policy import plan
+        routes,options=plan(inventory,sources)
+    else:
+        import integrated
+        routes,options=integrated.plan()
+        options["field_ranges"]=True
     image,result=build(inventory,sources,routes,options,partial=args.allow_partial)
     result["compiler"]=revision
     args.output.parent.mkdir(parents=True,exist_ok=True)

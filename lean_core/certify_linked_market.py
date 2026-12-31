@@ -21,7 +21,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("compiler", type=Path)
     p.add_argument("output", type=Path)
+    p.add_argument("--project",type=Path,help="Certify the exact complete Port CLI program.elf with the pinned verifier")
     a = p.parse_args()
+    if not __debug__:
+        p.error("certification requires enabled assertions")
     compiler = a.compiler.resolve()
     assert subprocess.check_output(["git", "-C", str(compiler), "rev-parse", "HEAD"], text=True).strip() == PIN
     os.environ["ROOTBIT_HOME"] = str(compiler)
@@ -33,7 +36,7 @@ def main():
     from rb.language import Program
     from market_partition import certify_market
     assert compiler in Path(rb.__file__).resolve().parents
-    source = (here / "create_market.root").read_text()
+    source = ((a.project or here) / "create_market.root").read_text()
     model = Program(ir.encode_typed(source)[0])
     words = "im mm liq trade move oi age minimum funding front".split()
     keys = "reward insurer provider refund".split()
@@ -124,26 +127,41 @@ def main():
     a.output.mkdir(parents=True,exist_ok=False)
     (a.output/"create_market.root").write_text(source)
     contract=a.output/"create-market.promise";contract.write_text(contract_text)
-    routes,options=core.plan()
-    assert {tag for tag,_ in routes}==core.SELECTORS and [s for tag,s in routes if tag==2]==[source]
-    options["field_ranges"]=True
-    image=core.check.bundle(routes,**options)
-    assert sha256(image).hexdigest()==FIELD_SHA
-    proof=core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
-    assert proof["elf_sha256"]==FIELD_SHA
+    if a.project is None:
+        routes,options=core.plan()
+        assert {tag for tag,_ in routes}==core.SELECTORS and [s for tag,s in routes if tag==2]==[source]
+        options["field_ranges"]=True
+        image=core.check.bundle(routes,**options)
+        assert sha256(image).hexdigest()==FIELD_SHA
+        proof=core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
+        assert proof["elf_sha256"]==FIELD_SHA
+        digest=FIELD_SHA
+        built_by=PIN
+    else:
+        # Never rebuild or slice a supplied image. Use the generated witness
+        # only for its ABI and verify the complete program from PC zero.
+        from linked_project import PROJECT_PIN,load_project,write_scopes
+        image,digest=load_project(core,compiler,a.project,2,source)
+        built_by=PROJECT_PIN
+        assert digest==sha256(image).hexdigest()
     elf=a.output/"full-core.elf";elf.write_bytes(image)
     results={}
-    for label,run in (("linked",lambda:certify_market(contract,elf,selector=2,back_edge_limit=32)),
-                      ("standalone",lambda:certify_market(contract,back_edge_limit=32))):
+    checks=[("linked",lambda:certify_market(contract,elf,selector=2,back_edge_limit=32))]
+    if a.project is None:
+        checks.append(("standalone",lambda:certify_market(contract,back_edge_limit=32)))
+    for label,run in checks:
         try: _,report=run()
         except (ValueError,TypeError,KeyError,IndexError) as exc:
             report={"status":"inconclusive","reason":str(exc)}
         results[label]=report
         print(label,json.dumps(report),flush=True)
-        (a.output/"selector2.json").write_text(json.dumps({"selector":2,"compiler":PIN,
-              "core_elf_sha256":FIELD_SHA,"scopes":results},indent=2)+"\n")
+        (a.output/"selector2.json").write_text(json.dumps({"selector":2,"compiler":built_by,"verifier":PIN,
+              "core_elf_sha256":digest,"port_cli_project":a.project is not None,"scopes":results},indent=2)+"\n")
+    assert results["linked"].get("elf_sha256")==digest,results
     assert all(r.get("claims")==dict(OnlyIf="proved",Works="proved",Effect="proved",Event="proved")
                and r["status"]=="proved" for r in results.values()),results
+    if a.project is not None:
+        write_scopes(a.output,2,digest,[results["linked"]])
 
 if __name__=="__main__":
     main()

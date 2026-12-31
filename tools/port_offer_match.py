@@ -70,7 +70,7 @@ def match(handler,shared,dispatcher,schema,constants,wire,roles,view,position,or
     init=["var nonce:u64 = 0",f"if {context}.nonce != 18446744073709551615",
           f"    nonce = {context}.nonce + 1","end","var offered:u64 = 0"]
     init.extend(f"var offer{i}_{j}:u64 = 0" for i in range(plan["cap"]) for j in range(width))
-    offer=[f'require offered < {plan["cap"]} else 35',*emit.lines]
+    offer=[*emit.lines,f'require offered < {plan["cap"]} else 35']
     for i in range(plan["cap"]):
         offer.append(f"if offered == {i}")
         offer.extend(f"    offer{i}_{j} = {result[name]}" for j,name in enumerate(plan["fields"]))

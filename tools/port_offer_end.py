@@ -1,6 +1,7 @@
 """Lower the final pass of a two-table OfferCall from its Lean callbacks.
 
-Callers supply the post-fill state, original Read, and changed-slot bitsets
+Callers supply the post-fill state, original Read, and ordered position indices
+(packed as one-based four-bit digits, least significant first)
 in logical (taker, maker) order. Tables must have validated prefix layouts.
 No dispatcher, authorization, filling, or certificate is implied here.
 """
@@ -100,10 +101,18 @@ def generate(sources,constants,schema,module,state,reads,accounts,touched,*,pref
     carry={k:prefix+"state"+str(j) for j,k in enumerate(settled)}
     for k,v in carry.items():
         lines.append(f"var {v}:u64 = {settled[k]}")
-    for side,(account,mask) in enumerate(zip(accounts,touched)):
+    # A partial top-up must reach the first traded market, even if its
+    # record lives at the last physical slot. Walk in trade order, with
+    # taker then maker, and only then compute the physical table sums.
+    require(n<=15,"ordered slot packing")
+    for side,sequence in enumerate(touched):
+        lines.append(f"var {prefix}{side}bits:u64 = {sequence}")
+    lines.append(f"for {prefix}row in 0..8")
+    for side,account in enumerate(accounts):
         p=prefix+str(side)
-        lines.extend([f"var {p}bits:u64 = {mask}",f"for {p}row in 0..{n}",
-                      f"    let {p}pos:u64 = {p}row * {stride}",f"    if {p}bits % 2 != 0"])
+        lines.extend([f"    let {p}index1:u64 = {p}bits % 16",
+                      f"    if {p}index1 != 0",f"        require {p}index1 <= {n} else 35",
+                      f"        let {p}pos:u64 = ({p}index1 - 1) * {stride}"])
         start=len(lines)
         row={k:emitter.bind(f"load64({account}, {size+at} + {p}pos)") for k,at in zip(held_fields,loads)}
         result=invoke("Compute",str(side),carry,row)
@@ -115,7 +124,8 @@ def generate(sources,constants,schema,module,state,reads,accounts,touched,*,pref
         changed={k:emitter.bind(v) for k,v in result["s"].items() if v!=carry[k]}
         lines.extend(f"{carry[k]} = {v}" for k,v in changed.items())
         lines[start:]=["        "+s for s in lines[start:]]
-        lines.extend(["    end",f"    {p}bits = {p}bits / 2","done"])
+        lines.extend(["    end",f"    {p}bits = {p}bits / 16"])
+    lines.append("done")
     totals=[]
     for side,(account,slots) in enumerate(zip(accounts,offsets)):
         p=prefix+str(side)

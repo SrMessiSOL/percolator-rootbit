@@ -63,6 +63,7 @@ def main(ref):
         expected.extend([buys+(int(i>0)<<8)+(2<<16),44+i,33+i,1_000_000,200,10])
         assert state==[7,i+1,*expected,*([0]*(48-len(expected)))]
     assert send()==("error",35)
+    assert send(leg_limit=0)==("error",50)
     assert between[:2]==["let head:u64 = 2 + offered * 256","let words:u64 = offered * 6"]
     assert between[2]==("invoke(owner_program(matcher_program, context, ask.matcher), "
                         "[write(context), read(ask), read(instructions)], "

@@ -10,7 +10,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 
 PIN="449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
@@ -19,9 +18,12 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("compiler",type=Path)
     p.add_argument("output",type=Path)
+    p.add_argument("--project",type=Path,help="complete build_port.py output from the unified compiler")
     a=p.parse_args()
     compiler=a.compiler.resolve()
-    assert subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()==PIN
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from linked_project import check_revision,load_project,write_scopes,provenance
+    revision=check_revision(compiler,a.project,PIN)
     os.environ["ROOTBIT_HOME"]=str(compiler)
     here=Path(__file__).resolve().parent
     sys.path[:0]=[str(compiler),str(here)]
@@ -53,13 +55,17 @@ def main():
     reserved=word_lanes(pfields,92,0)
     exchange,trader=[x[2] for x in pfields if x[0]>=96]
     def layout(fields):return " ".join(f"{n}:{k}" for _,k,n in fields)
-    routes,options=core.plan()
-    assert {t for t,_ in routes}==core.SELECTORS and [s for t,s in routes if t==5]==[source]
-    options["field_ranges"]=True
-    image=core.check.bundle(routes,**options)
-    assert sha256(image).hexdigest()==FIELD_SHA
-    checked=core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
-    assert checked["elf_sha256"]==FIELD_SHA
+    if a.project is not None:
+        image,digest=load_project(core,compiler,a.project,5,source)
+    else:
+        digest=FIELD_SHA
+        routes,options=core.plan()
+        assert {t for t,_ in routes}==core.SELECTORS and [s for t,s in routes if t==5]==[source]
+        options["field_ranges"]=True
+        image=core.check.bundle(routes,**options)
+        assert sha256(image).hexdigest()==FIELD_SHA
+        checked=core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
+        assert checked["elf_sha256"]==FIELD_SHA
     a.output.mkdir(parents=True,exist_ok=False)
     (a.output/"new_portfolio.root").write_text(source)
     elf=a.output/"full-core.elf";elf.write_bytes(image)
@@ -85,8 +91,12 @@ def main():
             result[label]=report
         results.append(result)
         print(json.dumps(result),flush=True)
-    (a.output/"selector5.json").write_text(json.dumps({"selector":5,"compiler":PIN,"core_elf_sha256":FIELD_SHA,
-          "rootbit_source_automatically_generated":False,"scopes":results},indent=2)+"\n")
+    (a.output/"selector5.json").write_text(json.dumps({"selector":5,**provenance(a.project,revision),"core_elf_sha256":digest,
+          "rootbit_source_automatically_generated":a.project is not None,"scopes":results},indent=2)+"\n")
     assert all(r[label]["status"]=="proved" and r[label]["claims"]==dict(OnlyIf="proved",Works="proved",Effect="proved",Event="proved")
                for r in results for label in ("linked","standalone")),results
+    if a.project is not None:
+        write_scopes(a.output,5,digest,[r["linked"] for r in results])
+
+
 if __name__=="__main__":main()
