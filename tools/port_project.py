@@ -52,9 +52,12 @@ def collect(manifest, root, additional=()):
         require(re.fullmatch(r"[a-zA-Z_]\w*\.root", name) and name not in sources, "invalid output or collision")
         linked = module.get("linked", False)
         require(type(linked) is bool, "linked must be boolean")
+        offer=profile.get("family")=="offer-call"
         walk=profile.get("family")=="passed-walk"
         require(walk==("instance" in module),"missing or extraneous instance")
-        if walk:
+        if offer:
+            require(not linked and isinstance(module.get("support"),dict),"invalid offer support")
+        elif walk:
             require(not linked and isinstance(module.get("support"),dict),"invalid walk support")
         elif profile.get("family") == "create-token":
             from port_token_init import creation_tag
@@ -83,7 +86,11 @@ def collect(manifest, root, additional=()):
             support = json.dumps({k:read(root,path) for k,path in support.items()},ensure_ascii=False,sort_keys=True)
         elif support is not None:
             support = read(root,support)
-        if walk:
+        if offer:
+            from port_offer_emit import generate
+            tag,source=generate(handler,dispatcher,records,constants,json.loads(support),profile)
+            tags=[tag]
+        elif walk:
             from port_walk_emit import generate
             parts=json.loads(support)
             require(parts.keys()=={"wrapper","settle","portfolio"},"unknown callback modules")

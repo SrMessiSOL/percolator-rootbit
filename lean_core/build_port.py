@@ -31,6 +31,12 @@ def main():
     if revision not in ("449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a","8e9d1820617833bec9a7260a8fb23917e7ae7504","542e5aa8ab029565c204ae90226eac12cf3fa593","2ef03425c13421145b0fc24e2ad89785360d8352"):
         parser.error("unrecognized compiler revision")
     routes,options=integrated.plan()
+    if inventory["selectors"][11]["generated"]:
+        # One exported group also handles zero remaining accounts. Retire
+        # the old hand-written zero-market specialization with its policy.
+        empty,=[s for tag,s in routes if tag==11 and s.startswith("program trade_empty\n")]
+        routes=[(t,s) for t,s in routes if s!=empty]
+        options["trailing_inputs"].remove(empty)
     options["field_ranges"]=True
     image,result=build(inventory,sources,routes,options,partial=args.allow_partial)
     result["compiler"]=revision

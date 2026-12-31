@@ -45,14 +45,17 @@ def generate(sources,constants,schema,module,state,reads,accounts,touched,*,pref
         [f for f in types[head][2] if f[1]=="u64"],head_fields,strict=True)}
     require(len(set(headers.values()))==len(headers),"aliased header")
     own=src if re.search(r"(?m)^def "+re.escape(end_fn)+r"\b",src) else lib
+    if own is lib:
+        opened=one(r"^(?:open|export) "+re.escape(namespace(lib))+r"(?: \(([\w.\s]+)\))?[ \t]*$",src)
+        require(opened[1] is None or end_fn in opened[1].split(),"unbound end callback")
     owner=namespace(own).split(".")[-1]
-    settle,top,ls,rs,check,left,right=match(
+    settle,top,ls,rs,second_arg,check,left,right=match(
         rf": AtEnd {stride} Read Held Unit St \(Top St\) Sums where settle s [a_] _ := (.+?) "
-        r"topUp := some (\w+) takerSums := (\w+) makerSums := (\w+) check s [a_] _ t (?:l|m) := (.+?) "
+        r"topUp := some (\w+) takerSums := (\w+) makerSums := (\w+) check s [a_] _ t (\w+) := (.+?) "
         r"takerHead c := (.+?) makerHead c := (.+)",declaration(own,end_fn),"AtEnd")
     view,compute,writes,empty=match(
         rf": TopUp {stride} St Held \(Top St\) where view := (\w+) compute (?:maker|_) s p := (.+?) "
-        r"next t := t.s words [t_] := (.+?) empty t := (.+)",declaration(own,top),"TopUp")
+        r"next t := t\.s words [t_] := (.+?) empty t := (.+)",declaration(own,top),"TopUp")
     (held,)=match(rf": View {stride} Held := do return ⟨([^⟩]+)⟩",declaration(lib,view),"held view")
     held_fields=members(lib,"Held")
     def offset(expr,syntax):
@@ -69,7 +72,7 @@ def generate(sources,constants,schema,module,state,reads,accounts,touched,*,pref
         return [offset(x,r"Rec\.RECORD\.(\w+)Off\.toNat") for x in slots.split(", ")]
     offsets=[sums(ls),sums(rs)]
     pre,first,second,body=match(
-        r"(.*?)match t, [lm] with \| \[([\w, ]+)\], \[([\w, ]+)\] => (.+?) "
+        r"(.*?)match t, "+re.escape(second_arg)+r" with \| \[([\w, ]+)\], \[([\w, ]+)\] => (.+?) "
         r"\| _, _ => (?:Scalar.pure|return) ⟨[0, ]+⟩",check,"sum match")
     bindings=[first.split(", "),second.split(", ")]
     require(list(map(len,bindings))==list(map(len,offsets)),"unreachable sum pattern")
@@ -84,12 +87,12 @@ def generate(sources,constants,schema,module,state,reads,accounts,touched,*,pref
         "def portEmpty (t : PortTop) : Bool := "+empty,
         "def portCheck (s : St) (a : Read) ("+" ".join(args)+" : UInt64) : Scalar Sums := "+pre+body]
     extra="\n".join(methods)+"\n"
-    unit=own
     mark="end "+namespace(own)
-    enriched=unit[:unit.rindex(mark)]+extra+mark
-    emitter=OfferRecords([enriched if k==owner else text for k,text in sources.items()],cs,overflow)
-    emitter.fresh=lambda:prefix+"v"+str(next(serial))
-    serial=iter(range(1,10001))
+    enriched=own[:own.rindex(mark)]+extra+mark
+    class EndRecords(OfferRecords):
+        def fresh(self):
+            return prefix+super().fresh()
+    emitter=EndRecords([enriched if k==owner else text for k,text in sources.items()],cs,overflow)
     lines=emitter.lines
     def invoke(fn,*values):
         return emitter.call(owner+".port"+fn,list(values))

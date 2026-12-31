@@ -155,7 +155,7 @@ class Positioned:
         return fields
 
 
-def generate(handler,shared,dispatcher,schema,constants,support,lower):
+def generate(handler,shared,dispatcher,schema,constants,support,lower,*,capture=None):
     shape=inspect_offer(handler,shared,dispatcher,schema,constants)
     src,lib,layout,cs=map(clean,(handler,shared,schema,constants))
     ctx=Positioned([handler,shared,*support],constants,layout,lower)
@@ -240,6 +240,8 @@ def generate(handler,shared,dispatcher,schema,constants,support,lower):
     view=ctx.market(row_fn,signature["rec"],signature["view"])
     positions=[ctx.position(position_fn,element,signature["position"],roles[idx],f"row{i}")
                for i,idx in enumerate(ports)]
+    if capture is not None:
+        capture.update(view=view,positions=positions,carried=carried,projections=projections)
     result=ctx.invoke(source_ns+"."+cb[8],[*scalar,view,*positions])
     require(isinstance(result,(list,tuple)) and len(result)==len(updates),"wrong callback output")
     statement=dict(zip(updates,result,strict=True))

@@ -159,6 +159,49 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/fill"
           python -I port/tests/test_offer_end.py lean-reference "$RUNNER_TEMP/fill"
+      - name: Exercise matcher framing, nonce and response checks
+        if: success() || failure()
+        run: python -I port/tests/test_offer_match.py lean-reference
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: success() || failure()
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-latest
+          persist-credentials: false
+      - name: Report upstream dispatch and accounting changes separately from the baseline
+        if: success() || failure()
+        run: python -I port/tests/check_upstream.py lean-reference lean-latest "$RUNNER_TEMP/fill/upstream.json"
+      - name: Lower the composite handlers and compile their typed IR
+        if: success() || failure()
+        run: python -I port/tests/test_offer_project.py lean-reference "$RUNNER_TEMP/fill"
+      - name: Link without partial mode on the unified compiler
+        if: success() || failure()
+        run: python -I port/lean_core/build_port.py lean-reference --additional port-offers.json -o "$RUNNER_TEMP/fill/project"
+      - name: Compare signed histories, account bytes and CPIs on the generated ELF
+        if: success() || failure()
+        run: |
+          python -I - <<'PY'
+          from pathlib import Path
+          import os,sys,hashlib,json
+          path=Path("port/lean_core").resolve()
+          sys.path.insert(0,str(path))
+          import integrated as c
+          output=Path(os.environ["RUNNER_TEMP"],"fill/project")
+          info=json.loads((output/"build.json").read_text())
+          assert info["compiler"]=="2ef03425c13421145b0fc24e2ad89785360d8352"
+          assert info["manual"]==[] and info["complete"] and set(info["generated"])==c.SELECTORS
+          image=(output/"program.elf").read_bytes()
+          assert hashlib.sha256(image).hexdigest()==info["elf_sha256"]
+          peer=c.check.reference(path/"fixtures/core-521fd3c.elf")
+          c.check.run_sample([image,peer],strict=True,limits=c.trading)
+          receipts,covered=c.economic_path(image,peer,budget_checks=True)
+          assert covered==c.SELECTORS and len(receipts)==86
+          print("All 23 selectors in continuous history",flush=True)
+          c.replay_extended(image,peer)
+          c.summary("Settlement",c.settlement_cases.compare(image,peer),57,40)
+          c.summary("Economic variants",c.settlement_cases.compare_variants(image,peer),384,227)
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
