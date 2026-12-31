@@ -125,5 +125,7 @@ def plan(inventory,sources,*,projection=False):
     )
     if 27 in by_tag:
         options["header_guards"][by_tag[27]]=2
-        options["handler_errors"][by_tag[27]]={"alias.beneficiary.portfolio":109}
+        # The dispatcher rejects a repeated loader record before the body
+        # can check its distinct clause. Both portfolio entries declare 1
+        # at dsl_entry. Inherit the shared alias.beneficiary.portfolio rule.
     return list(by_tag.items()),options

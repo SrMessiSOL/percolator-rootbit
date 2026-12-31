@@ -126,6 +126,15 @@ def main(baseline, candidate, compiler, out):
                 dispatcher=(candidate/config["dispatcher"]).read_text(),
                 profile=profile, linked_selector=27)
     assert lower(**args) == source
+    # A repeated account fails while decoding the entry. Keep its error
+    # distinct from errAlias inside the handler.
+    assert profile["errors"]["entry"] == 1 and profile["errors"]["alias"] == 109
+    from generated_policy import plan
+    generated = {path.name:path.read_text() for path in dest.glob("*.root")}
+    _, options = plan(report,generated)
+    pair = "alias.beneficiary.portfolio"
+    override = options["handler_errors"].get(source,{})
+    assert override.get(pair,options["errors"][pair]) == profile["errors"]["entry"]
     mutations(args)
     check_flag()
     blob = ir.encode_typed(source, compact_predicates=True, signed_word=True)[0]

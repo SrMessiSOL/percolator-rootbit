@@ -76,6 +76,9 @@ def close_probes(pid,image,lean,payer):
             failures.append((kind,off,str(got[0]),str(ref[0]),got[4],ref[4]))
         status,after,_,_,logs,_=ref
         assert (status is None)==(kind in ("ready","data recipient")),(kind,off,status)
+        if kind=="alias":
+            from check import TransactionErrorInstructionError, InstructionErrorCustom
+            assert status==TransactionErrorInstructionError(0,InstructionErrorCustom(1))
         if kind=="rollback":
             assert status.index==1
         if status is None or kind=="rollback":
