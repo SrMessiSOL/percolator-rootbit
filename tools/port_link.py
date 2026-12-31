@@ -65,7 +65,7 @@ def build(inventory,sources,routes,options,*,partial=False):
         tag=int(k)
         handler,=[h for h in handlers if tag in h["selectors"]]
         ir_sha=sha256(ir.encode_typed(sources[row["output"]],**frontend)[0]).hexdigest()
-        require(ir_sha==handler["ir_sha256"],"linked IR mismatch for selector "+k)
+        require(ir_sha==handler["ir_sha256"],"linked IR mismatch for selector "+str(k))
         lowered[tag]=dict(source=row["source_sha256"],ir=ir_sha,offset=handler["start"])
     return image,dict(elf_sha256=fingerprint,size=len(image),generated=sorted(lowered),bindings=lowered,
                       manual=inventory["missing"],complete=inventory["complete"],formal_equivalence=False)

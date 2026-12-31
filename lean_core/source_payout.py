@@ -23,7 +23,7 @@ import z3 as z
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from source_market import CheckedSource, ID, WIDTH, MAX, fits, prove, require
+from source_market import CheckedSource, ID, MAX, fits, prove, require
 from backing_invariants import least, products
 
 # Percolator/Records.lean: key offset, pot offset
@@ -172,10 +172,10 @@ def policy(p, op, held, amount):
         permitted = z.And(before <= MAX, x / 10000 <= MAX,
                           z.Or(m(4,1) == 2, least(gains,before) <= after))
     else:
-        side = z.If(m(312) >= m(320), m(312), m(320))
+        side = z.If(m(320) >= m(328), m(320), m(328))
         worth = -((-x) / 1_000_000)
         ask = -((-y) / 10_000)
-        inputs = [(side, m(272)), (worth, m(464))]
+        inputs = [(side, m(280)), (worth, m(464))]
         bounds.append(z.Implies(worth <= MAX, y <= MAX**2))
         permitted = z.And(worth <= MAX, ask <= left)
     return bounds, permitted, inputs
@@ -219,8 +219,8 @@ def concrete(p, op, asked, short=False):
         fixed += [m(368) == 27, m(384) == 3, m(360) == 2, m(376) == 9, m(6,2) == 5000,
                   m(4,1) == 0, p.products[0][0] == 30*5000, p.products[1][0] == (30-asked)*5000]
     else:
-        fixed += [m(392) == (11 if short else 12), m(312) == 2, m(320) == 1,
-                  m(272) == 1_000_001, m(464) == 4000,
+        fixed += [m(392) == (11 if short else 12), m(320) == 2, m(328) == 1,
+                  m(280) == 1_000_001, m(464) == 4000,
                   p.products[0][0] == 2_000_002, p.products[1][0] == 3*4000]
     return z.And(*fixed)
 
@@ -235,13 +235,15 @@ def witness(label, *facts):
 
 def controls(source, op):
     field = {9:"insurance", 21:"rewards", 25:"buffer"}[op]
+    key = {9:"insurance_key", 21:"reward_key", 25:"buffer_key"}[op]
     rhs = "market.rewards - amount" if op == 21 else "left"
     tests = [
-        ("OnlyIf", f"require is_zero(market, {POTS[op][0]}, 32) == 0 else 102", "", 10),
+        ("OnlyIf", f"require market.{key} == authority.key else 102", "", 10),
         ("Works", "require amount > 0", "require amount > 10", 10),
         ("OnlyThisPotPays", f"market.{field} = {rhs}", f"market.{field} = amount", 10),
         ("frame", "invoke(spl,", "market.magic = 0\ninvoke(spl,", 10),
         ("PaysOut", "u64(amount)", "u64(1)", 10),
+        ("PaysOut", "explicit_bump(dex.vault_bump)", "explicit_bump(dex.decimals)", 10),
         ("PaysOut", "u8(dex.decimals)", "u8(dex.vault_bump)", 10),
         ("event", "log64(tag, amount,", "log64(tag, 0,", 10)]
     if op == 21:
@@ -269,6 +271,17 @@ def verify(source, op):
     p = Payout(source)
     domain, allowed, effects, inputs, amount = specification(p,op)
     prefix = f"PotPayout {op} "
+    # Discharge the premises of the product relaxation independently of
+    # source acceptance and before using the bounds on the result.
+    if op == 9:
+        (prior,rate),(final,rate2) = inputs
+        prove(prefix + "ordered insured bases", z.And(*p.domain),
+              z.And(0 <= final, final <= prior, prior <= MAX, rate == rate2, fits(rate,8)))
+    elif op == 25:
+        (side,mark),(worth,rate) = inputs
+        first = p.products[0][0]
+        prove(prefix + "valid valuation bases", z.And(*p.domain,0 <= first,first <= MAX**2),
+              z.And(fits(side,8), fits(mark,8), fits(rate,8), 0 <= worth))
     for i, ((_,a,b,reached),(x,y)) in enumerate(zip(p.products,inputs,strict=True)):
         prove(prefix + f"product {i} operands", z.And(domain,reached),
               z.And(a == x, b == y, fits(x,8), fits(y,8)))

@@ -125,6 +125,15 @@ jobs:
       - name: Validate the generated project by rebuilding the entire linked ELF
         if: success() || failure()
         run: python -I port/tests/test_port_project.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Check OfferCall account order, row decoding and unresolved callbacks
+        if: success() || failure()
+        run: python -I port/tests/test_offer.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Prove first-match search, position reset and balance updates at source level
+        if: success() || failure()
+        run: python -I port/lean_core/source_search.py "$RUNNER_TEMP/unified-report/project/clear_position.root"
+      - name: Prove indexed claim source effects and ledger conservation
+        if: success() || failure()
+        run: python -I port/lean_core/source_claim.py "$RUNNER_TEMP/unified-report"
       - name: Generate and replay a conditional signed payout
         if: success() || failure()
         run: python -I port/tests/test_debit_port.py lean-reference "$RUNNER_TEMP/generated-debit" "$RUNNER_TEMP/unified-report/core.elf"
