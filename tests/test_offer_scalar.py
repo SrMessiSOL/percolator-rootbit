@@ -125,6 +125,10 @@ def run (a b : UInt64) : Scalar Output := do
   return result
 end Arithmetic"""
     alt = lower([sample],constants,"Arithmetic.run",["a","b"])
+    for op,expected in [("^^^",lambda x,y:x^y),("|||",lambda x,y:x|y),("&&&",lambda x,y:x&y)]:
+        snippet=lower([sample.replace("^^^",op)],constants,"Arithmetic.run",["a","b"])
+        for a,b in [(0,0),(2**63,1),(2**63-1,2**63),(2**62+1,2**62+3)]:
+            assert execute(snippet,dict(a=a,b=b))==dict(x=expected(a,b),y=a+b)
     assert execute(alt,dict(a=10,b=6))==dict(x=12,y=16)
     assert execute(alt,dict(a=2**64-1,b=6))==("error",34)
     # Mutations in the imported dependency and price guards must matter.

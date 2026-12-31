@@ -327,8 +327,35 @@ class OfferRecords(Records):
                 return str(int(compare[op]))
         if op in ("&&&","|||","^^^"):
             require(isinstance(a,str) and isinstance(b,str),"expected bit operands")
-            symbol = {"&&&":"&","|||":"|","^^^":"^"}[op]
-            return self.bind(f"{a} {symbol} {b}")
+            # The unified source language has no raw infix bit operators.
+            # Extract one word lane at a time using only unsigned arithmetic.
+            # Each contribution is disjoint, so the running sum fits u64.
+            if a.isdecimal():
+                a,b=b,a
+            fixed=int(b) if b.isdecimal() else None
+            if fixed is not None and op=="&&&" and fixed & (fixed+1)==0:
+                return a if fixed==2**64-1 else self.bind(f"{a} % {fixed+1}")
+            if fixed is not None and op=="^^^" and fixed>0 and fixed & (fixed-1)==0:
+                v=self.fresh()
+                self.lines.extend([f"var {v}:u64 = {a}",f"if ({a} / {fixed}) % 2 == 0",
+                    f"    {v} = {a} + {fixed}","else",f"    {v} = {a} - {fixed}","end"])
+                return v
+            v=self.fresh()
+            self.lines.append(f"var {v}:u64 = 0")
+            for index in range(64):
+                weight=1<<index
+                x=f"(({a} / {weight}) % 2)"
+                y=f"(({b} / {weight}) % 2)" if fixed is None else str((fixed>>index)&1)
+                if op=="&&&":
+                    if y=="0":
+                        continue
+                    digit=f"({x} * {y})"
+                elif op=="|||":
+                    digit=f"(({x} + {y} + 1) / 2)"
+                else:
+                    digit=f"(({x} + {y}) % 2)"
+                self.lines.append(f"{v} = {v} + {digit} * {weight}")
+            return v
         if op in (">>>","<<<"):
             require(b.isdecimal() and 0<=int(b)<64,"expected a fixed shift")
             scale = 1<<int(b)
