@@ -20,7 +20,7 @@ import test_kernel_values as values
 
 LEAN = "abe5eed176d2a18e48cf4c430c3c76d571fc74ee"
 SVM = "8393f43f591e5caf7a0b4e68725d0d231bc7bc44"
-COMPILER = "8b78fb60996ab2a9350a9756d59343a11396237d"
+COMPILER = "a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47"
 TAGS = effects.SELECTORS | {27}
 SPL = {0,6,7,8,9,21,24,25}
 NEW = "Percolator.Core.Impl.ClosePortfolio.closeEmptiedEntry"

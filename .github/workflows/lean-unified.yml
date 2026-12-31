@@ -640,7 +640,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 8b78fb60996ab2a9350a9756d59343a11396237d
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
           path: rootbit
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -701,12 +701,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-latest
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
           path: port
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 8b78fb60996ab2a9350a9756d59343a11396237d
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -745,12 +751,20 @@ jobs:
       - name: Recheck grouped trade, takeover and matcher traversal on current exports
         if: success() || failure()
         run: python -I port/lean_core/source_offer.py "$PROJECT"
+      - name: Check arbitrary finite sequences of SPL transfers and aborts
+        if: success() || failure()
+        run: python -I port/lean_core/history_transfers.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/history-transfers.json"
+      - name: Check both portfolio walks and the conservation of paid money
+        if: success() || failure()
+        run: python -I port/lean_core/history_walk_funds.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/walk-funds.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: current-source-reports
           path: |
             ${{ runner.temp }}/fill/*-source.json
+            ${{ runner.temp }}/fill/history-transfers.json
+            ${{ runner.temp }}/fill/walk-funds.json
             ${{ runner.temp }}/fill/project/offer-control.json
           if-no-files-found: error
   current-promises:
@@ -758,7 +772,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      PROJECT24_COMPILER: 8b78fb60996ab2a9350a9756d59343a11396237d
+      PROJECT24_COMPILER: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
       PROJECT24_ELF_SHA256: ${{ needs.current.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -768,7 +782,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
           path: rootbit-verifier
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -783,7 +797,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 8b78fb60996ab2a9350a9756d59343a11396237d
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
           path: rootbit
           persist-credentials: false
       - name: Prove all three retirement policies using the producing revision in isolated processes

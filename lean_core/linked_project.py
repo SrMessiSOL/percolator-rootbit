@@ -10,6 +10,7 @@ import re
 import subprocess
 
 PROJECT_PIN="2ef03425c13421145b0fc24e2ad89785360d8352"
+CURRENT_CHECKOUT="a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47"
 PROJECT_ELF="fd602ab3bfd56dccb312eaf13187fcd0977f734f42d965d8ecf6399d5ba128ad"
 REFERENCES={
     23:"c181504fb2c70973228c80f42039c1ab40f8b41e",
@@ -36,8 +37,8 @@ def pins():
         return 23,PROJECT_PIN,PROJECT_ELF
     if not re.fullmatch(r"[0-9a-f]{40}",compiler or "") or not re.fullmatch(r"[0-9a-f]{64}",digest or ""):
         raise ValueError("both PROJECT24_COMPILER and PROJECT24_ELF_SHA256 are required")
-    if compiler==PROJECT_PIN or digest==PROJECT_ELF:
-        raise ValueError("the baseline cannot certify the 24-selector candidate")
+    if compiler!=CURRENT_CHECKOUT or digest==PROJECT_ELF:
+        raise ValueError("unexpected 24-selector compiler or historical image")
     return 24,compiler,digest
 
 
@@ -52,9 +53,9 @@ def portfolio_witness(source,project):
 def check_revision(compiler,project,control_pin):
     if not __debug__:
         raise RuntimeError("certification requires enabled assertions")
-    # The independent verifier is pinned separately from the producer.
-    # Its promise VM implements the fixed regions used by these contracts.
-    pin=control_pin
+    # Historical controls retain their original VM. Current proofs run on
+    # an isolated checkout of exactly the revision that produced the image.
+    pin=CURRENT_CHECKOUT if project is not None and pins()[0]==24 else control_pin
     actual=subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()
     assert actual==pin,("unexpected compiler revision",actual,pin)
     return actual

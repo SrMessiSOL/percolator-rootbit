@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 8b78fb60996ab2a9350a9756d59343a11396237d
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
           path: rootbit
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -124,6 +124,8 @@ jobs:
       - name: Check collateral flag clearing and token CPI receipts
         if: success() || failure()
         run: python -I port/tests/test_bounty_transfers.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
+      - name: Measure generic compiler options against the same signed histories
+        run: python -I port/tests/test_candidate_profiles.py "$RUNNER_TEMP/current" upstream/percolator.so
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

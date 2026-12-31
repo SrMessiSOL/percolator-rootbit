@@ -7,8 +7,7 @@ Keep it off production networks. The 23-operation comparison below is historical
 |---|---|
 | Profile base | [c181504](https://github.com/aeyakovenko/percolator-lean/tree/c181504fb2c70973228c80f42039c1ab40f8b41e) |
 | Lean source and audit | [abe5eed](https://github.com/aeyakovenko/percolator-lean/tree/abe5eed176d2a18e48cf4c430c3c76d571fc74ee) |
-| Unified Rootbit producer and retirement VM | [8b78fb6](https://github.com/SrMessiSOL/rootbit/tree/8b78fb60996ab2a9350a9756d59343a11396237d) |
-| Independent fixed-layout verifier for the five other selectors | [449fcdc](https://github.com/SrMessiSOL/rootbit/tree/449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a) |
+| Unified Rootbit compiler and verification VM | [a66f656](https://github.com/SrMessiSOL/rootbit/tree/a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47) |
 | Lean Core | 260,200 bytes · `4bb51399a2b554d185b2802cb9fbe683bf9bbc5d86d276ca96e814b7717ffdf8` |
 | Generated Rootbit program | 581,920 bytes · `6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad` |
 

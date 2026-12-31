@@ -1,6 +1,6 @@
 set -euo pipefail
-# Checkout SrMessiSOL/rootbit @ 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
-# in ./rootbit-verifier, separate from the unified compiler used to build the project.
+# Current proofs use an isolated checkout of the unified producer revision.
+# The 23-selector historical control retains its original verification checkout.
 verifier="${VERIFIER_DIR:-$PWD/rootbit-verifier}"
 project="${PROJECT_DIR:-$RUNNER_TEMP/fill/project}"
 dest="${CERT_DIR:-$RUNNER_TEMP/fill/cli-certificates}"

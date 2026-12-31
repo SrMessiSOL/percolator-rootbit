@@ -19,7 +19,7 @@ from fixed_bounty_machine import prove
 from generated_policy import plan
 
 # The producing revision also models offset + base and aligned zero fills.
-VERIFIER="8b78fb60996ab2a9350a9756d59343a11396237d"
+VERIFIER="a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47"
 SIZES=(0,3,128)
 
 

@@ -18,7 +18,7 @@ from linked_project import LEAN_INPUTS, REFERENCES, pins
 from source_walk_close import FILES, PINS
 
 TAGS = [0,2,*range(4,18),19,*range(21,28)]
-VERIFIER = "449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
+VERIFIER = "a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47"
 CLAIMS = dict.fromkeys(("OnlyIf","Works","Effect","Event"),"proved")
 SIZES = [0,3,128]
 FIXED = {

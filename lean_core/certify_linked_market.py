@@ -10,7 +10,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 
 PIN = "449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a"
@@ -26,10 +25,11 @@ def main():
     if not __debug__:
         p.error("certification requires enabled assertions")
     compiler = a.compiler.resolve()
-    assert subprocess.check_output(["git", "-C", str(compiler), "rev-parse", "HEAD"], text=True).strip() == PIN
     os.environ["ROOTBIT_HOME"] = str(compiler)
     here = Path(__file__).resolve().parent
     sys.path[:0] = [str(compiler), str(here)]
+    from linked_project import check_revision
+    revision=check_revision(compiler,a.project,PIN)
     import rb
     import integrated as core
     from rb import ir
@@ -142,7 +142,7 @@ def main():
         # only for its ABI and verify the complete program from PC zero.
         from linked_project import provenance,load_project,write_scopes
         image,digest=load_project(core,compiler,a.project,2,source)
-        build=provenance(a.project,PIN)
+        build=provenance(a.project,revision)
         assert digest==sha256(image).hexdigest()
     elf=a.output/"full-core.elf";elf.write_bytes(image)
     results={}
