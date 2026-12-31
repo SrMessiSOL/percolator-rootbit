@@ -67,35 +67,6 @@ theorem reserve (m : Rec.Market) (a : UInt64) :
     · rintro ⟨pos, le, asks, bound⟩
       exact ⟨pos, le, h, bound, Nat.le_trans asks (Nat.le_trans (Nat.sub_le _ _) hi), asks⟩
 
-/-- At the decoded account boundary, the same predicates on keys and
-    permissions as the record and SPL checks in the source interpreter. -/
-def eligible (d : Call .bankruptcyBuffer) : Prop :=
-  let m := d.mkt.before
-  d.metas.length = 7 ∧ d.Distinct ∧ 9 ≤ d.ix.size ∧
-  d.mkt.writable ∧ d.dest.writable ∧ d.vault.writable ∧
-  IsRecord d.dex.old d.pid Rec.Dex.size Rec.Dex.marker ∧ IsRecord d.mkt.old d.pid Rec.Market.size Rec.Market.marker ∧
-  m.dex = d.dex.key ∧ m.bankruptcyBufferAuth = d.auth.key ∧ d.auth.signed ∧ m.bankruptcyBufferAuth ≠ Pubkey.zero ∧
-  d.vault.key = d.dex.before.vaultPda ∧ d.mint.key = d.dex.before.quoteMint ∧ TokenProgramAllowed d.token.key ∧
-  d.dest.old.lamports ≠ 0 ∧ d.vault.old.lamports ≠ 0 ∧ permits m d.amount
-
-theorem allowed (d : Call .bankruptcyBuffer) : eligible d ↔ d.Allowed := by
-  have sameFunds (m : Rec.Market) (a : UInt64) :
-      m.status ≠ STATUS_RESOLVED → min m.totalPosPnl.toNat (funds m) ≤ funds (Pot.bankruptcyBuffer.take m a) :=
-    fun _ => Nat.min_le_right m.totalPosPnl.toNat (funds m)
-  have policy (m : Rec.Market) (a : UInt64) : permits m a ↔
-      0 < a ∧ a ≤ m.bankruptcyBuffer ∧
-      (m.status ≠ STATUS_RESOLVED → min m.totalPosPnl.toNat (funds m) ≤ funds (Pot.bankruptcyBuffer.take m a)) ∧
-      (Pot.bankruptcyBuffer = Pot.crossMarginBuffer → Countable m) ∧
-      (Pot.bankruptcyBuffer = Pot.bankruptcyBuffer →
-        bankruptcyBufferAsks m ≤ m.bankruptcyBuffer.toNat - a.toNat ∧ openWorth m ≤ most) := by
-    rw [reserve]
-    constructor
-    · rintro ⟨pos, le, cond⟩
-      exact ⟨pos, le, sameFunds m a, (fun h => by cases h), fun _ => cond⟩
-    · rintro ⟨pos, le, _, _, cond⟩
-      exact ⟨pos, le, cond rfl⟩
-  simp only [eligible, Call.Allowed, policy, Pot.key, Pot.held]
-
 -- Read the checked-source model's three key and balance offsets on the
 -- same Market layout. A zero instruction word sweeps only the reward.
 theorem offsets :
@@ -148,12 +119,24 @@ private theorem policy_iff (pot : Pot) (m : Rec.Market) (a : UInt64) :
       (pot = .bankruptcyBuffer → bankruptcyBufferAsks m ≤ m.bankruptcyBuffer.toNat - a.toNat ∧ openWorth m ≤ most) := by
   cases pot with
   | reward =>
-    exact ⟨fun h => ⟨h.1, h.2, fun _ => Nat.min_le_right _ (funds m), fun e => by cases e, fun e => by cases e⟩,
-      fun h => ⟨h.1, h.2.1⟩⟩
+    constructor
+    · rintro ⟨pos, le⟩
+      refine ⟨pos, le, fun _ => Nat.min_le_right _ (funds m), ?_, ?_⟩
+      · intro impossible
+        cases impossible
+      · intro impossible
+        cases impossible
+    · rintro ⟨pos, le, _⟩
+      exact ⟨pos, le⟩
   | bankruptcyBuffer =>
     rw [policy, reserve]
-    exact ⟨fun h => ⟨h.1, h.2.1, fun _ => Nat.min_le_right _ (funds m), fun e => by cases e, fun _ => h.2.2⟩,
-      fun h => ⟨h.1, h.2.1, h.2.2.2.2 rfl⟩⟩
+    constructor
+    · rintro ⟨pos, le, retained⟩
+      refine ⟨pos, le, fun _ => Nat.min_le_right _ (funds m), ?_, fun _ => retained⟩
+      intro impossible
+      cases impossible
+    · rintro ⟨pos, le, _, _, retained⟩
+      exact ⟨pos, le, retained rfl⟩
   | crossMarginBuffer =>
     have balance (le : a ≤ m.crossMarginBuffer) :
         funds (Pot.crossMarginBuffer.take m a) = available m (m.crossMarginBuffer.toNat - a.toNat) := by
@@ -177,6 +160,12 @@ def guards {pot : Pot} (d : Call pot) : Prop :=
 
 theorem guards_iff {pot : Pot} (d : Call pot) : guards d ↔ d.Allowed := by
   simp only [guards, paid_eq, policy_iff, Call.Allowed]
+
+-- The original selector 25 result is the bankruptcy case of the common
+-- predicate. Its guard still comes from the decoded branch above.
+abbrev eligible (d : Call .bankruptcyBuffer) : Prop := guards d
+
+theorem allowed (d : Call .bankruptcyBuffer) : eligible d ↔ d.Allowed := guards_iff d
 
 theorem accepts {pot : Pot} (d : Call pot) (ready : d.TokensReady)
     (setup : LocalTxSetup d.c d.metas d.sg d.ix d.pid) : guards d ↔ d.ok :=
