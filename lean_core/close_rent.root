@@ -1,0 +1,10 @@
+# The recipient of a close is selected by the specific handler.
+program close_rent
+input rent:u64
+account balances mut owned refund:u64
+
+ensures balances.refund == old(balances.refund) + rent
+require balances.refund <= 18446744073709551615 - rent
+prove safe(balances.refund + rent) == 1
+balances.refund = balances.refund + rent
+accept

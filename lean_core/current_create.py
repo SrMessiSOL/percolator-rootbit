@@ -135,7 +135,15 @@ def verify(project: Path):
             pending.extend(term.children())
         prove("CreateMarket " + name, domain, linear)
     example(p, z.And(accepts, audit, state, margin))
-    return dict(selector=2, source_sha256=digest, audit="Percolator.Core.Audit.CreateMarket",
+    from rootbit_observations import observations
+    fields = {"next_market": ("dex",72,8), "market_id": ("market",8,8),
+              "last_slot": ("market",288,8), "status": ("market",4,1)}
+    contract = observations(project, "market_number", 5,
+        {"slot": p.clock, "balances.key": p.meta["dex"]["key"], "market.key": p.meta["market"]["key"],
+         **{"balances."+k: p.before[loc] for k,loc in fields.items()}},
+        {"balances."+k: p.after[loc] for k,loc in fields.items()}, "market",
+        z.And(domain, z.substitute(accepts, (product,y), (square,x))), "CreateMarket")
+    return dict(selector=2, contract=contract, source_sha256=digest, audit="Percolator.Core.Audit.CreateMarket",
                 scope=__doc__, formal_equivalence=False,
                 checked=["Works", "ExactlyAsAsked", "MarginCoversFiveMoves",
                          "NothingElseChanges", "Example"])

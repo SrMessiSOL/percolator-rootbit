@@ -54,9 +54,9 @@ def main(project):
                   source_sha256=hashes, model_scopes=scope, formal_equivalence=False)
     # Keep every check bound to this project's generated sources. Report
     # independent errors together without downgrading failed proofs.
-    import current_create, current_payin, current_resolve, current_exit
+    import current_create, current_payin, current_resolve, current_exit, current_records
     checks, failures = {}, []
-    for module in (current_create, current_payin, current_resolve, current_exit):
+    for module in (current_create, current_payin, current_resolve, current_exit, current_records):
         try:
             checks[module.__name__] = module.verify(project)
             print("Checked Rootbit source", module.__name__, flush=True)

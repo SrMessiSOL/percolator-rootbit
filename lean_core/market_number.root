@@ -1,0 +1,21 @@
+# Audit.CreateMarket.ExactlyAsAsked and NothingElseChanges.
+# Use the old DEX counter when the market is created, then advance it once.
+program market_number
+input slot:u64
+account balances mut owned next_market:u64 market_id:u64 last_slot:u64 status:u8
+account market signer
+
+ensures signed(market) == 1
+ensures balances.market_id == old(balances.next_market)
+ensures balances.next_market == old(balances.next_market) + 1
+ensures balances.last_slot == slot
+ensures balances.status == 0
+
+require balances.next_market > 0
+require balances.next_market < 18446744073709551615
+prove safe(balances.next_market + 1) == 1
+balances.market_id = balances.next_market
+balances.last_slot = slot
+balances.status = 0
+balances.next_market = balances.next_market + 1
+accept

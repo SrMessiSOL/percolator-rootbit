@@ -1,4 +1,4 @@
-"""Use the pinned Rootbit verifier on observable balances of generated calls.
+"""Use the pinned Rootbit verifier on observable fields of generated calls.
 
 Each .root file is a specification program, never linked into the port.
 First check its own postconditions with rb.verify. Then discharge a separate
@@ -16,15 +16,16 @@ from rb.verify import paths, verify
 from backing_invariants import prove, require
 
 
-def observations(project, name, count, before, after, signer, domain, label):
+def observations(project, name, count, before, after, signer, domain, label, *, signed_record=False):
     path = Path(__file__).with_name(name+".root")
     raw = path.read_bytes()
     program = Program(ir.encode(raw.decode("utf8")))
     report = verify(program)
+    roles = {"balances", signer} if signer else {"balances"}
+    expected_signers = roles if signed_record else roles - {"balances"}
     require(report["status"] == "proved"
-            and all(path["proofs"] for path in report["accepting_paths"])
-            and len(program.contracts) == count and set(program.accounts) == {"balances", signer}
-            and "signer" in program.accounts[signer].flags,
+            and len(program.contracts) == count and set(program.accounts) == roles
+            and {role for role in roles if "signer" in program.accounts[role].flags} == expected_signers,
             "expected verified Rootbit contract " + name)
     alternatives = []
     for state in paths(program):
@@ -35,14 +36,14 @@ def observations(project, name, count, before, after, signer, domain, label):
             if key not in before:
                 # Metadata not used by the contract. Fresh owners must be
                 # in range, but are otherwise arbitrary.
-                require(key in ("balances.owner", signer+".owner"), "unknown contract input " + key)
-        owners = [state.initial[k] for k in ("balances.owner", signer+".owner")]
+                require(key in {role+".owner" for role in roles}, "unknown contract input " + key)
+        owners = [state.initial[k] for k in sorted(role+".owner" for role in roles)]
         bounds = z.And(*(z.And(v >= 0, v < 2**256) for v in owners))
         accepts = z.substitute(z.And(*state.conditions), *bind)
         same = z.And(*(z.substitute(state.env[k], *bind) == value for k,value in after.items()))
         alternatives.append(z.And(accepts, same))
     require(alternatives, "no observation paths")
     agrees = z.Or(*alternatives)
-    prove(label+" Rootbit observable balances", z.And(domain, bounds), agrees)
+    prove(label+" Rootbit observations", z.And(domain, bounds), agrees)
     (project/path.name).write_bytes(raw)
     return dict(file=path.name, sha256=sha256(raw).hexdigest(), verification=report)

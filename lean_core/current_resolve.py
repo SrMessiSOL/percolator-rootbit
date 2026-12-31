@@ -156,6 +156,7 @@ def verify(project: Path):
             "unbound resolve_market.root")
     p = Resolve(raw.decode("ascii"))
     allowed, effect = promises(p)
+    account_key = p.symbol("market_key", 32)
     domain = z.And(*p.domain)
     prove("ResolveCall.OnlyIf", z.And(domain, p.ok), allowed)
     prove("ResolveCall.Works", z.And(domain, allowed), p.ok)
@@ -168,7 +169,15 @@ def verify(project: Path):
                     p.count == 1, p.length == 472, p.ix_len == 1, p.ix[0, 1] == 16, p.writable, p.owned,
                     *(v == winding.get((at, width), 0) for (_, at, width), v in p.before.items()))
     prove("Resolve.Examples (16)", example, z.And(p.ok, p.after[M, 376, 8] != 0))
-    return dict(selector=16, source_sha256=digest, scope=__doc__,
+    from rootbit_observations import observations
+    fields = {"status": (M,4,1), "wind_down_slot": (M,456,8), "gains": (M,376,8),
+              "lent": (M,384,8), "numerator": (M,408,8), "denominator": (M,416,8)}
+    contract = observations(project, "resolve_ratio", 5,
+        {"slot": p.clock, "pool": p.before[M,360,8], "balances.key": account_key,
+         **{"balances."+k: p.before[loc] for k,loc in fields.items()}},
+        {"balances."+k: p.after[loc] for k,loc in fields.items()}, None,
+        z.And(domain,p.ok), "ResolveCall")
+    return dict(selector=16, contract=contract, source_sha256=digest, scope=__doc__,
                 source_obligations=["ResolveCall.OnlyIf", "ResolveCall.Works", "ResolveCall.Effect",
                                     "Resolve.Examples (16)"],
                 assumptions=["declared ABI checks", "available clock", "checked primitive semantics",

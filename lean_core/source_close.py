@@ -1,4 +1,4 @@
-"""Prove admission, destination and balance effects of the two generated closes.
+"""Prove admission, destination and balance effects of the generated closes.
 
 The model takes the correct tag, exact ABI, successful clock, distinct accounts,
 permissions and owners as premises. The Rootbit close primitive has its specified
@@ -18,7 +18,7 @@ from source_market import CheckedSource, ID, MAX, fits, prove, require
 
 
 class Close(CheckedSource):
-    def __init__(self, source):
+    def __init__(self, source, *, bounty=False):
         self.bytes = {}
         lines = [s for line in source.splitlines() if (s := line.split("#",1)[0].strip())]
         # Keep the exact terminal operation and admit only fixed one-byte
@@ -40,7 +40,8 @@ class Close(CheckedSource):
                     "unsupported state change")
             body.append(line)
             i += 1
-        close = re.fullmatch(fr"close\(({ID}), ({ID}), (public_refund\()?({ID}\.{ID})(\))?\)",lines[-3])
+        policy = r"public_bounty" if bounty else r"public_refund"
+        close = re.fullmatch(fr"close\(({ID}), ({ID}), ({policy}\()?({ID}\.{ID})(\))?\)",lines[-3])
         require(close and bool(close[3])==bool(close[5]),"expected terminal close")
         self.debit, self.credit, self.public, self.authority = close[1], close[2], bool(close[3]), close[4]
         super().__init__("\n".join(body+lines[-2:]))
@@ -49,8 +50,12 @@ class Close(CheckedSource):
         source_balance = self.meta[self.debit]["lamports"]
         destination = self.meta[self.credit]
         self.credit_after = source_balance + destination["lamports"]
-        self.ok = z.And(self.ok, self.after[self.refs[self.authority]]==destination["key"],
-                        fits(self.credit_after, 8))
+        if bounty:
+            require(self.public and self.refs[self.authority] == (self.debit,4,1), "bounty must name the low flag byte")
+            permitted = self.after[self.refs[self.authority]] == 1
+        else:
+            permitted = self.after[self.refs[self.authority]] == destination["key"]
+        self.ok = z.And(self.ok, permitted, fits(self.credit_after, 8))
 
     def read(self, node):
         import ast

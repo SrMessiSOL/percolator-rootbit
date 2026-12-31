@@ -1,0 +1,24 @@
+# ResolveCall.Effect for the fixed ratio. Capture the pool before settlement.
+program resolve_ratio
+input pool:u64 slot:u64
+account balances mut owned status:u8 wind_down_slot:u64 gains:u64 lent:u64 numerator:u64 denominator:u64
+
+ensures balances.status == 2
+ensures balances.lent == 0
+ensures balances.denominator == old(balances.gains)
+ensures balances.numerator <= pool
+ensures balances.numerator <= old(balances.gains)
+
+require balances.status == 1
+require balances.wind_down_slot < slot
+balances.status = 2
+balances.lent = 0
+balances.denominator = balances.gains
+if pool < balances.gains
+    balances.numerator = pool
+    prove balances.numerator == pool
+else
+    balances.numerator = balances.gains
+    prove balances.numerator == old(balances.gains)
+end
+accept

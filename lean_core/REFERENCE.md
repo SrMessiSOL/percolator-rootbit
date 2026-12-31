@@ -23,12 +23,12 @@ and regression controls. The reference for current behavior is always be20f92.
 ## Rootbit contracts and the generated handlers
 
 [PayIn](payin.root), [PotPayout](pot_payout.root) and [AlwaysCanClose](always_can_close.root)
-are Rootbit specifications over the balances observed by the audit. They are kept out
+are Rootbit specifications over the fields observed by the audit. They are kept out
 of the deployed instruction table. The unified compiler's verifier checks
 their `ensures` clauses and explicit `prove safe` arithmetic checks. The
 specifications use the contract syntax of the pinned compiler. The generated
 handlers keep their original `checked integers` mode. [The second check](rootbit_observations.py)
-links the input and output balances to the symbolic execution of the generated
+links the input and output fields to the symbolic execution of the generated
 operations. It requires an accepting contract path with matching results for
 every modeled input in scope. Each proof requires a satisfiable domain.
 
@@ -47,6 +47,23 @@ every modeled input in scope. Each proof requires a satisfiable domain.
 * [Market creation](current_create.py) and [resolution](current_resolve.py)
   check the emitted Rootbit guards and data writes under the declared loader
   model, including examples from the corresponding audit pages.
+
+  Their [market number](market_number.root) and [payout ratio](resolve_ratio.root)
+  contracts observe the counter, slot, status and settlement fields.
+* [Record operations](current_records.py) check the admission conditions
+  and data effects of opening a portfolio, starting wind-down and setting
+  a matcher. The corresponding contracts cover [the signing owner and
+  initial balances](open_portfolio.root), [expiry and slot](wind_down.root)
+  and [the selected key](matcher_choice.root). The source checks also
+  distinguish the three close policies on 19, 26 and 27 and bind the
+  [rent credit](close_rent.root) to the recipient chosen by each.
+  They assume typed calls, disjoint account slices, loader permissions,
+  a clock and the semantics of zero_tail and close.
+
+These nine contracts observe selected fields across 15 distinct selectors.
+They do not count as 15 complete proofs of all audit properties. In particular,
+the history assumptions of a single call still need justification at the
+level of reachable executions.
 
 The generated project artifact includes the contract programs. Its
 `current-source.json` and `current-payout.json` record the source digests, verifier results, assumptions
