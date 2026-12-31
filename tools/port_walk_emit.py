@@ -100,9 +100,14 @@ def generate(handler, wrapper, dispatcher, record_source, constants, settle, por
                 *("    "+line for line in emit.lines),"done"]
         if reading:
             lines.extend(localize(loop))
-            lines.extend([*blocks["decide"],"spare = 0","if free >= debt",
-                          "    spare = free - debt","end","previous = 0"])
+            lines.extend([*blocks["decide"],"spare = 0"])
+            if data["spare_initial"]=="excess s.a s.b":
+                lines.extend(["if free >= debt","    spare = free - debt","end"])
+            else:
+                require(data["spare_initial"]=="0","unsupported state initializer")
+            lines.append("previous = 0")
         else:
             lines.extend(loop)
-    lines.extend([*blocks["reduce"],f"{b}.{first} = spare",*blocks["totals"],"accept",""])
+    final={"c":"spare","0":"0"}[data["final_state_store"][1]]
+    lines.extend([*blocks["reduce"],*data["marker_writes"],f"{b}.{first} = {final}",*blocks["totals"],"accept",""])
     return tag, "\n".join(lines)

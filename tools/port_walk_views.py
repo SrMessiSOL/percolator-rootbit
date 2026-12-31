@@ -147,6 +147,10 @@ def view(emit,src,w,types,profile):
 
     def atom():
         n=take()
+        if n not in env and n in emit.defs:
+            params,ret,_=emit.defs[n]
+            require(ret=="UInt64" and params and all(t=="UInt64" for _,t in params),"unsupported view helper")
+            return emit.call(n,[value(atom()) for _ in params])
         if n=="←":
             return projection()
         if n=="!":

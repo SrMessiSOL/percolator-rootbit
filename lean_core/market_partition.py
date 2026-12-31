@@ -7,6 +7,8 @@ refund lane, including the no-such-lane case. No key or permission is
 assumed valid. Every case starts at PC zero of the same image.
 """
 from hashlib import sha256
+from functools import reduce
+from operator import add,mul
 import z3 as z
 from rb import ir
 from rb.language import Program,check
@@ -22,9 +24,48 @@ def solver(kind="QF_BV"):
     return s
 
 
+def normalize_products(goal):
+    """Canonicalize the order of additions and multiplications modulo 2^n.
+
+    The VM can place the rounded fee before the base amount. Z3's ordinary
+    sort_sums setting leaves some bit-vector sums in opposite orders. Group
+    only operators of a single width that are commutative and associative.
+    """
+    cache={}
+    def visit(term):
+        key=term.get_id()
+        if key in cache:
+            return cache[key]
+        kind=term.decl().kind()
+        if kind in (z.Z3_OP_BADD,z.Z3_OP_BMUL):
+            work=[term]
+            values=[]
+            while work:
+                current=work.pop()
+                if current.decl().kind()==kind:
+                    work.extend(current.children())
+                else:
+                    values.append(visit(current))
+            values.sort(key=lambda x:x.get_id())
+            value=reduce(add if kind==z.Z3_OP_BADD else mul,values)
+        else:
+            pairs=[]
+            for child in term.children():
+                result=visit(child)
+                if not z.eq(child,result):
+                    pairs.append((child,result))
+            value=z.substitute(term,*pairs) if pairs else term
+        cache[key]=value
+        return value
+    return z.simplify(visit(goal),local_ctx=True)
+
+
 def prove_absent(goal,label):
     """Only UNSAT can discharge the obligation. Preserve the exact fallback."""
     goal=z.simplify(goal,split_concat_eq=True,local_ctx=True,som=True,sort_sums=True)
+    if z.is_false(goal):
+        return
+    goal=normalize_products(goal)
     if z.is_false(goal):
         return
     # Abstract expensive shared quotients consistently. An unconstrained

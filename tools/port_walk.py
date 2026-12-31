@@ -32,7 +32,7 @@ def namespace(source):
 # packed array in the second fixed account identifies each passed object.
 WALK = re.compile(" ".join(r"""
 @\[reducible, inline\] def (?P<walk>\w+) \(len : UInt64\) \(check_ : Query \(Fin 2\) len\.toNat Unit\) \(decide_ : State → Scalar State\)
-\(compute : State → (?P<snap>\w+) → (?P<item>\w+) → Scalar (?P<out>\w+)\) \(marketWords : (?P=out) → Writes\) :
+\(compute : State → (?P<snap>\w+) → (?P<item>\w+) → Scalar (?P<out>\w+)\) \(marketWords : (?P=out) → Writes\)(?P<finish> \(capital : State → UInt64\) \(mark : State → Writes → Writes\))? :
 Walk 2 len Rec\.(?P<child>\w+)\.size\.toNat Rec\.(?P<row>\w+)\.size\.toNat UInt64 (?P=snap) (?P=item) (?P=out) where
 specs := \[\(0, Rec\.(?P<root>\w+)\.account \{\}\), \(1, Rec\.(?P<header>\w+)\.accountOf Rec\.(?P=header)\.accountSize \{ writable := true \}\)\]
 passed := Rec\.(?P=child)\.account \{ writable := true \}
@@ -59,18 +59,47 @@ INSTANCE = re.compile(
     r"(\w+) fun w => (\w+) w (?:\.nil|\((\w+) w\))")
 
 
+WITH_FINISH = re.compile(
+    r"def (\w+) := (\w+) 1 \(do check \(\(← ixLen\) == 1\) Err\.invalidInstructionData\) "
+    r"\(fun s => do Scalar\.require \(([^()]+)\) ([\w.]+) return \{ s with c := (excess s\.a s\.b|0) \}\) "
+    r"(\w+) \(fun w => (\w+) w (?:\.nil|\((\w+) w\))\) (\(·\.c\)|\(fun _ => 0\)) "
+    r"(?:\(fun _ next => next\)|\(fun s next => condWrites \(s\.c != 0\) \(\.put 0 ([\w.]+) next\) next\))")
+
+
 def parse_instances(src):
     tail = one(r"^@\[reducible, inline\] def .+?(?=\n)", src)
     decls = re.split(r"(?m)(?=^def |^end )", src[tail.start():])
     walk = WALK.fullmatch(" ".join(decls[0].split()))
     require(walk, "unsupported Walk body")
     instances = {}
+    finishes = {}
     for decl in decls[1:-1]:
-        m = INSTANCE.fullmatch(" ".join(decl.split()))
+        m = (WITH_FINISH if walk["finish"] else INSTANCE).fullmatch(" ".join(decl.split()))
         require(m and m[2]==walk["walk"] and m[1] not in instances, "unsupported Walk instance")
-        instances[m[1]] = m.groups()[2:]
+        if walk["finish"]:
+            instances[m[1]] = (m[3],m[4],m[6],m[7],m[8])
+            finishes[m[1]] = (m[5],"c" if m[9]=="(·.c)" else "0",m[10])
+        else:
+            instances[m[1]] = m.groups()[2:]
+            finishes[m[1]] = ("excess s.a s.b","c",None)
     require(instances, "missing Walk instances")
-    return walk.groupdict(), instances
+    return dict(walk.groupdict(),finishes=finishes), instances
+
+
+def header_mark(schema,types,profile,head,account,word):
+    """Decode a conditional upper u32 write over a previously validated marker."""
+    if not word:
+        return []
+    from port_credit import header_reset
+    prefix="Rec."+head+"."
+    require(word.startswith(prefix),"wrong record in finish callback")
+    record=re.escape(head)
+    definition=one(r"^@\[inline\] def "+re.escape(word[4:])+r" : UInt64 := "+record+
+                   r"\.(\w+) \|\|\| \(\((\d+) : UInt64\) <<< 32\)\s*(?=^@\[|^def |^svm_struct |^end )",schema)
+    field=header_reset(schema,types,head,prefix+definition[1])
+    fields=profile["layout"][head]["fields"]
+    require(field in fields and int(definition[2])<2**32,"invalid finish marker value")
+    return ["if spare != 0",f"    {account}.{identifier(fields[field])} = {int(definition[2])}","end"]
 
 
 def bind(src, wrapper, program, constants, instances):
@@ -204,12 +233,16 @@ def extract(handler, wrapper, dispatcher, record_source, constants, support, pro
     require(len({name for _,acc,local in reads.values() for name in (acc,local)})==2*len(reads), "sum alias collision")
     total = {v:acc for v,acc,_ in reads.values()}
     stores = {}
-    for store in w["stores"].split(" <| "):
-        m = re.fullmatch(r"\.put Rec\."+head+r"\.(\w+)Off ([\w.]+)",store)
+    chain=w["stores"].split(" <| ")
+    if w["finish"]:
+        require(chain.pop(0)=="mark s","missing finish callback")
+    for store in chain:
+        m = re.fullmatch(r"\.put Rec\."+head+r"\.(\w+)Off ([\w.]+|\(capital s\))",store)
         require(m and m[1] not in stores, "invalid terminal store")
         field(head,m[1],"u64")
         stores[m[1]] = m[2]
-    require(list(stores.items())[0]==(w["first"],"s.c") and list(stores.values())[1:]==args, "terminal write mapping")
+    require(stores and list(stores.items())[0]==(w["first"],"(capital s)" if w["finish"] else "s.c")
+            and list(stores.values())[1:]==args, "terminal write mapping")
     terminal = [
         *(f"var {acc}:u64 = 0" for acc in total.values()),
         f"for x in 0..{count}", f"    let pos:u64 = x * {width}",
@@ -233,8 +266,12 @@ def extract(handler, wrapper, dispatcher, record_source, constants, support, pro
     for name,(pred,reason,step,writer,more) in instances.items():
         tag = tags[name]
         code = numeric_constant(cs,reason)
+        initial,final,mark=w["finishes"][name]
+        marking=header_mark(schema,types,profile,head,b,mark)
         if pred=="s.a < s.b":
             guard = [f"require free < debt else {code}"]
+        elif pred=="s.a ≤ s.b" and w["finish"]:
+            guard = [f"require free <= debt else {code}"]
         else:
             require(pred=="s.b ≤ s.a ∧ s.b ≠ most","unsupported Walk decision")
             guard = [f"require debt < most else {code}", f"require free >= debt else {code}"]
@@ -262,7 +299,7 @@ def extract(handler, wrapper, dispatcher, record_source, constants, support, pro
         results[tag] = dict(instance=name, generated=False, unresolved_callbacks=callbacks, blocks=blocks,
                             array=dict(first=h,count=count,stride=width,used=active-h,id=number-h,key=key),
                             state=[w[k] for k in "abcd"], clear=w["clear"], initial_field=w["first"],
-                            final_state_store=[w["first"],"c"])
+                            spare_initial=initial,marker_writes=marking,final_state_store=[w["first"],final])
     return dict(complete=False, selectors=results,
                 inputs=[sha256(s.encode()).hexdigest() for s in (handler,wrapper,dispatcher,record_source,constants,support)])
 

@@ -5,6 +5,7 @@ import sys
 sys.path[:0] = [str(Path(__file__).resolve().parent),str(Path(__file__).resolve().parents[1]/"tools")]
 from port_offer_scalar import OfferRecords, lower
 from test_offer_scalar import execute
+from port_compact import lower as shared_lower, compact
 
 
 def leaves(obj):
@@ -32,9 +33,20 @@ def main(ref):
         values = dict.fromkeys(leaves(args),0)
         assert len(values)==len(list(leaves(args)))
         result = emitter.call(name,list(args.values()))
+        shared,returned=shared_lower(sources,constants,name,list(args.values()))
+        # Model every return value as observable while checking local fusion.
+        sinks=[f"let test_result_{j}:u64 = {v}" for j,v in enumerate(leaves(returned))]
+        optimized=compact(shared+sinks)
+        assert optimized[-len(sinks):]==sinks
+        optimized=optimized[:-len(sinks)]
+        assert len(optimized)<len(emitter.lines)
         def run(**changes):
             assert changes.keys()<=values.keys(),changes.keys()-values.keys()
-            return execute((emitter.lines,result),{**values,**changes})
+            inputs={**values,**changes}
+            expected=execute((emitter.lines,result),inputs)
+            actual=execute((optimized,returned),inputs)
+            assert actual==expected,(name,changes,actual,expected)
+            return actual
         if module=="TakeoverProgram":
             values.update({args["r"]["w"][k]:v for k,v in market.items()})
             values.update(s_capT=1_000,s_mmL=30,s_imL=50,x_long=1_000,x_mm=30,x_im=50,
@@ -73,7 +85,7 @@ def main(ref):
             fee = run(w_feeBps=10)
             assert fee["next"]["pT"]==fee["next"]["pM"]==1
             assert fee["filled"]["book"]["fees"]==2
-        print(name,"checked on",len(values),"input words,",len(emitter.lines),"emitted lines")
+        print(name,"checked on",len(values),"input words,",len(emitter.lines),"initial lines,",len(optimized),"compact lines")
     # Preserve the two specific error codes on checked subtraction.
     settled = lower(sources,constants,"TradeRecords.settled","capital debt freed gets pays".split())
     funds = dict(capital=9,debt=5,freed=2,gets=3,pays=9)

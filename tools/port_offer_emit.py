@@ -191,16 +191,15 @@ def generate(handler,dispatcher,schema,constants,parts,profile):
     out+=["done","var last_id:u64 = 0",f"for check_row in 0..len({group})",
           f"    require market.marker == {marker} else 32","    require market.exchange == dex.key else 32",
           "    require market.number > last_id else 35","    last_id = market.number","done"]
-    # Coverage must be checked before any financial callback and CPI.
-    out+=[f"for locate in 0..len({group})"]+nest(scan(parties))+["done"]
-    out+=["require covered0 == used0 else 35","require covered1 == used1 else 35"]
+    # The executable OfferCall combines the count and look in askOne.
+    # Check coverage after look and before making any external call.
     out+=[f"for market_index in 0..len({group})"]
     out+=nest(emit(shape,"market_index",order))
-    out+=nest([line for line in scan(parties) if "covered" not in line])
+    out+=nest(scan(parties))
     out+=nest(first_pass(first,layout,parties,order,state))
     if cpi:
         out+=[f"    if {size} != 0"]+nest(match_legs,2)+["    end"]
-    out+=["done",*call,f"for fill_index in 0..len({group})"]
+    out+=["done","require covered0 == used0 else 35","require covered1 == used1 else 35",*call,f"for fill_index in 0..len({group})"]
     out+=nest(emit(shape,"fill_index",order))
     out+=[f"    if {size} != 0"]
     out+=nest([*answers,*scan(parties,place=True),*fill["lines"]],2)

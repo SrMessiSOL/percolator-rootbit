@@ -177,6 +177,12 @@ jobs:
         run: |
           python -I port/tests/test_header_updates.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/header-updates"
           python -I port/tests/test_named_close.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/named-close"
+      - name: Check the new portfolio Walk decisions and conditional writes
+        if: success() || failure()
+        run: python -I port/tests/test_walk_updates.py lean-latest rootbit "$RUNNER_TEMP/fill/walk-updates"
+      - name: Type-check the upstream inventory and require refusal on missing selectors
+        if: success() || failure()
+        run: python -I port/tests/test_project_candidate.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/cumulative"
       - name: Check bitwise simplifications over independent scalar programs
         if: success() || failure()
         run: python -I port/tests/test_compact_bits.py

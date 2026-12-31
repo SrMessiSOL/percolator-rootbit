@@ -10,19 +10,31 @@ concurrency:
   cancel-in-progress: false
 jobs:
   reference:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - revision: 521fd3c22984bb6dfc2274e93d0501729fb761ca
+            label: core-521fd3c
+            size: 255712
+            digest: 2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89
+          - revision: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+            label: core-abe5eed
+            size: 260200
+            digest: 4bb51399a2b554d185b2802cb9fbe683bf9bbc5d86d276ca96e814b7717ffdf8
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: aeyakovenko/percolator-lean
-          ref: 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          ref: ${{ matrix.revision }}
           persist-credentials: false
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         id: core
         with:
           path: build/percolator.so
-          key: lean-core-linux-521fd3c22984bb6dfc2274e93d0501729fb761ca
+          key: lean-core-linux-${{ matrix.revision }}
       - name: Install pinned Lean release
         if: steps.core.outputs.cache-hit != 'true'
         run: |
@@ -38,7 +50,7 @@ jobs:
         if: steps.core.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          test "$(git rev-parse HEAD)" = ${{ matrix.revision }}
           test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
           lake build +Percolator.Core.Program lean-svm:lean-svm
           test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = 8393f43f591e5caf7a0b4e68725d0d231bc7bc44
@@ -48,11 +60,11 @@ jobs:
       - name: Check upstream Core manifest and independent digest on every run
         run: |
           set -euo pipefail
-          test "$(stat -c%s build/percolator.so)" = 255712
-          echo "2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89  build/percolator.so" | sha256sum -c -
-          jq -e 'map(select(.entry == "Percolator.Core.program")) == [{"entry":"Percolator.Core.program","file":"percolator.so","size":255712,"sha256":"2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89"}]' programs.json
+          test "$(stat -c%s build/percolator.so)" = ${{ matrix.size }}
+          echo "${{ matrix.digest }}  build/percolator.so" | sha256sum -c -
+          jq -e 'map(select(.entry == "Percolator.Core.program")) == [{"entry":"Percolator.Core.program","file":"percolator.so","size":${{ matrix.size }},"sha256":"${{ matrix.digest }}"}]' programs.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: core-521fd3c
+          name: ${{ matrix.label }}
           path: build/percolator.so
           if-no-files-found: error
