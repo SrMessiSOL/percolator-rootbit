@@ -1,0 +1,24 @@
+# Never.PricesMoveOnlyInAPriceUpdate. Choose an arbitrary market present
+# before and after one step. The price authority comes from its old record.
+program price_authority
+input tag:u8 writes_price:u8 status:u8 oracle_signed:u8 price:u64 slot:u64 index_long:u64 index_short:u64
+account balances mut owned mark:u64 last_slot:u64 long_k:u64 short_k:u64
+
+if writes_price == 1
+    require tag == 4
+    require status == 0
+    require oracle_signed == 1
+    balances.mark = price
+    balances.last_slot = slot
+    balances.long_k = index_long
+    balances.short_k = index_short
+    prove tag == 4
+    prove oracle_signed == 1
+    prove status == 0
+else
+    prove balances.mark == old(balances.mark)
+    prove balances.last_slot == old(balances.last_slot)
+    prove balances.long_k == old(balances.long_k)
+    prove balances.short_k == old(balances.short_k)
+end
+accept

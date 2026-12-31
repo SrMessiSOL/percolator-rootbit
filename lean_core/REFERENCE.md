@@ -47,7 +47,6 @@ every modeled input in scope. Each proof requires a satisfiable domain.
 * [Market creation](current_create.py) and [resolution](current_resolve.py)
   check the emitted Rootbit guards and data writes under the declared loader
   model, including examples from the corresponding audit pages.
-
   Their [market number](market_number.root) and [payout ratio](resolve_ratio.root)
   contracts observe the counter, slot, status and settlement fields.
 * [Record operations](current_records.py) check the admission conditions
@@ -76,10 +75,29 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   and [clearing twelve words of the selected position](claim_clear.root).
   The share calculation and other positions are checked in the source model.
 
-These 18 contracts observe selected fields across all 24 selectors.
+These 18 operation contracts observe selected fields across all 24 selectors.
 Each entry is a projection of a specific audit promise. In particular,
 the history assumptions of a single call still need justification at the
 level of reachable executions.
+
+### A price change in one step
+
+The nineteenth [Rootbit contract](price_authority.root) checks both alternatives of
+[Never 8](https://github.com/aeyakovenko/percolator-lean/blob/be20f92b596b5ed8779714cc9aa4f4eb62838234/Percolator/Core/Audit/Never.lean).
+For a market that exists before and after a step, the price, its slot and
+both indices stay unchanged, or the active market's price key signs Op 4.
+[The checker](current_price_history.py) reads destinations in the decoded
+Rootbit IR across all selectors, including markets reached through a group.
+It checks byte ranges against the record layout. A new account at 2 must
+start with a blank marker. The market consumed by 26 does not survive.
+For 4 the source checks supply the signature and old authority key. The two
+new index values can be arbitrary for this particular promise.
+
+This is a local result under the loader, storage, disjointness, rollback,
+close and external program assumptions in `current-price-history.json`.
+It does not construct the full `EntryStep` relation or prove reachability.
+
+### Evidence
 
 The generated project artifact includes the contracts and a [per-selector
 index](current_contracts.py) in `current-contracts.json`. It lists the upstream

@@ -94,7 +94,15 @@ def collect(project, lean):
         add(str(claims["selector"]),"current_claims",claims["source_sha256"],contract)
     require(sorted(map(int,index)) == TAGS, "missing Core contract projections")
     ordered = {str(k):index[str(k)] for k in TAGS}
+    from current_price_history import verify as price_steps
+    history = price_steps(project,lean)
+    contract, second = history["contracts"]
+    require(contract["sha256"] == second["sha256"] and contract["file"] == "price_authority.root"
+            and sorted(map(int,history["selectors"])) == TAGS, "incomplete price step")
+    programs.add(contract["file"])
+    cross = dict(target=history["target"], contract=contract["file"], sha256=contract["sha256"],
+                 fields=contract["fields"], report="current-price-history.json", history_proved=False)
     report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=build["elf_sha256"],
-                  scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs))
+                  scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs), local_steps=[cross])
     (project/"current-contracts.json").write_text(json.dumps(report,indent=2)+"\n")
     print("Rootbit field projections", len(programs), "contracts on", len(index), "selectors", sorted(programs))
