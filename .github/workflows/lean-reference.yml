@@ -14,6 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - revision: be20f92b596b5ed8779714cc9aa4f4eb62838234
+            label: core-be20f92
+            size: 260608
+            digest: 1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca
+            svm: 7f545795dafe1424c436162726da5c09634775c0
           - revision: a3e2efe61b8d38a71fa351bb04223ab964d1eb66
             label: core-a3e2efe
             size: 260296
@@ -57,7 +62,7 @@ jobs:
           test "$(git rev-parse HEAD)" = ${{ matrix.revision }}
           test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
           lake build +Percolator.Core.Program lean-svm:lean-svm
-          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = 8393f43f591e5caf7a0b4e68725d0d231bc7bc44
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = ${{ matrix.svm || '8393f43f591e5caf7a0b4e68725d0d231bc7bc44' }}
           mkdir -p build
           LEAN_PATH=".lake/packages/lean-svm/.lake/build/lib/lean:.lake/build/lib/lean" \
             .lake/packages/lean-svm/.lake/build/bin/lean-svm build Percolator.Core.Program Percolator.Core.program -o build/percolator.so --certify
