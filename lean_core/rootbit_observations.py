@@ -46,4 +46,5 @@ def observations(project, name, count, before, after, signer, domain, label, *, 
     agrees = z.Or(*alternatives)
     prove(label+" Rootbit observations", z.And(domain, bounds), agrees)
     (project/path.name).write_bytes(raw)
-    return dict(file=path.name, sha256=sha256(raw).hexdigest(), verification=report)
+    return dict(file=path.name, sha256=sha256(raw).hexdigest(), verification=report,
+                label=label, fields=sorted(after), signers=sorted(expected_signers))

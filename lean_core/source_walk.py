@@ -232,7 +232,7 @@ def decision(tag,guards,*,count_closes=False):
     return z.And(words(free),total>=0),z.And(*checks),allowed,free,total
 
 
-def terminal(lines,*,count_closes=False):
+def terminal(lines,*,count_closes=False,outputs=None):
     if count_closes:
         require(lines[17:21]==["if spare != 0","portfolio.bankrupt = 1","end","portfolio.capital = 0"],
                 "conditional bankruptcy marker and zero capital")
@@ -273,6 +273,8 @@ def terminal(lines,*,count_closes=False):
     require(stores.keys()==expected.keys(),"terminal write frame")
     fits=words(*expected.values())
     same=z.And(*(stores[n]==v for n,v in expected.items()))
+    if outputs is not None:
+        outputs.update(stores)
     return z.And(domain,words(spare)),z.And(*checks),fits,same
 
 

@@ -1,4 +1,5 @@
-"""Current Op 12. Check the emitted close branch against Portfolio 8, 11–14.
+"""Current Portfolio calls. Op 10 uses the two visit contracts of source_walk.
+Check its free capital after paying all debts and filling locks. For Op 12, check the emitted close branch against Portfolio 8, 11–14.
 
 One successful second visit, conditional on the upstream settlement and
 conversion results, valid loaded records, and the walk and arithmetic model.
@@ -66,7 +67,7 @@ def writes(lines):
     return start, found
 
 
-def operation(lines):
+def operation(lines, project):
     start, destinations = writes(lines)
     status, side, mark, now, last, age, limit, lock, unpaid, missing = z.Ints(
         "status side mark now last age threshold lock unpaid missing")
@@ -148,6 +149,52 @@ def operation(lines):
              post["status"] == 1, post["own"] == 1, post["other"] == opposite, now != since)
     walk.sat("12 empty buffer, no debt, zero lock stays", survivor, buffer == 0, thin)
 
+    from rootbit_observations import observations
+    key = z.Int("closing_market_key")
+    fields = {"pool":pool, "insurance":insurance, "lent":lent, "buffer":buffer}
+    return observations(project, "market_money", 2,
+        {"missing":missing, "forfeited":z.If(spent,lock,0), "balances.key":key,
+         **{"balances."+k:v for k,v in fields.items()}},
+        {"balances."+k:post[k] for k in fields}, None, z.And(success,key>=0,key<2**256),
+        "Portfolio.MarketMoney (12)")
+
+
+def refresh(project, inventory, build):
+    from rootbit_observations import observations
+    from rb import ir
+    row = inventory["selectors"]["10"]
+    raw = (project/"refresh.root").read_bytes()
+    digest = sha256(raw).hexdigest()
+    require(row["generated"] and row["output"] == "refresh.root"
+            and row["source_sha256"] == build["bindings"]["10"]["source"] == digest,
+            "refresh binding")
+    source = raw.decode("ascii")
+    require(ir.encode_typed(source)[0], "missing typed refresh")
+    guards, tail = walk.parse(source, 10)
+    domain, ok, allowed, free, total = walk.decision(10, guards)
+    prove("10 capped debt admission", domain, ok == allowed)
+    # The first visit collects releases and debt. The second visit fills
+    # the additional locks in order. The induction step is walk.accounting.
+    spare = walk.excess(free, least(total,MAX))
+    need, key, capital = z.Ints("lock_shortfall portfolio_key old_capital")
+    # A sum across positions may be larger than any single word.
+    premises = z.And(domain,ok,need>=0,words(capital),capital<=free,key>=0,key<2**256)
+    final = walk.excess(spare,need)
+    capped = least(need,MAX)
+    prove("10 natural shortfall", premises, z.And(
+        final == walk.excess(walk.excess(free,total),need),
+        final == walk.excess(spare,capped)))
+    outputs = {}
+    rows, valid, representable, same = walk.terminal(tail,outputs=outputs)
+    prove("10 terminal sums and checked addition", rows, valid == representable)
+    prove("10 terminal sums and capital", z.And(rows,valid), same)
+    # The terminal store reads the carried spare, after all lock fills.
+    accepted = z.And(premises,rows,valid,z.Int("spare")==final)
+    contract = observations(project, "refresh_capital", 2,
+        {"free":free, "debt":total, "need":capped, "balances.key":key, "balances.capital":capital},
+        {"balances.capital":outputs["capital"]}, None, accepted, "Portfolio.LocksAreSeparate (10)")
+    return digest, contract
+
 
 def main(lean, project, out):
     sys.path.insert(0, str(Path(os.environ["ROOTBIT_HOME"]).resolve()))
@@ -203,12 +250,15 @@ def main(lean, project, out):
     lines = [""] + [s.strip() for s in source.splitlines()]
     purse(lines)
     margin_bounds(lines)
-    operation(lines)
+    close_contract = operation(lines, project)
+    refresh_digest, refresh_contract = refresh(project, inventory, build)
     conservation()
     report = dict(reference=REFERENCE, reviewed=reviewed, compiler=build["compiler"],
-                  elf_sha256=build["elf_sha256"], source_sha256={"12":digest}, selectors=[12],
+                  elf_sha256=build["elf_sha256"], source_sha256={"10":refresh_digest,"12":digest}, selectors=[10,12],
+                  contracts={"10":refresh_contract,"12":close_contract},
                   status="conditional", formal_equivalence=False, scope=__doc__,
                   assumptions=["Correct ordered visits, clock and record layout",
+                               "Refresh callbacks as in source_walk, including the lock fills",
                                "Settlement, gains, debts, locks and contract conversions as in the audit",
                                "Active sides have equal contracts, 1000 times contracts fits UInt64",
                                "Broke positions are directional with zero lock and no unpaid gains",
@@ -216,7 +266,9 @@ def main(lean, project, out):
                   excludes=["Reachability, complete NoFreeRide, arbitrary CPIs, compilation and runtime"])
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n")
-    print("Current Portfolio.close conditional checks", digest)
+    print("Current Portfolio conditional checks", refresh_digest, digest)
+    from current_contracts import collect
+    collect(project,lean)
 
 
 if __name__ == "__main__":

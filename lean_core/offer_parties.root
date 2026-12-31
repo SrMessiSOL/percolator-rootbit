@@ -1,0 +1,24 @@
+# Signed party and both portfolio headers in an OfferCall.
+# The two flags are zero-extended u32 fields. The sums are outside this projection.
+program offer_parties
+input exchange:pubkey
+account balances mut owned dex:pubkey trader:pubkey matcher:pubkey flag:u64 peer_dex:pubkey peer_trader:pubkey peer_matcher:pubkey peer_flag:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures balances.trader == authority.key
+ensures balances.dex == exchange
+ensures balances.peer_dex == exchange
+ensures balances.dex == old(balances.dex)
+ensures balances.trader == old(balances.trader)
+ensures balances.matcher == old(balances.matcher)
+ensures balances.flag == old(balances.flag)
+ensures balances.peer_dex == old(balances.peer_dex)
+ensures balances.peer_trader == old(balances.peer_trader)
+ensures balances.peer_matcher == old(balances.peer_matcher)
+ensures balances.peer_flag == old(balances.peer_flag)
+
+require balances.dex == exchange
+require balances.peer_dex == exchange
+require balances.trader == authority.key
+accept

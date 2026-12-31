@@ -59,15 +59,35 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   [rent credit](close_rent.root) to the recipient chosen by each.
   They assume typed calls, disjoint account slices, loader permissions,
   a clock and the semantics of zero_tail and close.
+* [DEX and price](current_genesis.py) bind [the DEX record and rent](dex_creation.root)
+  and [the authenticated mark and slot](oracle_mark.root) to 0 and 4.
+  The rent calculation assumes the system and token program contracts.
+  The price projection does not establish all funding and index arithmetic.
+* [Portfolio visits](current_walk.py) bind [free capital after debt and locks](refresh_capital.root)
+  and [the allocation after settlement](market_money.root) to 10 and 12.
+  These claims use the stated callback results, ordered visits and sane records.
+* [Order and position checks](current_offers.py) bind [the signing parties and
+  preserved header fields](offer_parties.root) and [each market step](offer_order.root)
+  for 11, 15 and 23. They assume successful callbacks and preservation by the
+  matcher. Fill amounts and the economics of each trade remain outside these
+  projections. For 13, [the selected position](clear_lock.root) releases
+  capital and updates margin totals under the position scan model.
+* [Resolved claims](current_claims.py) bind 17 to [payment and redistribution](claim_settle.root)
+  and [clearing twelve words of the selected position](claim_clear.root).
+  The share calculation and other positions are checked in the source model.
 
-These nine contracts observe selected fields across 15 distinct selectors.
-They do not count as 15 complete proofs of all audit properties. In particular,
+These 18 contracts observe selected fields across all 24 selectors.
+Each entry is a projection of a specific audit promise. In particular,
 the history assumptions of a single call still need justification at the
 level of reachable executions.
 
-The generated project artifact includes the contract programs. Its
-`current-source.json` and `current-payout.json` record the source digests, verifier results, assumptions
-and limits. These source checks give no additional Lean theorem counts.
+The generated project artifact includes the contracts and a [per-selector
+index](current_contracts.py) in `current-contracts.json`. It lists the upstream
+audit file and declaration names, observed fields, signers, hashes and checked
+postconditions. The audit labels identify the intended scope. The full
+declarations are not proved by checking the labels. See `current-source.json`,
+`current-payout.json` and `current-walk.json` for details of the models and
+verifier results. These source checks give no additional Lean theorem counts.
 
 ## What to count
 

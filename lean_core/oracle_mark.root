@@ -1,0 +1,21 @@
+# Audit.Cranks.Price. Observe the authenticated price, slot and preserved premium.
+program oracle_mark
+input value:u64 slot:u64
+account balances mut owned status:u8 updater:pubkey mark:u64 last_slot:u64 premium:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures balances.updater == authority.key
+ensures balances.status == old(balances.status)
+ensures balances.mark == value
+ensures balances.last_slot == slot
+ensures balances.premium == old(balances.premium)
+
+require balances.status == 0
+require balances.updater == authority.key
+require slot > balances.last_slot
+require value > 0
+require value <= 1000000000000
+balances.mark = value
+balances.last_slot = slot
+accept

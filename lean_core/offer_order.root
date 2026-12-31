@@ -1,0 +1,14 @@
+# TradeText.Passed and TakeoverText.Call.TheseAccounts for a visited market.
+program offer_order
+input exchange:pubkey
+account balances mut owned dex:pubkey number:u64 previous:u64
+
+ensures balances.dex == exchange
+ensures balances.number > old(balances.previous)
+ensures balances.previous == balances.number
+ensures balances.number == old(balances.number)
+
+require balances.dex == exchange
+require balances.number > balances.previous
+balances.previous = balances.number
+accept

@@ -1,7 +1,7 @@
 """Rerun existing Core source obligations on the current generated files.
 
 This job keeps the original source models and their assumptions. In particular
-OfferCall covers traversal only. These are local results, not proofs of the
+the OfferCall projections use the traversal model and declared role checks. These are local results, not proofs of the
 complete operation or of its place in a reachable Core history.
 """
 from hashlib import sha256
@@ -55,8 +55,10 @@ def main(project):
     # Keep every check bound to this project's generated sources. Report
     # independent errors together without downgrading failed proofs.
     import current_create, current_payin, current_resolve, current_exit, current_records
+    import current_genesis, current_claims, current_offers
     checks, failures = {}, []
-    for module in (current_create, current_payin, current_resolve, current_exit, current_records):
+    for module in (current_create, current_payin, current_resolve, current_exit, current_records,
+                   current_genesis, current_claims, current_offers):
         try:
             checks[module.__name__] = module.verify(project)
             print("Checked Rootbit source", module.__name__, flush=True)

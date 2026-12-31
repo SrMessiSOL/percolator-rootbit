@@ -1,0 +1,37 @@
+# Audit.InitDex.ExactlyThisDex and the rent payment in ExactlyAnEmptyVault.
+# The marker is zero extended. Cash and reserve are committed lamports.
+program dex_creation
+input bump:u8 precision:u8 allow_freeze:u8 quote_mint:pubkey vault_key:pubkey missing:u64
+account balances signer mut owned marker:u64 vault_bump:u8 decimals:u8 consent:u8 reserved:u8 quote:pubkey vault_address:pubkey serial:u64 cash:u64 reserve:u64
+account payer signer
+
+ensures signed(balances) == 1
+ensures signed(payer) == 1
+ensures balances.marker == 1480934480
+ensures balances.vault_bump == bump
+ensures balances.decimals == precision
+ensures balances.consent == allow_freeze
+ensures balances.reserved == 0
+ensures balances.quote == quote_mint
+ensures balances.vault_address == vault_key
+ensures balances.serial == 1
+ensures balances.cash + missing == old(balances.cash)
+ensures balances.reserve == old(balances.reserve) + missing
+
+require balances.marker == 0
+require allow_freeze <= 1
+require balances.cash >= missing
+require balances.reserve <= 18446744073709551615 - missing
+balances.marker = 1480934480
+balances.vault_bump = bump
+balances.decimals = precision
+balances.consent = allow_freeze
+balances.reserved = 0
+balances.quote = quote_mint
+balances.vault_address = vault_key
+balances.serial = 1
+prove safe(balances.cash - missing) == 1
+balances.cash = balances.cash - missing
+prove safe(balances.reserve + missing) == 1
+balances.reserve = balances.reserve + missing
+accept

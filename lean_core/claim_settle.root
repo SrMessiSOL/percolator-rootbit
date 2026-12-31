@@ -1,0 +1,59 @@
+# Resolve.ClaimCall.Effect. The checked fixed-ratio payout is an input.
+program claim_settle
+input gain:u64 pay:u64 cross_key:u8 buffer_key:u8 reward_key:u8
+account balances mut owned capital:u64 gains:u64 pool:u64 cross:u64 buffer:u64 rewards:u64
+
+ensures balances.capital == old(balances.capital) + pay
+ensures balances.gains + gain == old(balances.gains)
+
+require gain <= balances.gains
+require pay <= balances.pool
+require pay <= 18446744073709551615 - balances.capital
+balances.capital = balances.capital + pay
+balances.gains = balances.gains - gain
+balances.pool = balances.pool - pay
+
+if balances.gains == 0
+    if cross_key == 0
+        balances.rewards = balances.rewards + balances.cross
+        balances.cross = 0
+        balances.rewards = balances.rewards + balances.pool
+        prove balances.cross == 0
+        if buffer_key == 0
+            balances.rewards = balances.rewards + balances.buffer
+            balances.buffer = 0
+            prove balances.buffer == 0
+            prove balances.rewards == old(balances.rewards) + old(balances.cross) + old(balances.pool) - pay + old(balances.buffer)
+        else
+            prove balances.buffer == old(balances.buffer)
+            prove balances.rewards == old(balances.rewards) + old(balances.cross) + old(balances.pool) - pay
+        end
+    else
+        balances.cross = balances.cross + balances.pool
+        if buffer_key == 0
+            if reward_key == 0
+                balances.cross = balances.cross + balances.buffer
+                prove balances.cross == old(balances.cross) + old(balances.pool) - pay + old(balances.buffer)
+                prove balances.rewards == old(balances.rewards)
+            else
+                balances.rewards = balances.rewards + balances.buffer
+                prove balances.cross == old(balances.cross) + old(balances.pool) - pay
+                prove balances.rewards == old(balances.rewards) + old(balances.buffer)
+            end
+            balances.buffer = 0
+            prove balances.buffer == 0
+        else
+            prove balances.buffer == old(balances.buffer)
+            prove balances.cross == old(balances.cross) + old(balances.pool) - pay
+            prove balances.rewards == old(balances.rewards)
+        end
+    end
+    balances.pool = 0
+    prove balances.pool == 0
+else
+    prove balances.pool + pay == old(balances.pool)
+    prove balances.cross == old(balances.cross)
+    prove balances.buffer == old(balances.buffer)
+    prove balances.rewards == old(balances.rewards)
+end
+accept

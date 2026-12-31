@@ -1,0 +1,21 @@
+# Portfolio.LocksAreSeparate. Free funds first pay all debts.
+# need caps the sum of the additional locks at the largest u64.
+program refresh_capital
+input free:u64 debt:u64 need:u64
+account balances mut owned capital:u64
+
+ensures debt <= free
+ensures balances.capital <= free - debt
+require debt < 18446744073709551615
+require debt <= free
+prove safe(free - debt) == 1
+let spare:u64 = free - debt
+if need < spare
+    prove safe(spare - need) == 1
+    balances.capital = spare - need
+    prove balances.capital + need == spare
+else
+    balances.capital = 0
+    prove balances.capital == 0
+end
+accept
