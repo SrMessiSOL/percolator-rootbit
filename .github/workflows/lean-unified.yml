@@ -172,6 +172,14 @@ jobs:
       - name: Report upstream dispatch and accounting changes separately from the baseline
         if: success() || failure()
         run: python -I port/tests/check_upstream.py lean-reference lean-latest "$RUNNER_TEMP/fill/upstream.json"
+      - name: Compare paired header updates and named close exports across both references
+        if: success() || failure()
+        run: |
+          python -I port/tests/test_header_updates.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/header-updates"
+          python -I port/tests/test_named_close.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/named-close"
+      - name: Check bitwise simplifications over independent scalar programs
+        if: success() || failure()
+        run: python -I port/tests/test_compact_bits.py
       - name: Lower the composite handlers and compile their typed IR
         if: success() || failure()
         run: python -I port/tests/test_offer_project.py lean-reference "$RUNNER_TEMP/fill"

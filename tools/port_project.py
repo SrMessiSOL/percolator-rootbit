@@ -78,6 +78,10 @@ def collect(manifest, root, additional=()):
             from port_credit import dispatch_entries
             _, wrappers = dispatch_entries(handler, dispatcher, constants)
             tags = [wrappers[n][0] for n in profile["entries"]]
+        elif profile.get("family") == "record" and "entry" in profile:
+            from port_records import record_target
+            _, _, _, tag = record_target(handler,dispatcher,constants,profile)
+            tags = [tag]
         else:
             _, _, tag = dispatch_target(handler, dispatcher, constants)
             tags = [tag]

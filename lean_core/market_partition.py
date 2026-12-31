@@ -24,7 +24,7 @@ def solver(kind="QF_BV"):
 
 def prove_absent(goal,label):
     """Only UNSAT can discharge the obligation. Preserve the exact fallback."""
-    goal=z.simplify(goal,split_concat_eq=True,local_ctx=True)
+    goal=z.simplify(goal,split_concat_eq=True,local_ctx=True,som=True,sort_sums=True)
     if z.is_false(goal):
         return
     # Abstract expensive shared quotients consistently. An unconstrained
@@ -50,6 +50,8 @@ def prove_absent(goal,label):
     s=solver()
     s.add(goal)
     status=s.check()
+    if status!=z.unsat:
+        print("Unresolved obligation",label,goal.sexpr()[:12000],flush=True)
     check(status==z.unsat,label+" failed: "+str(status)+" "+s.reason_unknown())
 
 
@@ -87,8 +89,24 @@ def admission_bridge(lines,env,admission):
     # still refer directly to the original independent promise.
     old=expression(original,env)[0]
     check(sum(z.eq(c,old) for c in admission.children())==1,"margin not a top-level policy clause")
-    step64=5*move+z.UDiv(12*move*move+9999,10000)
-    replacement=z.ULE(step64+liq+z.UDiv(liq*step64+9999,10000),mm)
+    # Simplify the small terms individually as well as at the goal. This
+    # keeps shared factors visible across the independent and VM terms.
+    def operands(x,y):
+        # Canonicalize commutative operands in the same order used by
+        # rb.branches.ordered. Only unsigned + and * use this rule.
+        return sorted((z.simplify(x),z.simplify(y)),key=lambda v:v.get_id())
+    def add(x,y):
+        a,b=operands(x,y)
+        return z.simplify(a+b)
+    def mul(x,y):
+        a,b=operands(x,y)
+        return z.simplify(a*b)
+    def rounded(x):
+        return z.UDiv(add(x,z.BitVecVal(9999,64)),10000)
+    square=mul(mul(z.BitVecVal(12,64),move),move)
+    step64=add(mul(z.BitVecVal(5,64),move),rounded(square))
+    charge=rounded(mul(liq,step64))
+    replacement=z.ULE(add(add(step64,liq),charge),mm)
     return z.And(*(replacement if z.eq(c,old) else c for c in admission.children()))
 
 
@@ -127,7 +145,8 @@ def certify_market(path,against=None,*,selector=None,back_edge_limit=32):
     lines=rules[1:-1]
     admission,defined,updated=policy(lines,env,set(fields.values()),word_views=words)
     prove_absent(z.Not(defined),"admission defined")
-    eligible=z.And(admission_bridge(lines,env,admission),*permissions.values())
+    predicates=[*admission_bridge(lines,env,admission).children(),*permissions.values()]
+    eligible=z.And(*predicates)
     prove_absent(z.And(eligible,z.Not(z.And(*(valid for _,valid in updated.values())))),"post-state defined")
     # Non-vacuity is a SAT obligation on the original unmodified policy.
     witness=solver()
@@ -168,7 +187,10 @@ def certify_market(path,against=None,*,selector=None,back_edge_limit=32):
                 continue
             success_paths+=1
             admitted=vm.guarded_goal(guard,success)
-            prove_absent(vm.guarded_goal(admitted,z.Not(eligible)),label+"OnlyIf")
+            # Each conjunct is mandatory on every successful exit. Keep
+            # arithmetic and identity obligations separate for the solver.
+            for index,predicate in enumerate(predicates):
+                prove_absent(vm.guarded_goal(admitted,z.Not(predicate)),label+f"OnlyIf predicate {index}")
             bad=z.Or(*(mismatch(field(state,key),value) for key,value in updated.items()))
             prove_absent(vm.guarded_goal(admitted,bad),label+"Effect")
             bad_event=(z.Or(*(mismatch(actual,pair) for actual,pair in zip(logs[0],event,strict=True)))

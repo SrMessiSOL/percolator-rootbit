@@ -1,6 +1,7 @@
 """Lower typed classic SPL transfer credits from a family of LeanSVM handlers.
 
-Only a checked addition to the very field read is supported. The ABI profile
+The result is written to the field read. A second packed write may restore
+the validated record marker and clear its adjoining u32. The ABI profile
 selects exported definitions, names and gap boundaries, never opcode numbers,
 storage offsets, call destinations or guards. Unknown terms are refused.
 """
@@ -89,8 +90,41 @@ INSTANCE = re.compile(
     r"(?P<op>\w+) (?P<tag>[\w.]+) \((?P<rec>\w+)\.account(?P<extended>Of (?:\w+\.)?(?P=rec)\.accountSize)? \{ writable := true \}\) "
     r"\(same \((?P=rec)\.q\.(?P<link>\w+) (?P<goal>\w+)\) \(\.account (?P<base>\w+)\)\) "
     r"(?P<guard>\w+|\(Pure\.pure \(\)\)) \((?P=rec)\.q\.(?P<field>\w+) (?P=goal)\) "
-    r"\(fun (?P<x>\w+) => (?P=rec)\.set \[\.(?P=field) (?P=x)\]\) (?P=clock)"
+    r"\(fun (?P<x>\w+) => (?P<updates>.+)\) (?P=clock)"
 )
+
+
+def field_update(text,record,value):
+    """Recognize a field assignment, optionally followed by a header reset."""
+    rec,val = re.escape(record),re.escape(value)
+    simple = re.fullmatch(rf"{rec}\.set \[\.(\w+) {val}\]",text)
+    if simple:
+        return simple[1],None
+    pair = full(rf"{rec}\.Put\.writes \(\.(?P<field>\w+) {val}\) "
+                rf"\(\.put 0 (?P<word>\w+\.{rec}\.\w+) \.nil\)",text,"paired transfer writes")
+    return pair["field"],pair["word"]
+
+
+def header_reset(schema,types,record,word):
+    """Recover the upper half of an exact, little-endian marker write.
+
+    The caller validates the lower u32 before either update, so the only
+    changed bytes of a marker widened to UInt64 are the four bytes at +4.
+    """
+    if word is None:
+        return None
+    namespace,owner,name = word.split(".")
+    scopes = re.findall(r"(?m)^namespace ([\w.]+)\s*$",schema)
+    require(owner==record and len(scopes)==1 and scopes[0].split(".")[-1]==namespace,"unknown header namespace")
+    marker,_,fields,_ = types[record]
+    require(marker and len(fields)>1 and fields[0]==("magic","u32",0)
+            and fields[1][1:]==("u32",4),"expected marker and adjacent u32")
+    ref = re.escape(record+"."+name)
+    definitions = re.findall(r"(?ms)^@\[inline\]\s+def "+ref+
+                             r"\s*:\s*UInt64\s*:=\s*(.*?)(?=^@\[|^svm_struct |^def |^end |\Z)",schema)
+    require([expr.strip() for expr in definitions]==[record+".marker.toUInt64"],
+            "unsupported transfer header word")
+    return fields[1][0]
 
 
 def parse(handler,dispatcher,constants):
@@ -123,6 +157,8 @@ def parse(handler,dispatcher,constants):
             guards[name]=d
             continue
         require(d["base"]==g["base"] and d["op"]==g["op"] and d["seen"]==g["seen"],"credit template changed")
+        write,d["reset"] = field_update(d["updates"],d["rec"],d["x"])
+        require(write==d["field"],"inconsistent credit target")
         require(name in entries and entries[name][0]==number(constants,d["tag"]), "dispatch and transfer tag differ")
         if d["guard"]!="(Pure.pure ())":
             require(d["guard"] in guards and guards[d["guard"]]["rec"]==d["rec"],"unrecognized credit guard")
@@ -188,6 +224,9 @@ def lower_credit(handler,record_source,constants,profile,dispatcher):
     used={first["link"]}
     for item in selected:
         coord(stored,item["field"],"u64");used.add(item["field"])
+        item["clear"] = header_reset(schema,types,item["rec"],item["reset"])
+        if item["clear"]:
+            used.add(item["clear"])
     def path(key):return target+"."+identifier(profile["fields"][key])
     conditions=[]
     if first["guard"] in guards:
@@ -204,8 +243,11 @@ def lower_credit(handler,record_source,constants,profile,dispatcher):
         check=[f"if tag != {tags[0]}",f"    require tag == {tags[1]} else {errors['instruction']}","end"]
     def increment(item,indent=""):
         ref=path(item["field"])
-        return [indent+f"require amount <= 18446744073709551615 - {ref} else {errors['overflow']}",
+        output=[indent+f"require amount <= 18446744073709551615 - {ref} else {errors['overflow']}",
                 indent+f"{ref} = {ref} + amount"]
+        if item["clear"]:
+            output.append(indent+path(item["clear"])+" = 0")
+        return output
     writes=increment(first) if len(selected)==1 else [
         f"if tag == {tags[0]}",*increment(first,"    "),"else",*increment(selected[1],"    "),"end"]
     return "\n".join([

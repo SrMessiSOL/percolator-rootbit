@@ -8,6 +8,7 @@ import json
 import re
 from kernel_cpi import TOKEN
 from port_cli import clean, numeric_constant, records, require
+from port_credit import field_update, header_reset
 from port_debit import unique, payment
 from port_records import extent, full, identifier, marked, number, shape_for_close
 from port_query_scalar import Queries, definition
@@ -166,7 +167,7 @@ def lower_lookup(handler,record_source,constants,profile,dispatcher,support):
         r"let (?P<amount>\w+) ← arg 1 Query\.check \((?P=amount) > 0\) (?P<zero>[\w.]+) "
         r"(?P<scan>\w+) (?P=target) (?P=now) return ⟨(?P=amount), (?P<data>[^⟩]+)⟩ "
         r"compute := fun (?P<v>\w+) _ => (?P<fn>\w+) (?P=v) "
-        r"fields := fun _ _ _ (?P<new>\w+) => (?P=B)\.set \[\.(?P<write>\w+) (?P=new)\] "
+        r"fields := fun _ _ _ (?P<new>\w+) => (?P<updates>.+?) "
         r"event := fun (?P<v2>\w+) _ _ => ⟨(?P<tag>[\w.]+)\.toUInt64, (?P=v2)\.(?P<item>\w+), 0, 0, 0⟩ "
         r"after := (?P<effect>.+)",definition(source,entry),"lookup debit")
     require(spec["group"]==group and number(cs,spec["tag"])==tag and number(cs,spec["alias"])==errors["alias"],
@@ -222,7 +223,13 @@ def lower_lookup(handler,record_source,constants,profile,dispatcher,support):
         info=full(r"← (?P<record>\w+)\.q\.(?P<field>\w+) (?P<role>\w+)",raw,"snapshot projection")
         values.append(address(info["role"],info["record"],info["field"],t))
     held,locked,floor,digits,bump=values
-    require(held==address(roles[1],b,spec["write"],"u64") and len(set(values))==5,"incorrect debit target")
+    write,word=field_update(spec["updates"],b,spec["new"])
+    require(held==address(roles[1],b,write,"u64") and len(set(values))==5,"incorrect debit target")
+    reset=header_reset(schema,types,b,word)
+    extra=[]
+    if reset:
+        require(reset in profile["layout"][roles[1]]["fields"],"missing header field")
+        extra.append(address(roles[1],b,reset,"u32")+" = 0")
     lines.extend([f"account {signer} signer",f"account {out} mut",f"account {mint}",f"account {vault} mut",
                   f'callee {token} "{TOKEN}"',f"account {table} remaining lookup {255-len(roles)}",*guards,
                   f"require {out}.lamports != 0 else {errors['rent']}",f"require {vault}.lamports != 0 else {errors['rent']}",
@@ -232,6 +239,6 @@ def lower_lookup(handler,record_source,constants,profile,dispatcher,support):
     lines.extend([f"require amount <= {held} else {number(cs,arithmetic['funds'])}",f"let left:u64 = {held} - amount",
                   f"require {locked} <= 18446744073709551615 - left else {errors['overflow']}",
                   f"require left + {locked} >= {floor} else {number(cs,arithmetic['low'])}",
-                  f"{held} = left",f"invoke({token},[write({vault}),read({mint}),write({out}),{seed}],[u8(12),u64(amount),u8({digits})])",
+                  f"{held} = left",*extra,f"invoke({token},[write({vault}),read({mint}),write({out}),{seed}],[u8(12),u64(amount),u8({digits})])",
                   "log64(tag, amount, 0, 0, 0)","accept",""])
     return "\n".join(lines)

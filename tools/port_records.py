@@ -41,8 +41,36 @@ def marked(types, record, constants):
     return int.from_bytes(marker.encode("ascii"),"little"), numeric_constant(constants,error), fields, size
 
 
+def record_target(handler,dispatcher,constants,profile):
+    """Resolve one named close export when several share a row predicate."""
+    if "entry" not in profile:
+        src,wrapper,tag=dispatch_target(handler,dispatcher,constants)
+        return src,wrapper[3],number(clean(constants),wrapper[4]),tag
+    from port_credit import dispatch_entries
+    src,entries=dispatch_entries(handler,dispatcher,constants)
+    name=identifier(profile["entry"])
+    require(name in entries,"unknown record entry")
+    groups=list(re.finditer(r"(?m)^accounts (\w+) := \w+(?:, \w+)*[ \t]*$",src))
+    blocks=list(re.finditer(r"(?m)^open (\w+) in[ \t]*$",src))
+    require(len(groups)==len(blocks)==len(entries)>0,"inconsistent record groups")
+    require(len({m[1] for m in groups})==len(groups)
+            and {m[1] for m in groups}=={m[1] for m in blocks},"ambiguous record group")
+    require(all(not src[m.end():n.start()].strip() for m,n in zip(groups,groups[1:]))
+            and groups[-1].end()<blocks[0].start(),"interleaved role declarations")
+    declarations={m[1]:m[0] for m in groups}
+    shared=src[groups[-1].end():blocks[0].start()]
+    bodies={}
+    for i,m in enumerate(blocks):
+        body=src[m.start():blocks[i+1].start() if i+1<len(blocks) else len(src)]
+        exports=[fn for fn in entries if re.search(r"(?m)^@\[inline\] def "+re.escape(fn)+r" ",body)]
+        require(len(exports)==1 and exports[0] not in bodies,"ambiguous record export")
+        bodies[exports[0]]=declarations[m[1]]+shared+body
+    tag,code=entries[name]
+    return src[:groups[0].start()]+bodies[name],name,code,tag
+
+
 def lower_record(handler, record_source, constants, profile, dispatcher, linked_selector):
-    src, wrapper, tag = dispatch_target(handler, dispatcher, constants)
+    src, entry, entry_error, tag = record_target(handler,dispatcher,constants,profile)
     start = re.search(r"(?m)^accounts\b", src)
     require(start is not None, "missing accounts form")
     for line in src[:start.start()].splitlines():
@@ -63,15 +91,15 @@ def lower_record(handler, record_source, constants, profile, dispatcher, linked_
     require(set(profile["fields"]).isdisjoint(profile["gaps"]), "ambiguous field alias")
     for key, code in profile["errors"].items():
         require(type(code) is int and 0 <= code < 2**32, "invalid error code")
-    require(number(constants,wrapper[4]) == profile["errors"]["entry"], "entry error changed")
+    require(entry_error == profile["errors"]["entry"], "entry error changed")
     header = ["program "+identifier(profile["program"]), "checked integers", "input tag:u8"]
     rest = src[declaration.end():]
     if rest.startswith("structure "):
         require(linked_selector is None, "initialization needs an explicit tag guard")
-        body = initialize(rest, group, roles, wrapper[3], tag, schema, types, constants, profile)
+        body = initialize(rest, group, roles, entry, tag, schema, types, constants, profile)
     else:
         require(linked_selector is None or linked_selector==tag, "wrong linked selector")
-        body = retire(rest, group, roles, wrapper[3], tag, schema, types, constants, profile, linked_selector)
+        body = retire(rest, group, roles, entry, tag, schema, types, constants, profile, linked_selector)
     return "\n".join([*header, *body, "accept", ""])
 
 

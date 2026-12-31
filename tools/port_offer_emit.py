@@ -10,7 +10,7 @@ from port_cli import clean, records, require
 from port_records import identifier
 from port_offer import emit, inspect_offer, one
 from port_offer_views import declaration, namespace, generate as look
-from port_offer_scalar import lower
+from port_compact import lower,compact
 from port_offer_step import Step, generate as step
 from port_offer_end import generate as finish
 
@@ -209,4 +209,4 @@ def generate(handler,dispatcher,schema,constants,parts,profile):
     if cpi:
         out+=["require consumed == offered else 32"]
     out+=finish(sources,constants,schema,module,state,reads,parties,["touched0","touched1"])
-    return shape["selector"],"\n".join([*out,"accept",""])
+    return shape["selector"],"\n".join([*compact(out),"accept",""])
