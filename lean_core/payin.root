@@ -1,0 +1,21 @@
+# Audit.PayIn.GoalGetsIt and TokensArrive at commit for 6, 8 and 24.
+# The chosen goal is free collateral or one of the two market buffers.
+program payin
+checked integers
+input amount:u64
+account balances mut owned recorded:u64 paid_from:u64 vault:u64
+account payer signer
+
+ensures signed(payer) == 1
+ensures balances.recorded == old(balances.recorded) + amount
+ensures balances.paid_from + amount == old(balances.paid_from)
+ensures balances.vault == old(balances.vault) + amount
+
+require amount > 0
+require amount <= balances.paid_from
+require balances.recorded <= 18446744073709551615 - amount
+require balances.vault <= 18446744073709551615 - amount
+balances.recorded = balances.recorded + amount
+balances.paid_from = balances.paid_from - amount
+balances.vault = balances.vault + amount
+accept

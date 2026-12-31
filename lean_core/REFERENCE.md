@@ -20,6 +20,34 @@ and regression controls. The reference for current behavior is always be20f92.
 | Lean Core from the upstream manifest, SHA-256 | `1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca` |
 | Rootbit Core, SHA-256 | `07b91d6304a0eb95c2764bdcc126e78deafcdccbee8820cba9b27338e28fce7e` |
 
+## Rootbit contracts and the generated handlers
+
+[PayIn](payin.root) and [AlwaysCanClose](always_can_close.root) are checked
+Rootbit programs over the balances observed by the audit. They are kept out
+of the deployed instruction table. The unified compiler's verifier checks
+their `ensures` clauses on the typed IR. [The second check](rootbit_observations.py)
+links the input and output balances to the symbolic execution of the generated
+operations. It requires an accepting contract path with matching results for
+every modeled input in scope. Each proof requires a satisfiable domain.
+
+* [Deposits](current_payin.py) use the actual goal selected by 6, 8 or 24,
+  the transfer instruction, the payer and the committed token balances.
+  This models the declared account checks and relies on the runtime for
+  deferred write permissions, transaction setup and classic SPL semantics.
+* [Owner exit](current_exit.py) substitutes the portfolio after 7 into 19,
+  including all eight active flags. The free balance is arbitrary at execution.
+  The local proof takes the empty position list, zero margin totals, valid
+  records, funding, distinct account roles and token readiness from the
+  original assumptions and reachable-state facts. The refund uses the close
+  primitive's semantics. The proof does not establish reachability itself.
+* [Market creation](current_create.py) and [resolution](current_resolve.py)
+  check the emitted Rootbit guards and data writes under the declared loader
+  model, including examples from the corresponding audit pages.
+
+The generated project artifact includes both contract programs. Its
+`current-source.json` records the source digests, verifier results, assumptions
+and limits. These source checks give no additional Lean theorem counts.
+
 ## What to count
 
 * `core-targets.json` lists the propositions from the actual elaborated audit pages.

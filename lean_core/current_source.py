@@ -52,6 +52,20 @@ def main(project):
              source_search, source_offer, source_init, source_price)}
     report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=meta["elf_sha256"],
                   source_sha256=hashes, model_scopes=scope, formal_equivalence=False)
+    # Keep every check bound to this project's generated sources. Report
+    # independent errors together without downgrading failed proofs.
+    import current_create, current_payin, current_resolve, current_exit
+    checks, failures = {}, []
+    for module in (current_create, current_payin, current_resolve, current_exit):
+        try:
+            checks[module.__name__] = module.verify(project)
+            print("Checked Rootbit source", module.__name__, flush=True)
+        except Exception as error:
+            failures.append(error)
+            error.add_note(module.__name__)
+    if failures:
+        raise ExceptionGroup("Core source obligations", failures)
+    report.update(checks=checks)
     (project/"current-source.json").write_text(json.dumps(report, indent=2)+"\n")
     print("Rechecked existing conditional source models", sorted(sources))
 

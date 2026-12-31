@@ -1,0 +1,47 @@
+"""Use the pinned Rootbit verifier on observable balances of generated calls.
+
+Each .root file is a specification program, never linked into the port.
+First check its own postconditions with rb.verify. Then discharge a separate
+totality and result equality obligation for the decoded handler on its audit
+domain. A proof about the specification program alone gives no source credit.
+"""
+from hashlib import sha256
+from pathlib import Path
+
+import z3 as z
+from rb import ir
+from rb.language import Program
+from rb.verify import paths, verify
+
+from backing_invariants import prove, require
+
+
+def observations(project, name, count, before, after, signer, domain, label):
+    path = Path(__file__).with_name(name+".root")
+    raw = path.read_bytes()
+    program = Program(ir.encode(raw.decode("utf8")))
+    report = verify(program)
+    require(program.checked_integers and report["status"] == "proved"
+            and len(program.contracts) == count and set(program.accounts) == {"balances", signer}
+            and "signer" in program.accounts[signer].flags,
+            "expected checked Rootbit contract " + name)
+    alternatives = []
+    for state in paths(program):
+        require(set(after) == {"balances."+field for field in program.accounts["balances"].fields},
+                "incomplete observation " + name)
+        bind = [(state.initial[key], value) for key,value in before.items()]
+        for key, value in state.initial.items():
+            if key not in before:
+                # Metadata not used by the contract. Fresh owners must be
+                # in range, but are otherwise arbitrary.
+                require(key in ("balances.owner", signer+".owner"), "unknown contract input " + key)
+        owners = [state.initial[k] for k in ("balances.owner", signer+".owner")]
+        bounds = z.And(*(z.And(v >= 0, v < 2**256) for v in owners))
+        accepts = z.substitute(z.And(*state.conditions), *bind)
+        same = z.And(*(z.substitute(state.env[k], *bind) == value for k,value in after.items()))
+        alternatives.append(z.And(accepts, same))
+    require(alternatives, "no observation paths")
+    agrees = z.Or(*alternatives)
+    prove(label+" Rootbit observable balances", z.And(domain, bounds), agrees)
+    (project/path.name).write_bytes(raw)
+    return dict(file=path.name, sha256=sha256(raw).hexdigest(), verification=report)

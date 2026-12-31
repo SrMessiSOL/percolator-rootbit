@@ -1,0 +1,29 @@
+# Exit.AlwaysCanClose on the balances observed across instructions 7 and 19.
+# This is a proof contract. The amounts are projections of the two calls.
+program always_can_close
+checked integers
+input amount:u64
+account balances mut owned capital:u64 vault:u64 received:u64 rent:u64 refund:u64
+account beneficiary signer
+
+ensures signed(beneficiary) == 1
+ensures balances.capital == 0
+ensures balances.received == old(balances.received) + old(balances.capital)
+ensures balances.refund == old(balances.refund) + old(balances.rent)
+ensures balances.rent == 0
+
+# Sign for the full balance before knowing what it will be.
+require amount == 18446744073709551615
+let paid:u64 = balances.capital
+require balances.vault >= paid
+require balances.received <= 18446744073709551615 - paid
+balances.capital = balances.capital - paid
+balances.vault = balances.vault - paid
+balances.received = balances.received + paid
+
+# Close immediately after the debit. The signature is the same.
+require balances.capital == 0
+require balances.refund <= 18446744073709551615 - balances.rent
+balances.refund = balances.refund + balances.rent
+balances.rent = 0
+accept
