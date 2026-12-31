@@ -72,6 +72,64 @@ jobs:
           name: ${{ matrix.label }}
           path: build/percolator.so
           if-no-files-found: error
+  current-replay:
+    name: Core at a3e2efe against the certified reference
+    needs: reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: a3e2efe61b8d38a71fa351bb04223ab964d1eb66
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and runtime
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-a3e2efe
+          path: reference
+      - name: Generate all current Core entries
+        run: python -I port/lean_core/current_core.py base previous upstream "$RUNNER_TEMP/project"
+      - name: Compare liquidations, clearance and withdrawals on both sides
+        run: python -I port/tests/test_current_buffers.py "$RUNNER_TEMP/project" reference/percolator.so
+      - name: Compare the signed history, ledger, closures and rollbacks
+        if: success() || failure()
+        run: python -I port/tests/test_current_history.py "$RUNNER_TEMP/project" reference/percolator.so
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: core-a3e2efe-differential
+          path: ${{ runner.temp }}/project/
+          if-no-files-found: error
   replay:
     name: Historical replay at abe5eed
     needs: reference

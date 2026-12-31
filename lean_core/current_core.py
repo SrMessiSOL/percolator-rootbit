@@ -24,6 +24,7 @@ from project_candidate import derive
 
 UPSTREAM = "a3e2efe61b8d38a71fa351bb04223ab964d1eb66"
 CORE_DIGEST = "162f869f5a92e4390f02430f44f82d62a53ebd0dd1cb68b3efef909b45636591"
+ROOTBIT_DIGEST = "3fd71779cbea5daa8ac0cba87e1eed5ed416f14c11e6f3bcf397d42b4ad9fa64"
 TAGS = [0, 2, *range(4,18), 19, *range(21,28)]
 ALIASES = (
     ("crossMarginBacked","insured"), ("bankruptcyBacked","buffered"),
@@ -132,11 +133,12 @@ def main(base, previous, upstream, out):
         changed = [t for t in TAGS if old["selectors"][t]["source_sha256"] !=
                    inventory["selectors"][t]["source_sha256"]]
         print("Regenerated source differences against abe5eed",changed,flush=True)
-        require(12 in changed and 25 in changed, "missing bankruptcy rule change")
+        require(changed == [12, 25], "unexpected changes relative to the previous Core")
         routes, options = plan(inventory,sources)
         options.update(register_options())
         image, meta = build(inventory,sources,routes,options)
         require(meta["complete"] and meta["generated"]==TAGS and not meta["manual"], "strict build")
+        require(meta["elf_sha256"] == ROOTBIT_DIGEST, "unexpected linked program")
         meta.update(reference=UPSTREAM, compiler=CURRENT_COMPILER, optimization=register_options(),
                     prior=CANDIDATE, source_changes=changed, formal_equivalence=False)
         write(dest/"build.json",meta)
