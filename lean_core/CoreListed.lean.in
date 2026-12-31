@@ -1,4 +1,5 @@
 import Percolator.Core.Audit.Program
+import Percolator.Core.Proofs.Program
 
 /- The table is extracted from the generated dispatch policy checked against
    the linked prefix. Handler bodies are arbitrary. Only successful dispatch

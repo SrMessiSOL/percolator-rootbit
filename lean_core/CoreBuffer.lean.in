@@ -42,16 +42,22 @@ theorem worth (m : Rec.Market) : value m = openWorth m := by
 theorem reserve (m : Rec.Market) (a : UInt64) :
     permits m a ↔ 0 < a ∧ a ≤ m.bankruptcyBuffer ∧
       bankruptcyBufferAsks m ≤ m.bankruptcyBuffer.toNat - a.toNat ∧ openWorth m ≤ most := by
-  have hi : m.bankruptcyBuffer.toNat ≤ most := by unfold most; omega
+  have hi : m.bankruptcyBuffer.toNat ≤ most := by
+    have bound : m.bankruptcyBuffer.toNat < 2 ^ 64 := m.bankruptcyBuffer.toNat_lt
+    unfold most
+    omega
   unfold permits bankruptcyBufferAsks
   rw [clear, worth]
   by_cases h : Uncleared m
-  · rw [if_pos h]
+  · rw [ite_eq_left h]
     constructor
     · exact fun ok => (ok.2.2.1 h).elim
-    · rintro ⟨pos, _, asked, _⟩
-      omega
-  · rw [if_neg h, show BPS_DEN.toNat = 9999 + 1 by decide, rounded]
+    · rintro ⟨pos, le, asked, _⟩
+      have nonzero : 0 < a.toNat := UInt64.lt_iff_toNat_lt.mp pos
+      have funded : 0 < m.bankruptcyBuffer.toNat := Nat.lt_of_lt_of_le nonzero (UInt64.le_iff_toNat_le.mp le)
+      have decrease : m.bankruptcyBuffer.toNat - a.toNat < m.bankruptcyBuffer.toNat := by omega
+      exact absurd asked (Nat.not_le.mpr decrease)
+  · rw [ite_eq_right h, show BPS_DEN.toNat = 9999 + 1 by decide, rounded]
     unfold need
     rw [worth]
     constructor
@@ -83,7 +89,7 @@ theorem allowed (d : Call .bankruptcyBuffer) : eligible d ↔ d.Allowed := by
     rw [reserve]
     constructor
     · rintro ⟨pos, le, cond⟩
-      exact ⟨pos, le, sameFunds m a, fun h => nomatch h, fun _ => cond⟩
+      exact ⟨pos, le, sameFunds m a, (fun h => by cases h), fun _ => cond⟩
     · rintro ⟨pos, le, _, _, cond⟩
       exact ⟨pos, le, cond rfl⟩
   simp only [eligible, Call.Allowed, policy, Pot.key, Pot.held]

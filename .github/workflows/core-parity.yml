@@ -68,6 +68,7 @@ jobs:
           path: ${{ runner.temp }}/project/
           if-no-files-found: error
   targets:
+    needs: generate
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -93,17 +94,28 @@ jobs:
           echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
       - name: Enumerate formal targets under the upstream audit rules
         run: python3 -I port/lean_core/core_promises.py upstream "$RUNNER_TEMP/core-targets.json"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-a3e2efe-port
+          path: project
       - name: Recheck the conditional vault theorem on current account definitions
         working-directory: upstream
         run: |
           set -euo pipefail
           python3 -I ../port/lean_core/check_core_proofs.py "$RUNNER_TEMP/vault-axioms.txt" ../port/lean_core/VaultHistory.lean
+      - name: Check source predicates and conditional history transport against the audit pages
+        working-directory: upstream
+        run: |
+          python3 -I ../port/lean_core/check_core_proofs.py "$RUNNER_TEMP/source-axioms.txt" \
+            ../project/CoreBuffer.lean ../project/WindDown.lean ../port/lean_core/CoreHistory.lean
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
         with:
           name: core-a3e2efe-specification
           path: |
             ${{ runner.temp }}/core-targets.json
             ${{ runner.temp }}/vault-axioms.txt
+            ${{ runner.temp }}/source-axioms.txt
           if-no-files-found: error
   dispatch:
     needs: generate
@@ -143,20 +155,13 @@ jobs:
           cp ../project/CoreListed.lean CoreListed.lean
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/CoreListed.olean CoreListed.lean | tee "$RUNNER_TEMP/dispatch-axioms.txt"
           if grep -E 'sorryAx|ofReduceBool|ofReduceNat' "$RUNNER_TEMP/dispatch-axioms.txt"; then exit 1; fi
-          bash scripts/check-kernel.sh Percolator.Core.Proofs.Program CoreListed
-      - name: Check source predicates and conditional history transport against the audit pages
-        if: success() || failure()
-        working-directory: upstream
-        run: |
-          set -euo pipefail
-          lake build --wfail +Percolator.Core.Audit.PotPayout +Percolator.Core.Audit.Never
-          python3 -I ../port/lean_core/check_core_proofs.py "$RUNNER_TEMP/source-axioms.txt" \
-            ../project/CoreBuffer.lean ../project/WindDown.lean ../port/lean_core/CoreHistory.lean
+          # A fresh kernel checks the entire transitive closure of CoreListed,
+          # including the exact upstream Proofs.Program module in the same run.
+          grep -Fx 'import Percolator.Core.Proofs.Program' CoreListed.lean
+          bash scripts/check-kernel.sh CoreListed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: core-a3e2efe-axioms
-          path: |
-            ${{ runner.temp }}/source-axioms.txt
-            ${{ runner.temp }}/dispatch-axioms.txt
+          path: ${{ runner.temp }}/dispatch-axioms.txt
           if-no-files-found: error

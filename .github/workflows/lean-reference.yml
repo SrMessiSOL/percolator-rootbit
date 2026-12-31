@@ -124,6 +124,8 @@ jobs:
       - name: Compare the signed history, ledger, closures and rollbacks
         if: success() || failure()
         run: python -I port/tests/test_current_history.py "$RUNNER_TEMP/project" reference/percolator.so
+      - name: Recheck the existing source models on current bindings
+        run: python -I port/lean_core/current_source.py "$RUNNER_TEMP/project"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

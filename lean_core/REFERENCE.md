@@ -23,8 +23,11 @@ and regression controls. The reference for current behavior is always a3e2efe.
 ## What to count
 
 * `core-targets.json` lists the propositions from the actual elaborated audit pages.
-  It includes named conjunctions, examples and universally quantified targets.
-  It separates mixed promises involving other programs. The list does not certify them.
+  At this revision there are 167 Core entries. The operation pages have 119,
+  history pages have 42, and six concern dispatch, input checks, keepers and
+  shared definitions. The list includes named conjunctions and examples.
+  Three cross-program conjunctions are separate. These counts describe the
+  specification and give no proof credit.
 * `CoreListed.lean` proves the success restriction on the generated dispatch table
   with arbitrary handlers. The generator separately checks how the linked prefix
   reads the selector. This says nothing about successful handlers' effects.
@@ -51,9 +54,10 @@ and regression controls. The reference for current behavior is always a3e2efe.
 
 Each claim about accepted or refused calls, results, account changes, CPI effects
 and successful examples must be established for the port on the domain of that
-claim. An accepted-step simulation is still open for the actual port. Existence
-and exit claims also need the corresponding successful executions in the other
-direction. A bounded replay cannot supply these premises. Keep the exact Solana
+claim. Each history promise can be proved directly. Reusing a reference proof
+through the optional transport lemmas still requires simulation of the relevant
+steps. Existence and exit claims also need witnesses in the port. A bounded
+replay cannot supply these premises. Keep the exact Solana
 assumptions in [section 4](https://github.com/aeyakovenko/percolator-lean/blob/a3e2efe61b8d38a71fa351bb04223ab964d1eb66/AUDIT.md#4-what-is-assumed-about-solana).
 Only `propext`, `Classical.choice` and `Quot.sound` are allowed in Lean proofs.
 The model excludes compute units. A kernel certificate of the whole compiled
