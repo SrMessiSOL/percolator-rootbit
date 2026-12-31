@@ -1,0 +1,14 @@
+{
+  "family":"flow",
+  "program":"resolve_market",
+  "role":"market",
+  "errors":{"instruction":30,"rent":31,"overflow":34,"alias":109,"entry":1},
+  "fields":{
+    "status":"status","rewardRecipient":"reward_key","insuranceAuth":"insurance_key","bufferAuth":"buffer_key",
+    "oiLong":"long_oi","oiShort":"short_oi","rawBasisLong":"long_raw","rawBasisShort":"short_raw",
+    "activeLegs":"legs","realizedPool":"pool","insurance":"insurance","totalPosPnl":"gains",
+    "insFronted":"fronted","buffer":"buffer","rewardAccrued":"rewards",
+    "resolvedNum":"numerator","resolvedDen":"denominator","windDownSlot":"wind_down_slot"
+  },
+  "gaps":{"reserved":"info","rentTo":"terms","remLong":"tail","minBufferBps":"reserve"}
+}

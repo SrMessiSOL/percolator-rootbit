@@ -131,8 +131,13 @@ def dispatch_target(handler, dispatcher, constants):
         require(0 <= opcode < 256 and all(k != opcode for k, _ in rows), "invalid or duplicate opcode")
         rows.append((opcode, match[2]))
     tags = [k for k, ref in rows if entry == ref or any(entry == p+"."+ref for p in opened)]
-    event = one(r"^\s*event := fun [\w ]+ => ⟨(\d+),", src, "expected an event tag")
-    require(tags == [int(event[1])], "dispatcher entry and event disagree")
+    event = one(r"^\s*event\s*:= fun [\w ]+ => ⟨([\w.]+),", src, "expected an event tag")
+    if event[1].isdecimal():
+        event_tag = int(event[1])
+    else:
+        require(event[1].endswith(".toUInt64"), "event tag must be a literal or a widened selector")
+        event_tag = numeric_constant(cs, event[1].removesuffix(".toUInt64"))
+    require(tags == [event_tag], "dispatcher entry and event disagree")
     end = one(r"^end "+re.escape(namespace)+r"\s*\Z", src, "expected handler namespace end")
     return src[:end.start()], wrapper, tags[0]
 
@@ -394,12 +399,20 @@ def lower(handler, record_source, constants, profile, *, dispatcher=None, linked
     # Dispatch on the accepted structural grammar, never on project or
     # selector names. A malformed key handler must not fall back to another.
     family = profile.get("family")
-    require(family in (None, "record", "credit", "debit", "create-token"), "unknown handler family")
-    if family == "debit":
+    require(family in (None, "record", "credit", "debit", "create-token", "flow", "indexed", "constructor", "guarded"), "unknown handler family")
+    if family in ("debit", "guarded", "flow", "indexed"):
         from port_debit import lower_debit
-        require(dispatcher and support and linked_selector is None, "debit requires support and dispatcher")
-        return lower_debit(handler, record_source, constants, profile, dispatcher, support)
+        from port_guarded import lower_guarded
+        from port_flow import lower_flow
+        from port_indexed import lower_indexed
+        require(dispatcher and support and linked_selector is None, "requires support and dispatcher")
+        emit = {"debit":lower_debit,"guarded":lower_guarded,"flow":lower_flow,"indexed":lower_indexed}
+        return emit[family](handler, record_source, constants, profile, dispatcher, support)
     require(support is None, "unexpected support module")
+    if family == "constructor":
+        from port_constructor import lower_constructor
+        require(dispatcher and linked_selector is None, "expected standalone constructor")
+        return lower_constructor(handler, record_source, constants, profile, dispatcher)
     if family == "create-token":
         from port_token_init import lower_token
         require(dispatcher and linked_selector is None, "expected standalone creation")

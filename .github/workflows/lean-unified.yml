@@ -74,6 +74,15 @@ jobs:
       - name: Generate and validate token account creation
         if: success() || failure()
         run: python -I port/tests/test_token_port.py lean-reference rootbit
+      - name: Generate a checked record constructor
+        if: success() || failure()
+        run: python -I port/tests/test_constructor.py lean-reference
+      - name: Generate and check terminal redistribution
+        if: success() || failure()
+        run: python -I port/tests/test_flow_port.py lean-reference rootbit
+      - name: Generate indexed ratio credit and record reset
+        if: success() || failure()
+        run: python -I port/tests/test_indexed_port.py lean-reference
       - name: Check linked variants with the unified compiler
         if: success() || failure()
         working-directory: port/lean_core
@@ -110,6 +119,12 @@ jobs:
       - name: Re-link conditional payout and check the full history on two Rootbit images
         if: success() || failure()
         run: python -I port/tests/test_linked_debit.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Check independent signed backing withdrawals
+        if: success() || failure()
+        run: python -I port/tests/test_guarded_port.py lean-reference "$RUNNER_TEMP/generated-guarded" "$RUNNER_TEMP/unified-report/core.elf"
+      - name: Re-link all generated signed payouts into the whole program
+        if: success() || failure()
+        run: python -I port/tests/test_linked_guarded.py lean-reference "$RUNNER_TEMP/unified-report"
       - name: Verify dispatch, independent source obligations and linked writes
         if: success() || failure()
         run: python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/unified-report" "$RUNNER_TEMP"
@@ -136,6 +151,8 @@ jobs:
         working-directory: port/lean_core
         run: python -I -c "import sys, os; sys.path.insert(0, os.getcwd()); import check; check.compile_core()"
       - name: Check the exact reference ELF before differential testing
+        id: reference
+        if: success() || failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -148,6 +165,7 @@ jobs:
           test "$(stat -c%s "$ref")" = 255712
           echo "2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89  $ref" | sha256sum -c -
       - name: Verify signed transactions and CPI against the certified Lean reference
+        if: (success() || failure()) && steps.reference.outcome == 'success'
         run: |
           set -euo pipefail
           python -I port/lean_core/integrated.py --output "$RUNNER_TEMP/core-rootbit.elf" --costs "$RUNNER_TEMP/unified-report/costs.csv" | tee "$RUNNER_TEMP/unified-report/linked.txt"
@@ -156,6 +174,9 @@ jobs:
           python -I port/tests/test_matcher.py
           python -I port/tests/test_matcher_slots.py --image "$RUNNER_TEMP/core-rootbit.elf"
           cat "$RUNNER_TEMP/unified-report/linked.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check candidate payouts against the independent Lean binary
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/tests/test_linked_guarded.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

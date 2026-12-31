@@ -1,0 +1,17 @@
+{
+  "family": "constructor",
+  "program": "create_market",
+  "roles": {"dex":"dex","market":"market","mint":"mint","oracle":"oracle"},
+  "fields": {
+    "quoteMint":"quote", "vaultPda":"vault", "nextMarketId":"serial",
+    "marketId":"serial", "maxFrontBps":"front", "dex":"exchange", "oracleAuth":"updater",
+    "rewardRecipient":"reward", "insuranceAuth":"insurer", "bufferAuth":"provider", "rentTo":"refund",
+    "imBps":"im", "mmBps":"mm", "liqFeeBps":"liq", "tradeFeeBps":"trade", "maxMoveBps":"move",
+    "maxOi":"oi", "minMm":"minimum", "maxStaleness":"age", "fundingCfg":"funding",
+    "markPrice":"price", "lastOracleSlot":"last", "premiumEwma":"premium", "kLong":"long_k",
+    "kShort":"short_k", "fundingOwed":"owed", "windDownSlot":"wind_down_slot", "minBufferBps":"min_buffer"
+  },
+  "padding":"flags",
+  "zero_region":"empty",
+  "errors":{"alias":109,"instruction":30,"rent":31,"used":33,"overflow":34}
+}

@@ -73,8 +73,10 @@ def main(lean, out, integrated_image, lean_image=None):
     options.update(owner_before_size=True,trailing_inputs={src},runtime_cpi_writes={src:("vault","destination")})
     routes = [(21,src)]
     image = check.bundle(routes,**options)
-    report = check.check_bundle(routes,image,reads=True,**options)
+    report = check.check_bundle(routes,image,reads=True,direct_fields=True,**options)
     assert report["elf_sha256"] == sha256(image).hexdigest()
+    writes = report["handlers"][0]["direct_fields"]
+    assert [(f["account"],f["field"],f["offset"],f["width"]) for f in writes] == [("market","rewards",400,8)], writes
     (out/"debit.elf").write_bytes(image)
     print("Standalone debit",len(image),report["elf_sha256"],flush=True)
     full = integrated_image.read_bytes()

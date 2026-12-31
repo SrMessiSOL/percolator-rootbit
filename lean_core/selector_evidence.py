@@ -151,6 +151,25 @@ def main():
         claims = source_model(generated, contract)
         rows[int(number)].update(automatically_lowered=True, source_model=claims,
                                 source_sha256=sha256(generated.encode()).hexdigest())
+    # The project has already been re-linked and checked byte for byte.
+    # Keep source generation and independent semantic proofs separate.
+    project = args.report/"project"
+    manifest = json.loads((project/"inventory.json").read_text())
+    assert {int(k) for k in manifest["selectors"]} == set(rows)
+    from rb import ir
+    routes, options = integrated.plan()
+    for tag,row in rows.items():
+        item = manifest["selectors"][str(tag)]
+        assert item["entry"] == row["entry"]
+        if not item["generated"]:
+            assert str(tag) not in contracts
+            continue
+        raw = (project/item["output"]).read_bytes()
+        assert sha256(raw).hexdigest() == item["source_sha256"]
+        original, = [s for t,s in routes if t == tag]
+        assert ir.encode_typed(raw.decode())[0] == ir.encode_typed(original)[0]
+        row.update(automatically_lowered=True, source_sha256=item["source_sha256"],
+                   linked_only=item["linked_only"], handler_sha256=item["handler_sha256"])
     # Negative control against a synthetic independent contract. A wrong
     # expected assignment must be rejected, independent of code generation.
     sample = """program sample
@@ -172,7 +191,6 @@ accept
         assert str(err) == "source state effect"
     else:
         raise AssertionError("incorrect independent promise passed")
-    routes, options = integrated.plan()
     options["field_ranges"] = True
     image = (args.report/"field-core.elf").read_bytes()
     checked = integrated.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
@@ -195,7 +213,9 @@ accept
     result = dict(scope=__doc__,elf_sha256=checked["elf_sha256"],selectors=rows)
     (args.report/"selector-evidence.json").write_text(json.dumps(result,indent=2)+"\n")
     print("23 selector rows bound to exact linked ELF", checked["elf_sha256"])
-    print("2 automatic source ports, 8 source-model obligations and 2 independent fixed-write frames checked")
+    print(sum(x["automatically_lowered"] for x in rows.values()), "generated routes,",
+          sum(len(x["source_model"]) for x in rows.values()), "source-model obligations in this report,",
+          len(contracts), "independent fixed-write frames")
     print("0 complete ELF semantic certificates claimed")
 
 

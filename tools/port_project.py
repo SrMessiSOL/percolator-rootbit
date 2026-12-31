@@ -39,7 +39,7 @@ def collect(manifest, root):
     entries = rows(dispatcher, constants)
     sources = {}
     for module in cfg["modules"]:
-        require(set(module) <= {"handler","profile","linked","output"}, "unknown module key")
+        require(set(module) <= {"handler","profile","linked","output","support"}, "unknown module key")
         handler = read(root, module["handler"])
         profile_text = read(manifest.parent, module["profile"])
         profile = json.loads(profile_text)
@@ -57,13 +57,15 @@ def collect(manifest, root):
         else:
             _, _, tag = dispatch_target(handler, dispatcher, constants)
             tags = [tag]
-        source = lower(handler, records, constants, profile, dispatcher=dispatcher,
+        support = read(root,module["support"]) if "support" in module else None
+        source = lower(handler, records, constants, profile, dispatcher=dispatcher, support=support,
                        linked_selector=tags[0] if linked else None)
         require(tags and len(tags) == len(set(tags)), "invalid selector set")
         for tag in tags:
             require(not entries[tag]["generated"], "duplicate generated selector")
             entries[tag].update(generated=True, output=name, linked_only=linked,
                             handler_sha256=digest(handler), profile_sha256=digest(profile_text),
+                            support_sha256=digest(support) if support is not None else None,
                             source_sha256=digest(source))
         sources[name] = source
     missing = sorted(n for n,row in entries.items() if not row["generated"])
