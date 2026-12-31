@@ -1,4 +1,4 @@
-"""WithdrawCollateral source obligations on CLI output, Core 521fd3c.
+"""WithdrawCollateral source obligations on CLI output, Core 521fd3c and abe5eed.
 
 Assume fixed declared ABI, distinct first seven roles, correct ownership
 and writable checks, available clock, local setup, and lookup's contract:
@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import z3 as z
 
@@ -23,8 +24,54 @@ from source_market import CheckedSource, MAX, fits, prove, require
 from source_payout import SPL, witness
 from backing_invariants import products
 
+# Raw SHA-256 of Program.lean, Records.lean and Impl/WithdrawCollateral.lean.
+# The reviewed upstream input decides which promise applies. A missing store
+# in the new source must never select the old one-write contract.
+HISTORICAL=(
+    "b27cec669c49165ab18f5371b78bae64753b31fa217b5c525a345e886c1a1ef6",
+    "30658afe7273ae9eb30bec5214f082806525a484ac978af38597110849145292",
+    "0431722aa86fd03ee3f6fe1d2bf399b9845849a59856ace8dfb8ae7415a74c99",
+)
+CURRENT=(
+    "8c346ef5c8161bbd013de423b0f1489df9586628df06319cba3f816b4a8f2457",
+    "77d93f36746a8e2457a16db09a035b71d9441496a7a8654736e01a1514d083b1",
+    "441d4e7b3897e87b540ee788ca48facba3badd2e71c2baf66d4e54c6015f2833",
+)
+FLAG=("portfolio",4,4)
 
-def fixed(lines):
+
+def reviewed_source(project,compiler):
+    inventory=json.loads((project/"inventory.json").read_text())
+    rows=inventory["selectors"]
+    row=rows["7"]
+    require(row["generated"] is True and row["output"]=="lookup.root" and not row["linked_only"]
+            and row["entry"]=="Withdraw.withdrawEntry" and row["operation"]=="IxOp.withdrawCollateral",
+            "generated lookup")
+    inputs=inventory["dispatcher_sha256"],inventory["records_sha256"],row["handler_sha256"]
+    require(inputs in (HISTORICAL,CURRENT),"unreviewed lookup inputs")
+    current=inputs==CURRENT
+    tags={0,2,*range(4,18),19,*range(21,28 if current else 27)}
+    require(set(rows)==set(map(str,tags)),"unexpected dispatcher")
+    path=(project/row["output"]).resolve()
+    require(path.parent==project,"lookup path outside project")
+    raw=path.read_bytes()
+    require(sha256(raw).hexdigest()==row["source_sha256"],"lookup digest")
+    if current:
+        from build_port import BASE,CANDIDATE,CURRENT_COMPILER
+        meta=json.loads((project/"build.json").read_text())
+        compiler_id=subprocess.check_output(["git","-C",str(compiler),"rev-parse","HEAD"],text=True).strip()
+        require(meta["reference"]==CANDIDATE and meta["profile_base"]==BASE
+                and compiler_id==meta["compiler"]==CURRENT_COMPILER
+                and inventory["complete"] is True and inventory["missing"]==[]
+                and meta["complete"] is True and meta["manual"]==[] and meta["generated"]==sorted(tags)
+                and meta["bindings"]["7"]["source"]==row["source_sha256"]
+                and sha256((project/"program.elf").read_bytes()).hexdigest()==meta["elf_sha256"],
+                "unbound candidate withdrawal")
+    print("WithdrawCollateral", "abe5eed" if current else "521fd3c",row["source_sha256"],flush=True)
+    return raw.decode("utf8"),current
+
+
+def fixed(lines,current):
     """Delete the read-only scan only after isolating its entire body."""
     start = lines.index("for i in 0..8")
     stop = lines.index("done")
@@ -36,6 +83,9 @@ def fixed(lines):
     require(p.roles == [("dex",("owned",),80),("portfolio",("mut","owned"),904),
                         ("owner",("signer",),0),("destination",("mut",),0),("mint",(),0),("vault",("mut",),0)]
             and p.size == 9 and p.regions["portfolio.positions"] == ("portfolio",136,768), "layout")
+    header="portfolio.bankrupt" if current else "portfolio.reserved"
+    require(p.refs.get(header)==FLAG and p.refs.get("portfolio.magic")==("portfolio",0,4)
+            and p.refs.get("portfolio.capital")==("portfolio",104,8),"withdrawal header ABI")
     call = re.fullmatch(
         r'invoke\(spl,\[(.+),sign_with\((\w+), \["(\w+)", (\w+\.key), explicit_bump\((\w+\.\w+)\)\]\)\],'
         r'\[u8\((.+)\),u64\((.+)\),u8\((.+)\)\]\)', lines[-3])
@@ -57,13 +107,17 @@ def fixed(lines):
         amount > 0,amount <= cap,stays <= MAX)
     p.allowed = z.And(p.basic,initial <= stays)
     p.initial = initial
+    writes={k,FLAG} if current else {k}
     p.effects = {
         "capital":z.And(p.after[k]==cap-amount, p.after[k]+locked>=initial),
-        "frame":z.And(p.written=={k},*(v==p.before[loc] for loc,v in p.after.items() if loc!=k)),
+        "frame":z.And(p.written==writes,*(v==p.before[loc] for loc,v in p.after.items() if loc not in writes)),
         "PaysOut":z.And(call.groups()[:3]==("write(vault),read(mint),write(destination)","vault","dvlt"),
                         seed==p.meta["dex"]["key"],bump==p.before["dex",4,1],code==12,qty==amount,
                         dec==p.before["dex",5,1]),
         "event":z.And(*(a==b for a,b in zip(p.event,(7,amount,0,0,0),strict=True)))}
+    if current:
+        p.effects["clean header"]=z.And(FLAG in p.written,p.after[FLAG]==0,
+                                        p.after["portfolio",0,4]==int.from_bytes(b"PFLO","little"))
     p.qty = qty
     return p, lines[start+1:stop]
 
@@ -180,11 +234,11 @@ class Leg(CheckedSource):
             l[72]==margin(self.mm),l[80]==margin(self.im),l[88]>=l[72]))
 
 
-def parse(source):
+def parse(source,current):
     from rb import ir
     require(ir.encode_typed(source)[0],"typed source")
     lines=[s for raw in source.splitlines() if (s:=raw.split("#",1)[0].strip())]
-    p,body=fixed(lines)
+    p,body=fixed(lines,current)
     return p, Leg(body,p.clock)
 
 
@@ -196,12 +250,12 @@ def sample(r):
                  r.value==1,r.mm==1,r.im==1)
 
 
-def verify(source):
+def verify(source,current):
     products()
     a,b,d=z.Reals("raw oi basis")
     prove("cut quotient fits",z.And(0<=a,a<=MAX,0<=b,b<d,1<=d,d<=MAX),
           z.And(a*b<=a*d,0<=a*b+d-1,a*b+d-1<(a+1)*d,a*b+d-1<2**128),"QF_NRA")
-    p,r=parse(source)
+    p,r=parse(source,current)
     domain=z.And(*p.domain)
     row=z.And(*r.domain)
     prove("Withdraw Basic and initial coverage",domain,p.ok==p.allowed)
@@ -228,6 +282,24 @@ def verify(source):
     signed=z.And(domain,p.ok,funded,z.Not(z.substitute(p.ok,(p.signed,z.BoolVal(False)))))
     witness("Withdraw no positions",signed,p.initial==0,row,r.ok,z.Not(r.active),z.Not(r.passed))
     witness("Withdraw one open position",signed,p.initial==1,row,r.ok,sample(r))
+    if current:
+        other=z.Int("other_bankrupt")
+        prove("Withdraw admission independent of the old u32",z.And(domain,fits(other,4)),
+              p.ok==z.substitute(p.ok,(p.before[FLAG],other)))
+        for flag in (1,2**32-1):
+            witness(f"Withdraw clears {flag:#x}",signed,p.initial==0,row,r.ok,z.Not(r.active),
+                    p.before[FLAG]==flag,p.after[FLAG]==0)
+        reset="portfolio.bankrupt = 0\n"
+        require(source.count(reset)==1 and reset+"invoke(" in source,"reset before transfer")
+        for replacement,label in [("", "omitted reset"),("portfolio.bankrupt = 1\n","wrong reset"),
+                                  ("portfolio.magic = 0\n","wrong field")]:
+            q,_=parse(source.replace(reset,replacement),current)
+            witness("Withdraw MUTATION REJECTED "+label,*q.domain,q.ok,q.before[FLAG]==1,
+                    z.Not(q.effects["clean header"] if label!="wrong field" else q.effects["frame"]))
+        admission="require amount > 0"
+        q,_=parse(source.replace(admission,"require portfolio.bankrupt == 0 else 119\n"+admission),current)
+        witness("Withdraw MUTATION REJECTED old flag guard",*q.domain,q.allowed,
+                q.before[FLAG]==1,z.Not(q.ok))
     for old,new,label in [
         ("require amount > 0","require amount >= 0","admission"),
         ("portfolio.capital = left","portfolio.capital = amount","capital"),
@@ -239,7 +311,7 @@ def verify(source):
         ("load64(portfolio, base + 88)","load64(portfolio, base + 72)","row"),
         ("load8(portfolio, base + 0) != 0","load8(portfolio, base + 0) != 1","row")]:
         require(source.count(old)==1,old)
-        q,s=parse(source.replace(old,new))
+        q,s=parse(source.replace(old,new),current)
         if label=="row":
             mismatch=z.And(*s.domain,sample(s),s.ok,z.Not(s.allowed))
         else:
@@ -254,10 +326,4 @@ if __name__=="__main__":
     import rb
     require(compiler in Path(rb.__file__).resolve().parents,"compiler")
     project=Path(sys.argv[1]).resolve()
-    row=json.loads((project/"inventory.json").read_text())["selectors"]["7"]
-    path=(project/row["output"]).resolve()
-    require(row["generated"] and path.parent==project,"generated lookup")
-    raw=path.read_bytes()
-    require(sha256(raw).hexdigest()==row["source_sha256"],"lookup digest")
-    print("WithdrawCollateral",row["source_sha256"],flush=True)
-    verify(raw.decode("utf8"))
+    verify(*reviewed_source(project,compiler))

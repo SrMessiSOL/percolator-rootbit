@@ -1,4 +1,76 @@
-# Current Core reference and verification scope
+# Core abe5eed and the 24-operation port
+
+This experimental project targets [Core's own promises and assumptions](https://github.com/aeyakovenko/percolator-lean/blob/abe5eed176d2a18e48cf4c430c3c76d571fc74ee/AUDIT.md).
+Keep it off production networks. The 23-operation comparison below is historical.
+
+| Input | Revision or exact artifact |
+|---|---|
+| Profile base | [c181504](https://github.com/aeyakovenko/percolator-lean/tree/c181504fb2c70973228c80f42039c1ab40f8b41e) |
+| Lean source and audit | [abe5eed](https://github.com/aeyakovenko/percolator-lean/tree/abe5eed176d2a18e48cf4c430c3c76d571fc74ee) |
+| Unified Rootbit producer and retirement VM | [8b78fb6](https://github.com/SrMessiSOL/rootbit/tree/8b78fb60996ab2a9350a9756d59343a11396237d) |
+| Independent fixed-layout verifier for the five other selectors | [449fcdc](https://github.com/SrMessiSOL/rootbit/tree/449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a) |
+| Lean Core | 260,200 bytes · `4bb51399a2b554d185b2802cb9fbe683bf9bbc5d86d276ca96e814b7717ffdf8` |
+| Generated Rootbit program | 581,920 bytes · `6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad` |
+
+## Reproduce the current comparison
+
+Use the three GitHub Actions workflows below. The [generation job](../.github/workflows/lean-unified.yml)
+checks out the port, `lean-reference` at the profile base, `lean-latest` at the
+reviewed Lean revision, and `rootbit` at the producer revision. In that workspace
+the strict build uses Python 3.13, assertions enabled and the pinned dependencies.
+
+```sh
+export ROOTBIT_HOME="$PWD/rootbit"
+python -m pip install --no-deps --only-binary=:all: --require-hashes \
+  -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o current
+echo "6ee612a039bb204731844fb82b59a3b64ea6d219e169282a37322cc59c5f57ad  current/program.elf" | sha256sum -c -
+python -I port/lean_core/audit_index.py lean-latest current --current
+python -I port/lean_core/certify_dispatch.py lean-latest current
+```
+
+The CLI checks changes to the base schemas before reading the candidate's
+dispatcher, records and implementations. Its strict candidate mode forbids
+manual fallback and additional modules. The build contains 24 bindings and
+23 distinct source files because deposits into insurance and buffer share
+one source. The [kernel workflow](../.github/workflows/lean-elaborated-candidate.yml)
+checks all elaborated dispatch rows and selected CPI data flows independently.
+The CLI still translates a reviewed source subset using explicit profiles.
+
+The [reference workflow](../.github/workflows/lean-reference.yml) builds Lean
+4.36.0 Core with lean-svm 8393f43 and upstream `--certify`, or restores that
+build from the revision cache. Each run checks size, digest and programs.json.
+It builds the Rootbit image again, checks the same digest and replays identical
+signed transactions in isolated LiteSVM banks. No external funds or RPC.
+
+## What the 24-operation evidence covers
+
+| Artifact | Claim and boundary |
+|---|---|
+| `current-core/project/review-index.json` | Every selector maps to its Lean implementation, named promises, generated source and linked IR. The index gives locations, not proof credit. |
+| `current-core/project/only-listed.json` | Exact PC-zero scanner, loop progress, all 24 mismatch jumps and a nonzero exit for empty instructions and the other 232 bytes. Assumes valid serialized loader records. It says nothing about success of a listed operation. |
+| `current-certificates/current-evidence.json` | 18 fixed ABI scopes across selectors 2, 5, 14, 16, 19, 22, 26 and 27. Checks admission in both directions, effects and events on the supplied ELF. Three closure contracts additionally check exact first errors for distinct accounts and recipient data sizes 0, 3 and 128. Resolve has an additional one-step balance lemma. |
+| `current-sources` job and `current-core` walk reports | Conditional source checks cover initialization, pricing, credits, withdrawals, walks, clearing, claims, grouped trade and takeover control. The checks use explicit premises on loaded accounts, arithmetic, settlement, callback results and external programs. |
+| `current-differential` | The 86-transaction control overlaps the 87-transaction public-exit history. The latter covers all 24 operations, 82 commits and five rollbacks. Only this history contributes to `history-costs.json`. Separate seeded tests cover liquidation boundaries, funded rescue, SPL receipts, account aliasing and dispatch. |
+
+Selector 12 can remove a position with a thin lock under the new settlement
+conditions. Selector 27 can then pay out the full portfolio rent to a distinct
+writable account, without either account signing. It requires a bankruptcy
+word equal to one, four empty balances and all eight slots inactive. A deposit
+or withdrawal clears the word. Duplicate accounts fail at entry with code 1
+before the body-level distinctness test. The previous build returned 109.
+
+The exact build is larger than the Lean reference. Compare CU at equal budgets
+on the same signed messages. Neither a smaller binary nor a speedup is claimed.
+The current work leaves full reachable-history proofs, including Headline,
+Never, Exit and NoFreeRide, arbitrary external calls and complete compiler
+refinement open. None of the scope counts establishes formal parity.
+
+## Historical comparison at 521fd3c
+
+The rest of this file describes the separate 20-of-23 milestone at
+[89faf3d](https://github.com/SrMessiSOL/percolator-rootbit/tree/89faf3de5f5f736fef975a72332deef7a557d4c8).
+Use that checkout to reproduce these older commands and figures.
 
 This is the experimental Core port. Do not use it with real funds.
 The [upstream review guide](https://github.com/aeyakovenko/percolator-lean/blob/c181504fb2c70973228c80f42039c1ab40f8b41e/AUDIT.md)

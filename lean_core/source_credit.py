@@ -1,4 +1,4 @@
-"""PayIn (Lean Core 521fd3c), independent symbolic execution of typed source.
+"""PayIn (521fd3c control or abe5eed project), symbolic execution of typed source.
 
 Assume the fixed seven-role ABI, distinct accounts, a readable tag and u64
 amount, the declared goal size, correct owned/writable checks, and adequate
@@ -10,6 +10,7 @@ succeeds. This is not a proof of SPL, the ABI loader, IR, ELF, or runtime.
 """
 import ast
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -118,7 +119,7 @@ class Credit(CheckedSource):
         return super().read(node)
 
 
-def promises(p, op):
+def promises(p, op, *, current=False):
     """Audit/PayIn.Allowed, Goal.Got and Payment.PaysIn by ABI position."""
     portfolio = op == 6
     require(p.roles == [
@@ -138,15 +139,24 @@ def promises(p, op):
         0 < amount, old + amount < 2**64)
     # The record partitions every goal byte, including every position.
     # Count executed stores as well, so even redundant writes fail.
-    frame = z.And(z.Sum([z.If(path, 1, 0) for path, _ in p.stores]) == 1,
-                  *(z.Not(path) for path, loc in p.stores if loc != target),
-                  *(val == p.before[loc] for loc, val in p.after.items() if loc != target))
+    writes = {target}
+    reset = ("goal",4,4)
+    if current and portfolio:
+        require(p.refs["goal.bankrupt"] == reset, "incorrect u32 flag location")
+        writes.add(reset)
+    frame = z.And(*(z.Sum([z.If(path,1,0) for path,loc in p.stores if loc==key]) == 1
+                    for key in writes),
+                  *(z.Not(path) for path, loc in p.stores if loc not in writes),
+                  *(val == p.before[loc] for loc, val in p.after.items() if loc not in writes))
     effect = z.And(p.after[target] == old + amount, fits(p.after[target], 8))
     code, qty, decimals = p.payload
     pays = z.And(p.metas == ("write(source)","read(mint)","write(vault)","sign(payer)"),
                  code == 12, qty == amount, decimals == p.dex[5,1])
     event = z.And(*(a == b for a, b in zip(p.event, (op,amount,0,0,0), strict=True)))
-    return allowed, {"GoalGetsIt": effect, "frame": frame, "PaysIn": pays, "event": event}
+    claims = {"GoalGetsIt": effect, "frame": frame, "PaysIn": pays, "event": event}
+    if current and portfolio:
+        claims["clears entire bankruptcy flag"] = p.after[reset] == 0
+    return allowed, claims
 
 
 def witness(formula, label):
@@ -157,7 +167,7 @@ def witness(formula, label):
     print(label, "amount", solver.model().eval(z.Int("ix_1")))
 
 
-def verify(source, ops):
+def verify(source, ops, *, current=False):
     p = Credit(source)
     tag, amount = p.ix[0,1], p.ix[1,8]
     prove("PayIn rejects other tags", z.And(*p.domain),
@@ -165,7 +175,7 @@ def verify(source, ops):
     for op in ops:
         prefix = f"PayIn {op} "
         domain = z.And(*p.domain, tag == op)
-        allowed, effects = promises(p, op)
+        allowed, effects = promises(p, op, current=current)
         prove(prefix + "OnlyIf", z.And(domain, p.ok), allowed)
         prove(prefix + "Works given SPL success", z.And(domain, allowed), p.ok)
         for label, claim in effects.items():
@@ -186,6 +196,19 @@ def verify(source, ops):
                       p.before["goal", TARGET[op], 8] == MAX - 1),
                 prefix + "WITNESS signed success and unsigned refusal at exact capacity")
 
+        if current and op == 6:
+            flag = ("goal",4,4)
+            witness(z.And(domain,allowed,funded,p.ok,p.before[flag]==2**32-1,p.after[flag]==0),
+                    prefix + "WITNESS old header with every bit set")
+            reset = "goal.bankrupt = 0\n"
+            require(source.count(reset)==1, "expected one reset")
+            for replacement in ("", "goal.bankrupt = 1\n", reset+reset):
+                q = Credit(source.replace(reset,replacement))
+                ok, claims = promises(q, op, current=True)
+                witness(z.And(*q.domain,ok,q.ok,q.before[flag]==1,
+                              z.Not(z.And(claims["frame"],claims["clears entire bankruptcy flag"]))),
+                        prefix+"MUTATION REJECTED header "+repr(replacement))
+
         field = {6:"capital", 8:"insurance", 24:"buffer"}[op]
         for label, old, new in (
             ("OnlyIf", "amount > 0", "amount >= 0"),
@@ -199,7 +222,7 @@ def verify(source, ops):
         ):
             require(source.count(old) == 1, old)
             mutant = Credit(source.replace(old, new))
-            permitted, claims = promises(mutant, op)
+            permitted, claims = promises(mutant, op, current=current)
             if label == "OnlyIf":
                 mismatch = z.And(mutant.ok, z.Not(permitted))
             elif label == "Works":
@@ -215,7 +238,24 @@ if __name__ == "__main__":
     sys.path.insert(0, str(compiler))
     import rb
     require(compiler in Path(rb.__file__).resolve().parents, "unexpected compiler")
+    require(len(sys.argv) in (1,2), "expected optional candidate project path")
+    project = Path(sys.argv[1]).resolve() if len(sys.argv)==2 else None
+    if project:
+        from build_port import CURRENT_COMPILER, CANDIDATE
+        build = json.loads((project/"build.json").read_text())
+        rows = json.loads((project/"inventory.json").read_text())["selectors"]
+        require(build["reference"]==CANDIDATE and build["compiler"]==CURRENT_COMPILER
+                and build["complete"] and not build["manual"] and len(build["generated"])==24
+                and sha256((project/"program.elf").read_bytes()).hexdigest()==build["elf_sha256"],
+                "expected a complete candidate")
     for stem, ops in (("deposit_collateral", (6,)), ("deposit_pot", (8,24))):
-        raw = (HERE / (stem + ".root")).read_bytes()
+        name = stem+".root"
+        raw = ((project or HERE)/name).read_bytes()
+        if project:
+            for op in ops:
+                row = rows[str(op)]
+                require(row["generated"] and row["output"]==name and
+                        sha256(raw).hexdigest()==row["source_sha256"]==build["bindings"][str(op)]["source"],
+                        "wrong PayIn binding")
         print(stem, "source sha256", sha256(raw).hexdigest(), flush=True)
-        verify(raw.decode("utf8"), ops)
+        verify(raw.decode("utf8"), ops, current=bool(project))

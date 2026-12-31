@@ -692,6 +692,67 @@ jobs:
           name: current-core
           path: ${{ runner.temp }}/fill/
           if-no-files-found: error
+  current-sources:
+    needs: current
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 8b78fb60996ab2a9350a9756d59343a11396237d
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: current-core
+          path: ${{ runner.temp }}/fill
+      - name: Check the supplied image and install pinned dependencies
+        run: |
+          PROJECT="$RUNNER_TEMP/fill/project"
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+          echo "${{ needs.current.outputs.digest }}  $PROJECT/program.elf" | sha256sum -c -
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Prove collateral, insurance and buffer credits including the new bankruptcy reset
+        run: python -I port/lean_core/source_credit.py "$PROJECT"
+      - name: Prove collateral debit, flag reset and conditional lookup obligations
+        if: success() || failure()
+        run: python -I port/lean_core/source_lookup.py "$PROJECT"
+      - name: Recheck signed payouts on the new sources
+        if: success() || failure()
+        run: python -I port/lean_core/source_payout.py "$PROJECT"
+      - name: Recheck exchange initialization
+        if: success() || failure()
+        run: python -I port/lean_core/source_init.py "$PROJECT"
+      - name: Recheck price updates and the six funding families
+        if: success() || failure()
+        run: python -I port/lean_core/source_price.py "$PROJECT"
+      - name: Recheck indexed position clearing
+        if: success() || failure()
+        run: python -I port/lean_core/source_search.py "$PROJECT/clear_position.root"
+      - name: Recheck resolved claim effects and balance conservation
+        if: success() || failure()
+        run: python -I port/lean_core/source_claim.py "$RUNNER_TEMP/fill"
+      - name: Recheck grouped trade, takeover and matcher traversal on current exports
+        if: success() || failure()
+        run: python -I port/lean_core/source_offer.py "$PROJECT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: current-source-reports
+          path: |
+            ${{ runner.temp }}/fill/*-source.json
+            ${{ runner.temp }}/fill/project/offer-control.json
+          if-no-files-found: error
   current-promises:
     needs: current
     runs-on: ubuntu-24.04
@@ -730,6 +791,10 @@ jobs:
       - name: Reprove fixed ABI scopes at PC zero in the 24-operation ELF
         if: success() || failure()
         run: bash port/lean_core/certify_project.sh
+      - name: Check every machine scope against the same CLI image
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/current_evidence.py "$RUNNER_TEMP/fill" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

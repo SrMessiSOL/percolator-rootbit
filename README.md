@@ -3,16 +3,17 @@
 ## Active experimental Core port
 
 [Reproduce the current comparison and inspect the proof boundaries](lean_core/REFERENCE.md).
-The target is [Lean Core 521fd3c](https://github.com/aeyakovenko/percolator-lean/tree/521fd3c22984bb6dfc2274e93d0501729fb761ca).
-One Rootbit executable handles all 23 operations. The Port CLI generates 20 of
-23 from pinned Lean sources. Trade, Takeover and TradeWithMatcher still use
-manual bodies. A strict build refuses unimplemented
-translations. The explicitly partial build records every manual operation.
-Neither coverage nor matching transactions imply formal equivalence.
+The Port CLI generates all 24 operations of [Lean Core abe5eed](https://github.com/aeyakovenko/percolator-lean/tree/abe5eed176d2a18e48cf4c430c3c76d571fc74ee)
+and links them into one Rootbit ELF. This includes Trade, Takeover,
+TradeWithMatcher and permissionless closure of an empty bankrupt portfolio.
+The reviewed profile uses zero manual handler bodies. It still requires
+explicit ABI mappings and supports a subset of the LeanSVM source language.
 
-Use the **Unified Core 521fd3c** workflow for the active comparison and
-**Pinned Lean Core reference** to rebuild its independent executable.
-The historical figures below belong to the older ABI.
+Use **Unified Core and historical controls** for the exact build and scoped
+proofs, **Pinned Lean Core reference** for the independent build and signed
+comparisons, and **Lean kernel candidate with 24 selectors** for the separate
+elaborated graph. The earlier 23-operation projects remain regression controls.
+Formal parity and production readiness remain open.
 
 ## Frozen Lean control at 84c1302
 

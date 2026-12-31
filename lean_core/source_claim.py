@@ -1,4 +1,4 @@
-"""ClaimCall source obligations for Core 521fd3c, indexed by record byte offset.
+"""ClaimCall source obligations for Core 521fd3c and abe5eed, indexed by byte offset.
 
 Assume two distinct, writable, correctly owned accounts in order, a 472-byte
 market, a portfolio with at least its 136-byte prefix, two input bytes, a
@@ -315,6 +315,16 @@ def main(report=None):
     import rb
     require(compiler in Path(rb.__file__).resolve().parents,"unexpected compiler")
     raw=(HERE/"claim_resolved.root").read_bytes()
+    if report is not None and (report/"project/build.json").is_file():
+        project=report/"project"
+        build=json.loads((project/"build.json").read_text())
+        if build.get("reference") is not None:
+            from project_candidate import CANDIDATE
+            require(build["reference"]==CANDIDATE and build["complete"] and not build["manual"],
+                    "unreviewed claim build")
+            require(raw.count(b" reserved:u32 ")==1,"unexpected portfolio header")
+            raw=raw.replace(b" reserved:u32 ",b" bankrupt:u32 ")
+            require(sha256(raw).hexdigest()==build["bindings"]["17"]["source"],"wrong claim binding")
     digest=sha256(raw).hexdigest()
     if report is not None:
         project=report/"project"

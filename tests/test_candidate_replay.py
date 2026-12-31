@@ -141,8 +141,23 @@ def main(folder,reference):
     receipts,covered=core.economic_path(image,lean,budget_checks=True)
     assert covered==core.SELECTORS and len(receipts)==86
     print("All 23 shared operations passed the candidate continuous history",flush=True)
-    public,all_covered=core.economic_path(image,lean,public_exit=True)
+    costs=[]
+    public,all_covered=core.economic_path(image,lean,public_exit=True,costs=costs)
     assert all_covered==core.SELECTORS|{27} and len(public)==87
+    assert len(costs)==len(public) and all(size<=1232 for _,_,size,*_ in costs)
+    assert [(name,r,l) for name,_,_,r,l,_ in costs]==public
+    def totals(rows):
+        return dict(transactions=len(rows),rootbit_cu=sum(x[3] for x in rows),
+                    lean_cu=sum(x[4] for x in rows))
+    summary=dict(all=totals(costs),commits=totals([x for x in costs if not x[1]]),
+                 rollbacks=totals([x for x in costs if x[1]]))
+    assert summary["commits"]["transactions"]==82 and summary["rollbacks"]["transactions"]==5
+    print("Continuous public-exit history CU",json.dumps(summary),flush=True)
+    (folder/"history-costs.json").write_text(json.dumps(dict(
+        reference_sha256=LEAN,elf_sha256=data["elf_sha256"],elf_bytes=len(image),lean_bytes=len(lean),
+        summary=summary,transactions=[dict(index=i,name=name,rollback=failed,wire_bytes=size,
+            rootbit_cu=r,lean_cu=l) for i,(name,failed,size,r,l,_) in enumerate(costs,1)]
+    ),indent=2)+"\n")
     print("All 24 operations passed a continuous history including public exit and late rollback",flush=True)
     assert counts["earned"]==counts["late rollback"]>0
     assert not (failures or mismatches),(failures,mismatches)
