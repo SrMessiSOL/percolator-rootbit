@@ -1,0 +1,263 @@
+"""WithdrawCollateral source obligations on CLI output, Core 521fd3c.
+
+Assume fixed declared ABI, distinct first seven roles, correct ownership
+and writable checks, available clock, local setup, and lookup's contract:
+fetch the requested key from a duplicate-free prefix of trailing accounts
+with the stated size and owner or refuse. Model a missing lookup explicitly.
+Check the signed transfer operands before assuming a valid PDA and a funded
+classic SPL TransferChecked. No proof of the lookup primitive, compiler,
+ELF, runtime, external programs or reachability of a whole chain.
+"""
+import ast
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import z3 as z
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE))
+from source_market import CheckedSource, MAX, fits, prove, require
+from source_payout import SPL, witness
+from backing_invariants import products
+
+
+def fixed(lines):
+    """Delete the read-only scan only after isolating its entire body."""
+    start = lines.index("for i in 0..8")
+    stop = lines.index("done")
+    require(lines[9:11] == [f'callee spl "{SPL}"',"account markets remaining lookup 248"]
+            and lines[start-1] == "let now:u64 = clock_slot()" and stop > start, "scan ABI")
+    body = lines[:9]+lines[11:start]+lines[stop+1:-3]+lines[-2:]
+    require(all(s.startswith(("require ","let ","portfolio.")) for s in body[9:-2]), "unexpected effect")
+    p = CheckedSource("\n".join(body))
+    require(p.roles == [("dex",("owned",),80),("portfolio",("mut","owned"),904),
+                        ("owner",("signer",),0),("destination",("mut",),0),("mint",(),0),("vault",("mut",),0)]
+            and p.size == 9 and p.regions["portfolio.positions"] == ("portfolio",136,768), "layout")
+    call = re.fullmatch(
+        r'invoke\(spl,\[(.+),sign_with\((\w+), \["(\w+)", (\w+\.key), explicit_bump\((\w+\.\w+)\)\]\)\],'
+        r'\[u8\((.+)\),u64\((.+)\),u8\((.+)\)\]\)', lines[-3])
+    require(call, "one signed CPI")
+    seed,bump,code,qty,dec = (p.expr(call[n]) for n in range(4,9))
+    p.signed = z.Bool("owner_signed")
+    p.ok = z.And(p.signed,*p.constraints,fits(code,1),fits(qty,8),fits(dec,1))
+    p.domain.append(z.Distinct(*(m["key"] for m in p.meta.values())))
+    k = ("portfolio",104,8)
+    amount,cap,locked,initial = p.ix[1,8],p.before[k],p.before["portfolio",112,8],p.before["portfolio",128,8]
+    stays = cap - amount + locked
+    p.basic = z.And(p.ix[0,1]==7,p.signed,
+        *(p.meta[r]["lamports"]>0 for r in ("dex","portfolio","destination","vault")),
+        p.before["dex",0,4]==int.from_bytes(b"PDEX","little"),
+        p.before["portfolio",0,4]==int.from_bytes(b"PFLO","little"),
+        p.before["portfolio",8,32]==p.meta["dex"]["key"],
+        p.before["portfolio",40,32]==p.meta["owner"]["key"],
+        p.before["dex",8,32]==p.meta["mint"]["key"],p.before["dex",40,32]==p.meta["vault"]["key"],
+        amount > 0,amount <= cap,stays <= MAX)
+    p.allowed = z.And(p.basic,initial <= stays)
+    p.initial = initial
+    p.effects = {
+        "capital":z.And(p.after[k]==cap-amount, p.after[k]+locked>=initial),
+        "frame":z.And(p.written=={k},*(v==p.before[loc] for loc,v in p.after.items() if loc!=k)),
+        "PaysOut":z.And(call.groups()[:3]==("write(vault),read(mint),write(destination)","vault","dvlt"),
+                        seed==p.meta["dex"]["key"],bump==p.before["dex",4,1],code==12,qty==amount,
+                        dec==p.before["dex",5,1]),
+        "event":z.And(*(a==b for a,b in zip(p.event,(7,amount,0,0,0),strict=True)))}
+    p.qty = qty
+    return p, lines[start+1:stop]
+
+
+class Leg(CheckedSource):
+    """One arbitrary iteration. No loop-carried state or store is admitted."""
+    def __init__(self, lines, clock):
+        require(lines[0]=="let base:u64 = 136 + i * 96"
+                and lines[3]=="lookup found = markets[load_key(portfolio, base + 16)] size 472 else 122"
+                and lines[-3:]==["endlookup","end","end"], "lookup shape")
+        self.domain,self.constraints,self.ops = [],[],[]
+        self.env = {"now":clock}
+        self.domain.append(fits(clock,8))
+        self.meta = {"found":{"lamports":self.symbol("rent",8)}}
+        self.row = {n:self.symbol(f"leg{n}",1 if n<2 else 8) for n in (0,1,48,56,72,80,88)}
+        self.m = {n:self.symbol(f"market{n}",4 if n==0 else 1 if n==4 else 8)
+                  for n in (0,4,208,216,256,264,280,288,304,312,320,328,336,344)}
+        self.passed = z.Bool("lookup_succeeded")
+        self.cut,self.value,self.mm,self.im = z.Ints("cut_units open_value mm_share im_share")
+        self.path = z.BoolVal(True)
+        require(all(s.startswith("if ") for s in lines[1:3]),"open flags")
+        self.look = z.And(*(self.expr(s[3:]) for s in lines[1:3]))
+        self.path = self.look
+        self.guard(self.passed)
+        stack,mutable = [],set()
+        for line in lines[4:-3]:
+            if line.startswith("if "):
+                cond = self.expr(line[3:])
+                stack.append((self.path,cond))
+                self.path = z.And(self.path,cond)
+            elif line=="else":
+                outer,cond = stack.pop()
+                require(cond is not None,line)
+                self.path = z.And(outer,z.Not(cond))
+                stack.append((outer,None))
+            elif line=="end":
+                self.path,_ = stack.pop()
+            elif m:=re.fullmatch(r"require (.+) else \d+",line):
+                self.guard(self.expr(m[1]))
+            elif m:=re.fullmatch(r"(let|var) (reg\d+):(u64|u128) = (.+)",line):
+                require(m[2] not in self.env,line)
+                if m[3]=="u128":
+                    require(m[1]=="let",line)
+                    val=self.ceil(m[4])
+                else:
+                    val=self.expr(m[4])
+                    self.guard(fits(val,8))
+                    if m[1]=="var":
+                        mutable.add(m[2])
+                self.env[m[2]]=val
+            elif m:=re.fullmatch(r"(reg\d+) = (.+)",line):
+                require(m[1] in mutable,line)
+                val=self.expr(m[2])
+                self.guard(fits(val,8))
+                self.env[m[1]]=z.If(self.path,val,self.env[m[1]])
+            else:
+                raise ValueError(line)
+        require(not stack and len(self.ops)==5,"scan not closed")
+        self.ok=z.And(*self.constraints)
+        self.spec(clock)
+
+    def read(self,node):
+        if isinstance(node,ast.Call):
+            name=node.func.id
+            if name.startswith("load"):
+                role,off=node.args
+                if role.id=="portfolio":
+                    require(isinstance(off,ast.BinOp) and isinstance(off.op,ast.Add) and off.left.id=="base","row")
+                    n=off.right.value
+                    require(name==("load8" if n<2 else "load64"),"width")
+                    return self.row[n]
+                require(role.id=="found" and name==("load32" if off.value==0 else "load8" if off.value==4 else "load64"),"market")
+                return self.m[off.value]
+            require(name=="u64",name)
+        if isinstance(node,ast.BinOp):
+            require(isinstance(node.op,(ast.Add,ast.Sub,ast.Div)),"scalar op")
+        return super().read(node)
+
+    def ceil(self,text):
+        # Match the complete checked ceiling identity, not only its divisor.
+        # Abstract each result by a fresh integer. Both value computations
+        # have identical operands, proved independently below.
+        a,b,d = re.fullmatch(r"\(u128\((reg\d+)\) \* u128\((reg\d+)\) \+ (.+)",text).groups()
+        n=len(self.ops)
+        if n==0:
+            den=re.fullmatch(r"u128\((reg\d+) - 1\)\) / u128\(\1\)",d)[1]
+            divisor=self.env[den]
+        else:
+            divisor=1_000_000 if n in (1,3) else 10_000
+            require(d==f"{divisor-1}) / {divisor}",text)
+        self.ops.append((z.And(self.path,*self.constraints),self.env[a],self.env[b],divisor))
+        self.guard(divisor>0 if n==0 else z.BoolVal(True))
+        return (self.cut,self.value,self.mm,self.value,self.im)[n]
+
+    def spec(self,clock):
+        l,m=self.row,self.m
+        self.active=z.And(l[0]!=0,l[1]!=0)
+        index,oi,basis=(z.If(l[1]==1,m[i],m[i+8]) for i in (304,320,336))
+        raw=l[48]
+        units=z.If(basis==0,0,z.If(basis<=oi,raw,self.cut))
+        self.domain += [0<=self.cut,self.cut<=raw,0<=self.value,self.value<=MAX**2,
+                        z.Implies(units==0,self.value==0)]
+        for share in (self.mm,self.im):
+            self.domain += [share>=0,z.Implies(self.value<=MAX,share<=MAX**2),
+                            z.Implies(self.value==0,share==0)]
+        self.inputs=[(raw,oi,basis),(units,m[280],1_000_000),(self.value,m[216],10_000),
+                     (units,m[280],1_000_000),(self.value,m[208],10_000)]
+        cushion=z.If(basis<=oi,0,-((-units)/2_000_000))
+        def margin(part):
+            return z.If(raw==0,0,z.If(part+cushion>=m[256],part+cushion,m[256]))
+        self.allowed=z.Implies(self.active,z.And(self.passed,self.meta["found"]["lamports"]>0,
+            m[0]==int.from_bytes(b"MKTP","little"),l[56]==index,
+            z.Or(m[4]!=0,z.And(m[280]>0,clock<=m[288]+m[264])),self.value<=MAX,
+            l[72]==margin(self.mm),l[80]==margin(self.im),l[88]>=l[72]))
+
+
+def parse(source):
+    from rb import ir
+    require(ir.encode_typed(source)[0],"typed source")
+    lines=[s for raw in source.splitlines() if (s:=raw.split("#",1)[0].strip())]
+    p,body=fixed(lines)
+    return p, Leg(body,p.clock)
+
+
+def sample(r):
+    # Concrete exact products: one uncut unit worth 1, both rates 100%.
+    l,m=r.row,r.m
+    return z.And(l[0]==1,l[1]==1,l[48]==1,m[320]==1,m[336]==1,
+                 m[280]==1_000_000,m[208]==10_000,m[216]==10_000,m[256]==1,
+                 r.value==1,r.mm==1,r.im==1)
+
+
+def verify(source):
+    products()
+    a,b,d=z.Reals("raw oi basis")
+    prove("cut quotient fits",z.And(0<=a,a<=MAX,0<=b,b<d,1<=d,d<=MAX),
+          z.And(a*b<=a*d,0<=a*b+d-1,a*b+d-1<(a+1)*d,a*b+d-1<2**128),"QF_NRA")
+    p,r=parse(source)
+    domain=z.And(*p.domain)
+    row=z.And(*r.domain)
+    prove("Withdraw Basic and initial coverage",domain,p.ok==p.allowed)
+    prove("Withdraw WorksWithoutPositions",z.And(domain,p.basic,p.initial==0),p.ok)
+    for label,claim in p.effects.items():
+        prove("Withdraw "+label,z.And(domain,p.ok),claim)
+    vault,dest=z.Ints("vault_balance dest_balance")
+    funded=z.And(fits(vault,8),fits(dest,8),vault>=p.qty,dest+p.qty<=MAX)
+    prove("Withdraw funded SPL",z.And(domain,p.ok,funded),
+          z.And(fits(vault-p.qty,8),fits(dest+p.qty,8),p.qty==p.ix[1,8]))
+    prove("Withdraw open position iff lookup",row,r.look==r.active)
+    for i,((reached,x,y,d),(u,v,w)) in enumerate(zip(r.ops,r.inputs,strict=True)):
+        prove(f"Withdraw ceiling {i} operands",z.And(row,reached),
+              z.And(x==u,y==v,d==w,fits(u,8),fits(v,8),w>0,
+                    v<w if i==0 else True))
+    prove("Withdraw one position OnlyIf",z.And(row,r.ok),r.allowed)
+    prove("Withdraw one position Works",z.And(row,r.allowed),r.ok)
+    # Eight disjoint exact copies of the row contract. Neither a break
+    # nor data writes nor loop-carried temporaries are in the grammar.
+    rows=z.BoolVector("scan",8)
+    spec=z.BoolVector("positions",8)
+    prove("Withdraw all eight positions",z.And(domain,*(a==b for a,b in zip(rows,spec))),
+          z.And(p.ok,*rows)==z.And(p.allowed,*spec))
+    signed=z.And(domain,p.ok,funded,z.Not(z.substitute(p.ok,(p.signed,z.BoolVal(False)))))
+    witness("Withdraw no positions",signed,p.initial==0,row,r.ok,z.Not(r.active),z.Not(r.passed))
+    witness("Withdraw one open position",signed,p.initial==1,row,r.ok,sample(r))
+    for old,new,label in [
+        ("require amount > 0","require amount >= 0","admission"),
+        ("portfolio.capital = left","portfolio.capital = amount","capital"),
+        ("portfolio.capital = left","portfolio.locked = left","frame"),
+        ("explicit_bump(dex.vault_bump)","explicit_bump(dex.decimals)","PaysOut"),
+        ("u64(amount)","u64(1)","PaysOut"),
+        ("log64(tag, amount,","log64(tag, 0,","event"),
+        ("load64(found, 264)","load64(found, 256)","row"),
+        ("load64(portfolio, base + 88)","load64(portfolio, base + 72)","row"),
+        ("load8(portfolio, base + 0) != 0","load8(portfolio, base + 0) != 1","row")]:
+        require(source.count(old)==1,old)
+        q,s=parse(source.replace(old,new))
+        if label=="row":
+            mismatch=z.And(*s.domain,sample(s),s.ok,z.Not(s.allowed))
+        else:
+            claim=q.allowed if label=="admission" else q.effects[label]
+            mismatch=z.And(*q.domain,q.ok,z.Not(claim))
+        witness("Withdraw MUTATION REJECTED "+old,mismatch)
+
+
+if __name__=="__main__":
+    compiler=Path(os.environ.get("ROOTBIT_HOME",HERE.parents[1]/"rootbit")).resolve()
+    sys.path.insert(0,str(compiler))
+    import rb
+    require(compiler in Path(rb.__file__).resolve().parents,"compiler")
+    project=Path(sys.argv[1]).resolve()
+    row=json.loads((project/"inventory.json").read_text())["selectors"]["7"]
+    path=(project/row["output"]).resolve()
+    require(row["generated"] and path.parent==project,"generated lookup")
+    raw=path.read_bytes()
+    require(sha256(raw).hexdigest()==row["source_sha256"],"lookup digest")
+    print("WithdrawCollateral",row["source_sha256"],flush=True)
+    verify(raw.decode("utf8"))

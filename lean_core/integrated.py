@@ -212,23 +212,7 @@ def market_closures(image, reference):
     return rows
 
 
-def main():
-    if not __debug__:
-        raise RuntimeError("assertions required")
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, help="new ELF file to create after all checks pass")
-    parser.add_argument("--baseline", type=Path, help="compare to the pinned previous Core ELF")
-    parser.add_argument("--costs", type=Path, help="write per-transaction matcher and economic costs")
-    args = parser.parse_args()
-    baseline = args.baseline.read_bytes() if args.baseline else None
-    if baseline is not None and sha256(baseline).hexdigest() != BASELINE_SHA:
-        raise ValueError("wrong Rootbit comparison image")
-    reference = check.reference(HERE / "fixtures" / "core-521fd3c.elf")
-    image = build()
-    if baseline is not None:
-        assert len(image) < len(baseline)
-    print("\nWorkload | Cases | Accepted | Rejected | Accepted CU Rootbit | Accepted CU Lean")
-    print("---|---:|---:|---:|---:|---:")
+def replay_extended(image,reference,baseline=None):
     dex = init_dex.measure(image, precedence=True)
     summary("InitDex", [(r["name"], r["error"], r["rootbit_cu"], r["lean_cu"]) for r in dex], 106, 10)
     summary("Takeover", takeover_cases.verify_takeover(image, reference), 126, 60)
@@ -247,6 +231,27 @@ def main():
     rows=close_cases(image,reference,lean_close.cases(),19,lean_close.portfolio_data)
     assert len(rows)==45 and sum(r[1] is None for r in rows)==6
     summary("Closures",rows+market_closures(image,reference),95,13)
+    return suites
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("assertions required")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, help="new ELF file to create after all checks pass")
+    parser.add_argument("--baseline", type=Path, help="compare to the pinned previous Core ELF")
+    parser.add_argument("--costs", type=Path, help="write per-transaction matcher and economic costs")
+    args = parser.parse_args()
+    baseline = args.baseline.read_bytes() if args.baseline else None
+    if baseline is not None and sha256(baseline).hexdigest() != BASELINE_SHA:
+        raise ValueError("wrong Rootbit comparison image")
+    reference = check.reference(HERE / "fixtures" / "core-521fd3c.elf")
+    image = build()
+    if baseline is not None:
+        assert len(image) < len(baseline)
+    print("\nWorkload | Cases | Accepted | Rejected | Accepted CU Rootbit | Accepted CU Lean")
+    print("---|---:|---:|---:|---:|---:")
+    suites=replay_extended(image,reference,baseline)
     summary("Settlement", settlement_cases.compare(image, reference), 57, 40)
     summary("Economic variants", settlement_cases.compare_variants(image, reference), 384, 227)
     out = StringIO()

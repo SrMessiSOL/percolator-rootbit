@@ -225,6 +225,15 @@ jobs:
       - name: Prove the three generated signed payout sources against independent transfer rules
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/lean_core/source_payout.py "$RUNNER_TEMP/unified-report/combined/project"
+      - name: Verify initialization and account creation under the declared external CPI contract
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/source_init.py "$RUNNER_TEMP/unified-report/project"
+      - name: Verify the active leg lookup and signed collateral transfer
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/source_lookup.py "$RUNNER_TEMP/unified-report/combined/project"
+      - name: Check price admission, writes and funding scenarios on the translated program
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/source_price.py "$RUNNER_TEMP/unified-report/combined/project"
       - name: Match generated handlers to upstream review pages and implementation hashes
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/lean_core/audit_index.py lean-reference "$RUNNER_TEMP/unified-report"

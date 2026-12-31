@@ -72,6 +72,7 @@ def main(lean,report):
         with redirect_stdout(stream):
             c.check.run_sample([binary,peer],strict=True,limits=c.trading)
     print("CLI binary passed the full strict sample against Lean")
+    c.replay_extended(binary,peer)
     c.summary("CLI settlement",c.settlement_cases.compare(binary,peer),57,40)
     c.summary("CLI variants",c.settlement_cases.compare_variants(binary,peer),384,227)
 
