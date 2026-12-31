@@ -4,6 +4,7 @@ on:
     branches: [develop]
     paths:
       - 'lean_core/certify_linked_market.py'
+      - 'lean_core/market_partition.py'
       - 'lean_core/create_market.root'
       - '.github/workflows/port-linked-market.yml'
   workflow_dispatch:

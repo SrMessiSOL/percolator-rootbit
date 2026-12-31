@@ -31,7 +31,7 @@ def main():
     import integrated as core
     from rb import ir
     from rb.language import Program
-    from rb.checks.promises import certify, certify_linked
+    from market_partition import certify_market
     assert compiler in Path(rb.__file__).resolve().parents
     source = (here / "create_market.root").read_text()
     model = Program(ir.encode_typed(source)[0])
@@ -133,8 +133,8 @@ def main():
     assert proof["elf_sha256"]==FIELD_SHA
     elf=a.output/"full-core.elf";elf.write_bytes(image)
     results={}
-    for label,run in (("linked",lambda:certify_linked(contract,elf,selector=2,back_edge_limit=32,partition_admission=True)),
-                      ("standalone",lambda:certify(contract,back_edge_limit=32,partition_admission=True))):
+    for label,run in (("linked",lambda:certify_market(contract,elf,selector=2,back_edge_limit=32)),
+                      ("standalone",lambda:certify_market(contract,back_edge_limit=32))):
         try: _,report=run()
         except (ValueError,TypeError,KeyError,IndexError) as exc:
             report={"status":"inconclusive","reason":str(exc)}
