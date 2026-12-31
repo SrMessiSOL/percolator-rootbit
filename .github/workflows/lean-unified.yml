@@ -7,6 +7,62 @@ permissions:
   contents: read
   actions: read
 jobs:
+  linked-clients:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 542e5aa8ab029565c204ae90226eac12cf3fa593
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Rebuild the CLI project on the linked-client compiler and replay the signed sample
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/build_port.py lean-reference --allow-partial -o "$RUNNER_TEMP/latest"
+          python -I - <<'PY'
+          from pathlib import Path
+          import os,sys,hashlib,json
+          path=Path("port/lean_core").resolve()
+          sys.path.insert(0,str(path))
+          import integrated as c
+          output=Path(os.environ["RUNNER_TEMP"],"latest")
+          info=json.loads((output/"build.json").read_text())
+          image=(output/"partial.elf").read_bytes()
+          assert info["compiler"]=="542e5aa8ab029565c204ae90226eac12cf3fa593"
+          assert info["manual"]==[11,15,23] and not info["complete"]
+          digest=hashlib.sha256(image).hexdigest()
+          print("Linked-client build",len(image),digest,flush=True)
+          expected="75b707b2f642bcf606517263afee20149c0746a46d03d6180636df294624dada"
+          assert digest==info["elf_sha256"]==expected
+          peer=c.check.reference(path/"fixtures/core-521fd3c.elf")
+          c.check.run_sample([image,peer],strict=True,limits=c.trading)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: linked-client-build
+          path: ${{ runner.temp }}/latest/
+          if-no-files-found: warn
   walks:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -296,7 +352,7 @@ jobs:
       - name: Generate and replay a record update with tuple-valued calls
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: python -I port/tests/test_tuple.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
-      - name: Check the common emission path against the latest unified CLI and SDK branch
+      - name: Check the common emission path against the unified CLI and SDK branch
         if: success() || failure()
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -327,7 +383,7 @@ jobs:
               c.inventory(trace["handlers"])
               assert image==(report/(name+".elf")).read_bytes(), "compiler revisions emitted different bytes"
           PY
-      - name: Reproduce the full partial build on the latest unified SDK and CLI branch
+      - name: Reproduce the full partial build on the unified SDK and CLI branch
         if: (success() || failure()) && steps.reference.outcome == 'success'
         run: |
           set -euo pipefail

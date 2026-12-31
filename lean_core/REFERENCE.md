@@ -16,10 +16,11 @@ A successful replay, a generated handler, and a proof have separate meanings.
 | Lean | 4.36.0 |
 | Shared Rootbit with linked proof support | [449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a](https://github.com/SrMessiSOL/rootbit/tree/449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a) |
 | Unified CLI and SDK compatibility build | [8e9d1820617833bec9a7260a8fb23917e7ae7504](https://github.com/SrMessiSOL/rootbit/tree/8e9d1820617833bec9a7260a8fb23917e7ae7504) |
+| Linked-client compiler compatibility build | [542e5aa8ab029565c204ae90226eac12cf3fa593](https://github.com/SrMessiSOL/rootbit/tree/542e5aa8ab029565c204ae90226eac12cf3fa593) |
 
 The comparison job checks that the review revision changes only AUDIT.md and OPS.md
-relative to the compiled commit. Both Rootbit revisions are experimental. The CLI and SDK line and the linked verifier
-have separate commits. CI compares emitted files directly. The compiler is external
+relative to the compiled commit. All three Rootbit revisions are experimental. The CLI and SDK line and the linked verifier
+have separate commits. CI compares the first two emitted files directly and independently verifies the third against the pinned digest. The compiler is external
 to this repository. No language syntax, backend or optimizer is added by this port.
 
 The [reference workflow](../.github/workflows/lean-reference.yml) builds the pinned
@@ -95,7 +96,7 @@ not establish a performance advantage.
 |---|---|---|
 | 0 | Token account creation | Source checks assume funded existing accounts, a non-native mint, canonical PDA, and the System and classic SPL contracts. Initialization, signer, rent and rollback probes are separate. |
 | 2 | Record constructor | Checked-source arithmetic, writes and event. The additional machine-code proof exceeded its symbolic path budget. |
-| 4 | Imported tuple-valued arithmetic | 86 signed price histories including 23 rejections. Funding equivalence remains open. |
+| 4 | Imported tuple-valued arithmetic | 86 signed price histories including 23 rejections. Admission prefix, frame, price, slot and event checked. Funding checked on six input families. General funding equivalence remains open. |
 | 5, 14, 16, 22 | Portfolio creation, wind-down, resolution, matcher choice | Fixed-ABI machine contracts cover admission in both directions, effects and events. See individual metadata sizes and clock hypotheses. |
 | 6, 8, 24 | Checked credits | Typed source and classic SPL transfer obligations under declared account and external payment assumptions. |
 | 7 | Trailing account lookup and signed payout | 79 withdrawal histories including active legs. Row-wise admission assumes the lookup contract. Reachable portfolio proof remains open. |
