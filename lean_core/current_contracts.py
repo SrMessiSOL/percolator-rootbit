@@ -55,10 +55,11 @@ def collect(project, lean):
         name = contract["file"]
         spec = project/name
         result = contract["verification"]
-        # Three branching arithmetic specifications prove a different
+        # Branching arithmetic specifications prove a different
         # assertion on each path instead of a shared ensures clause.
         branch_proofs = (module=="current_offer_call" and name in
-            ("offer_call_units.root","offer_call_math.root","offer_call_basis.root") and
+            ("offer_call_units.root","offer_call_math.root","offer_call_basis.root",
+             "offer_call_relation.root") and
             contract.get("admission_checked") and
             all(path["proofs"] for path in result["accepting_paths"]))
         require(spec.parent == project and spec.suffix == ".root" and spec != path and
@@ -153,11 +154,12 @@ def collect(project, lean):
     import current_lifetime, current_signers, current_trading, current_funding, current_consent
     import current_keeper, current_dex, current_premium, current_equity
     import current_takeover, current_lending, current_price_call
-    import current_release, current_lock, current_walk_call, current_offer_call
+    import current_release, current_lock, current_walk_call, current_offer_call, current_headers
     import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
     import current_walk_cash, current_trade_cash, current_internal
     internal = set()
+    composed = {}
     steps, failures = [cross], []
 
     def record(name, result, contracts):
@@ -187,7 +189,7 @@ def collect(project, lean):
 
     checks_to_run = [
         (current_lifetime,(project,lean,history)),
-        (current_release,(project,history)),
+        (current_release,(project,history)), (current_headers,(project,history)),
         (current_leavers,(project,)), (current_tallied,(project,history,walk)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
         (current_vault,(project,history)), (current_count_trade,(project,history)),
@@ -222,6 +224,22 @@ def collect(project, lean):
                 for key,row in item["selectors"].items():
                     require(row["contracts"] and all(s["admission_checked"] for s in row["contracts"]),
                             "missing stage check on "+key)
+                    if module is current_walk_call:
+                        cert = row["composition"]
+                        require(cert["conditional_admission_both_ways"] and cert["rows"]==8
+                                and cert["guard_pairs"]==sum(cert["calls"].values())
+                                and cert["guard_pairs"]=={"10":131,"12":147}[key]
+                                and cert["comparisons"]>0, "missing two-pass composition "+key)
+                    if module is current_offer_call:
+                        cert = row["composition"]
+                        require(row["composed_source_guards"] and cert["guards"]==len(cert["ordered_guards"])
+                                and cert["guards"]>0 and row["whole_call_admission"] is False,
+                                "missing offer guard linkage "+key)
+                    composed[key] = dict(kind="two_pass_substitution" if module is current_walk_call
+                                         else "ordered_source_guards",
+                                         report=label.replace("_","-",1)+".json",
+                                         count=cert.get("guard_pairs",cert.get("guards")),
+                                         source_sha256=row["source_sha256"])
                     for spec in row["contracts"]:
                         add(key,label,row["source_sha256"],spec)
             elif module is current_price_call:
@@ -262,7 +280,8 @@ def collect(project, lean):
     staged = sorted(int(k) for k,v in index.items()
                     if any(p["admission_checked"] and p["stage_only"] for p in v["projections"]))
     require(staged==[10,11,12,15,23] and sorted(staged+admission)==TAGS,"missing stage checks")
-    print("Rootbit stage admission",staged)
+    require(sorted(map(int,composed))==staged,"stage composition missing")
+    print("Rootbit stage admission",staged,"composed",composed)
     require(admission==[0,2,4,5,6,7,8,9,13,14,16,17,19,21,22,24,25,26,27] and
             {p["contract"] for p in index["7"]["projections"] if p["admission_checked"]}==
             {"withdraw_margin.root","withdraw_position.root"},"missing bidirectional admission")
@@ -273,6 +292,6 @@ def collect(project, lean):
     report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=build["elf_sha256"],
                   scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs),
                   related_audit_entries=links, admission_selectors=admission,
-                  stage_admission_selectors=staged, local_steps=steps)
+                  stage_admission_selectors=staged, stage_composition=composed, local_steps=steps)
     (project/"current-contracts.json").write_text(json.dumps(report,indent=2)+"\n")
     print("Rootbit field projections", len(programs), "contracts on", len(index), "selectors", sorted(programs))

@@ -155,7 +155,7 @@ def sums(lines,i,name):
     expected.append("done")
     start = lines.index(expected[0])
     require(lines[start:start+len(expected)]==expected,"aggregate reduction")
-    state = "finishstate"+str(1+5*i)
+    state = "finishstate"+str(4*i if name in ("taker","loser") else 1+5*i)
     stores = [f"{name}.cash = {state}"]+[f"{name}.{field} = {prefix}sum{j}"
                                       for j,field in enumerate(("locked","mm","im"))]
     require([s for s in lines if s.startswith(name+".")]==stores,"final header")

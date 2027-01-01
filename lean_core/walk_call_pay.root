@@ -20,7 +20,10 @@ if status == 0
     if balances.owed <= funds
         balances.paid = balances.gain
     else
-        let others:u64 = balances.owed - balances.gain
+        var others:u64 = 0
+        if balances.owed >= balances.gain
+            others = balances.owed - balances.gain
+        end
         if balances.pool > others
             balances.paid = balances.pool - others
         end

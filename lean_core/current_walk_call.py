@@ -10,8 +10,9 @@ clock, identity and key primitives, and correct typed store semantics. The
 wide price-result and contract conversions, wide margin shares, loan ceiling
 and threshold are arithmetic cut points. They must return the specified
 rounded quantities from the same records on both visits. The model tests
-the downstream narrowing and checked additions explicitly. Gain payments
-use the sane bound on individual versus aggregate gains. This does not
+the downstream narrowing and checked additions explicitly. The composed
+comparison replays both traversals over shared records, including replacements
+and clears before reducing the physical columns. This does not
 prove these premises from all histories, the full OneOfThemWorks implication,
 error precedence, a single compiled verifier for the whole call, or ELF
 behavior. Refusals are compared before any rollback.
@@ -44,9 +45,12 @@ def bit(test):
 def checked(project, name, count, inputs, before, after, domain, accepted, label):
     def fields(values):
         return {"balances."+k: v for k, v in values.items()}
-    return observations(project, "walk_call_"+name, count,
-        {**inputs, "balances.key": N(0), **fields(before)}, fields(after), None,
-        z.And(domain, accepted), "Portfolio "+label, admission=(domain, accepted))
+    bindings = {**inputs, "balances.key": N(0), **fields(before)}
+    result = observations(project.path, "walk_call_"+name, count,
+        bindings, fields(after), None, z.And(domain, accepted), "Portfolio "+label,
+        admission=(domain, accepted))
+    project.record(name, label, bindings, domain, accepted, after, result)
+    return result
 
 
 def entry(project, tag):
@@ -129,8 +133,7 @@ def booking(project, lines):
             "loan quotient")
     pay = Fragment(lines[476:498] + ["let calc133:u128 = ceiling"] + lines[499:621],
         {81:cross, 83:pool, 84:lent, 86:gain, 78:owed, 23:bit(status==0), "ceiling":wide})
-    inputs = z.And(words(pool,cross,lent,gain,owed), fits(status,1), gain<=owed,
-                   words(high,lower), wide<=MAX**2)
+    inputs = z.And(words(pool,cross,lent,gain,owed,high,lower), fits(status,1))
     payout = checked(project, "pay", 3,
         dict(status=status, ceiling=lower, ceiling_high=high),
         dict(pool=pool, cross=cross, lent=lent, gain=gain, owed=owed, paid=N(0)),
@@ -400,6 +403,8 @@ def verify(project, history):
     verify_image(build, (project/"program.elf").read_bytes())
     require(build["compiler"]==CURRENT_COMPILER and build["reference"]==UPSTREAM,
             "wrong walk project")
+    from walk_call_composition import Builder
+    chain = Builder(project)
     selectors, contracts = {}, []
     prefix = common = None
     for tag, (name, pin) in PINS.items():
@@ -418,21 +423,22 @@ def verify(project, history):
         require(lines[47:627]==lines[second:second+580], "settlement differs on second visit")
         if prefix is None:
             prefix = lines[47:655]
-            common = [*lookup(project), *booking(project, lines), *margins(project, lines),
-                      first_visit(project, lines)]
+            common = [*lookup(chain), *booking(chain, lines), *margins(chain, lines),
+                      first_visit(chain, lines)]
             contracts.extend(common)
         else:
             require(lines[47:655]==prefix, "different initial settlement")
-        local = [entry(project, tag), gate(project, tag, guards), second_visit(project, tag, lines)]
+        local = [entry(chain, tag), gate(chain, tag, guards), second_visit(chain, tag, lines)]
         if tag==12:
-            local.extend(close_visit(project, lines))
-        local.extend([row_effect(project,tag,lines), reduction(project,tag,tail),
-                      accounting(project,tag,lines,guards,tail)])
-        selectors[key] = dict(source_sha256=digest, slots=8, passes=2, contracts=common+local)
+            local.extend(close_visit(chain, lines))
+        local.extend([row_effect(chain,tag,lines), reduction(chain,tag,tail),
+                      accounting(chain,tag,lines,guards,tail)])
+        selectors[key] = dict(source_sha256=digest, slots=8, passes=2, contracts=common+local,
+                              composition=chain.compose(tag))
         contracts.extend(local)
     require(all(item["admission_checked"] for item in contracts), "missing comparison")
     return dict(target="Portfolio.WholePortfolio and two-pass accounting",
                 scope=__doc__, selectors=selectors, contracts=contracts,
                 arithmetic_premises=["rounded price-result words", "contracts up and down",
-                    "wide value, margin, lending and threshold quotients", "gain <= market owed"],
+                    "wide value, margin, lending and threshold quotients"],
                 history_proved=False, formal_equivalence=False)

@@ -1,8 +1,8 @@
 """NoRugText.GainsStayBacked under the current_lending visit model.
 
 Assume Sane's unique positions and aggregate bound for arbitrary distinct
-portfolios. For 10 and 12 use the walk's disjoint stable lookups, rounded
-rise/fall cuts and successful checked scalar operations. Derive the booked
+portfolios. For 10 and 12 use the walk's disjoint stable lookups, exact
+position-unit products and successful checked scalar operations. Derive the booked
 claim, its residual, and the subset inequality at the generated stores.
 Unvisited positions are unchanged. Trades use the aggregate after booking
 and its coverage of distinct unpaid gains. All visits use the exact front
@@ -27,6 +27,38 @@ def sub(a,b):
 
 def funds(pool,cross,lent,cap):
     return pool+least(cross,sub(cap,lent))
+
+
+def rounded_result(lines,key):
+    """Bridge the two product cuts to the signed truncated resultOf."""
+    entry,idx = z.Ints("old_index new_index")
+    diffs = Fragment(lines[129:145]+lines[159:175],{3:entry,25:idx})
+    prove("Gains index deltas "+key,words(entry,idx),z.And(
+          diffs.ok,diffs[44]==sub(idx,entry),diffs[52]==sub(entry,idx)))
+    raw,d,u = z.Reals("raw change up")
+    prove("Gains signed products "+key,z.And(
+          raw>=0,raw<=MAX,d>=0,d<=MAX,u>=0,u<=MAX,z.Or(d==0,u==0)),
+          z.And(raw*d<=MAX**2,raw*u<=MAX**2,z.Or(raw*d==0,raw*u==0),
+                raw*(u-d)==raw*u-raw*d),"QF_NRA")
+    up,down = z.Ints("up_product down_product")
+    scale = 10**10
+    for n,product,span,count,post,expected in (
+          (44,up,lines[145:159],2,49,up/scale),
+          (52,down,lines[175:216],3,65,(down+scale-1)/scale)):
+        term = f"u128(calc2) * u128(calc{n})"
+        require(sum(line.count(term) for line in span)==count,"gain price product")
+        calc = Fragment([line.replace(term,"u128(product)") for line in span],
+                        {"product":product})
+        prove("Gains product rounding "+key+" "+str(n),
+              z.And(product>=0,product<=MAX**2),
+              z.And(calc.ok,calc[post]==least(expected,MAX)))
+    rise,fall = least(up/scale,MAX),least((down+scale-1)/scale,MAX)
+    owed = z.Int("owed")
+    value = (up-down)/scale
+    result = z.If(value< -MAX,-MAX,least(value,MAX-owed))
+    prove("Gains signed quotient and clip "+key,
+          z.And(words(owed),up>=0,down>=0,z.Or(up==0,down==0)),
+          z.And(z.Or(rise==0,fall==0),least(rise,MAX-owed)-fall==result))
 
 
 def booking(lines,key):
@@ -125,6 +157,8 @@ def walk_stores(lines,tag):
         z.Implies(z.Not(erased),out("index")==idx),
         out("insurance")+out("lent")==cross+lent,
         out("pool")>=pool,out("insurance")>=cross,out("lent")<=lent))
+    prove("Gains after liquidation repayments",ok,
+          funds(out("pool"),out("insurance"),out("lent"),cap)>=funds(pool,cross,lent,cap))
 
 
 def walk_group(project,tag,p,bounds,available,remains,total,claim):
@@ -137,6 +171,7 @@ def walk_group(project,tag,p,bounds,available,remains,total,claim):
     lines = [""]+[s.strip().replace("look_","") for s in raw.decode("ascii").splitlines()]
     second = 685 if tag==10 else 681
     require(lines[47:627]==lines[second:second+580],"different gain settlement "+key)
+    rounded_result(lines,key)
     booking(lines,key)
     walk_stores(lines,tag)
 
@@ -180,7 +215,7 @@ def walk_group(project,tag,p,bounds,available,remains,total,claim):
           paid==p[150],lost==sub(prior,claim),other+unpaid<=p[155],
           old<=new+spent))
     prove("Gains "+key+" subset cover and Tallied step",actual,z.And(
-          z.Or(new<=g,g+spent>=f),least(old,f)<=least(new,g)+spent)))
+          z.Or(new<=g,g+spent>=f),least(old,f)<=least(new,g)+spent))
 
 
 def distinct_others():

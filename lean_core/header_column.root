@@ -1,0 +1,30 @@
+# Accounts.SumsExact. One column, in physical portfolio order.
+program header_column
+input slot0:u64 slot1:u64 slot2:u64 slot3:u64 slot4:u64 slot5:u64 slot6:u64 slot7:u64
+account balances mut owned total:u64
+
+ensures balances.total == slot0 + slot1 + slot2 + slot3 + slot4 + slot5 + slot6 + slot7
+
+balances.total = slot0
+require balances.total <= 18446744073709551615 - slot1
+prove safe(balances.total + slot1) == 1
+balances.total = balances.total + slot1
+require balances.total <= 18446744073709551615 - slot2
+prove safe(balances.total + slot2) == 1
+balances.total = balances.total + slot2
+require balances.total <= 18446744073709551615 - slot3
+prove safe(balances.total + slot3) == 1
+balances.total = balances.total + slot3
+require balances.total <= 18446744073709551615 - slot4
+prove safe(balances.total + slot4) == 1
+balances.total = balances.total + slot4
+require balances.total <= 18446744073709551615 - slot5
+prove safe(balances.total + slot5) == 1
+balances.total = balances.total + slot5
+require balances.total <= 18446744073709551615 - slot6
+prove safe(balances.total + slot6) == 1
+balances.total = balances.total + slot6
+require balances.total <= 18446744073709551615 - slot7
+prove safe(balances.total + slot7) == 1
+balances.total = balances.total + slot7
+accept

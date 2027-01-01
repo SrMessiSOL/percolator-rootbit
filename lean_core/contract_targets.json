@@ -96,6 +96,10 @@
   "growth_matcher.root": [
     "Never.PositionsGrowOnlyWithConsent"
   ],
+  "header_column.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
   "index_carry.root": [
     "Cranks.Price.Effect",
     "Cranks.Price.UpdatesAddUp",
@@ -194,6 +198,11 @@
     "TradeOp23.OnlyIf",
     "TakeoverText.OnlyIf"
   ],
+  "offer_call_key.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
   "offer_call_length.root": [
     "TakeoverText.OnlyIf"
   ],
@@ -222,6 +231,11 @@
   "offer_call_quote.root": [
     "TradeOp23.OnlyGoodAnswers",
     "TradeOp23.OnlyIf"
+  ],
+  "offer_call_relation.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
   ],
   "offer_call_request.root": [
     "TradeOp23.OnlyGoodAnswers",

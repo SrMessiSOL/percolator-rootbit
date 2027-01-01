@@ -2,7 +2,8 @@
 
 Check both directions at the entry, traversal and callback boundaries
 against independent Rootbit contracts. The domain of each visit includes
-rejected values. The composition assumes the fixed ABI loader (including
+rejected values. The linked guard machine shares one partial
+source state and halts on rejection. The composition assumes the fixed ABI loader (including
 signer, distinctness, group and owner checks), sequential source semantics,
 stable wire bytes, correct bounded reads, keys and writes, and callbacks
 supplying their actual numeric intermediates. In particular, conversions,
@@ -16,6 +17,8 @@ import json
 import re
 
 import z3 as z
+
+import offer_call_execution as execution
 
 from backing_invariants import MAX, prove, require, words
 from current_core import CURRENT_COMPILER, UPSTREAM, verify_image
@@ -35,7 +38,7 @@ def keys(*items):
 
 
 def fragment(lines,inputs):
-    return block([re.sub(r" else \d+$"," else 34",s) for s in lines],inputs)
+    return execution.remember(block([re.sub(r" else \d+$"," else 34",s) for s in lines],inputs),lines)
 
 
 def compare(project,name,count,args,before,domain,accepted,label,after=None,key=ZERO):
@@ -43,9 +46,11 @@ def compare(project,name,count,args,before,domain,accepted,label,after=None,key=
     # by the admission comparison. Check outputs separately on success.
     def fields(data):
         return {"balances."+k:v for k,v in data.items()}
-    return observations(project,name,count,{"balances.key":key,**args,**fields(before)},
+    report = observations(project,name,count,{"balances.key":key,**args,**fields(before)},
         fields(before if after is None else after),None,z.And(domain,accepted),label,
         admission=(domain,accepted))
+    execution.proved(accepted,report)
+    return report
 
 
 def entry(project,tag,lines):
@@ -506,6 +511,7 @@ def verify(project,history):
     verify_image(build,(project/"program.elf").read_bytes())
     require(build["reference"]==history["reference"]==UPSTREAM and
             build["compiler"]==history["compiler"]==CURRENT_COMPILER,"offer admission build")
+    execution.control_laws()
     cases,contracts = {},[]
     for tag in (11,15,23):
         key = str(tag)
@@ -519,6 +525,7 @@ def verify(project,history):
         source = data.decode("ascii")
         shape(tag,source)
         lines = [s.strip().replace("step_fn2_calc","calc") for s in source.splitlines()]
+        execution.begin()
         checks = [entry(project,tag,lines)]
         checks.extend(traversal(project,tag,lines))
         checks.extend(capacity(project,tag,lines))
@@ -538,10 +545,12 @@ def verify(project,history):
             checks.append(funds(project,tag,lines,i))
             if tag!=15:
                 checks.append(margins(project,tag,lines,i))
+        checks.extend(execution.atoms(project,compare))
+        linkage = execution.Link(source,tag,checks,guards).run()
         require(all(c["admission_checked"] for c in checks),"missing guard comparison")
         cases[key] = dict(source_sha256=digest,contracts=checks,explicit_guards=guards,
-                          whole_call_admission=False)
+                          composition=linkage,composed_source_guards=True,whole_call_admission=False)
         contracts.extend(checks)
     return dict(target="OfferCall traversal and callback admission",scope=__doc__,
                 contracts=contracts,selectors=cases,formal_equivalence=False,
-                traversal_lemmas=lemmas(),whole_call_admission=False)
+                traversal_lemmas=lemmas(),composed_source_guards=True,whole_call_admission=False)

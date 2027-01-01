@@ -44,6 +44,11 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   records, funding, distinct account roles and token readiness from the
   original assumptions and reachable-state facts. The refund uses the close
   primitive's semantics. The proof does not establish reachability itself.
+* [Portfolio header totals](current_headers.py) classify every writer of
+  the three margin totals and the eight rows. [One column](header_column.root)
+  is accumulated in physical order, including the takeover participants.
+  The zero margins of an incoming flat row are a premise on claims.
+  This checks the sum equalities in `SumsExact`, one component of `Sane`.
 * [Unsigned exit steps](current_release.py) check the wind-down clock, the
   choice of debt guard, [clearing a settled row](exit_clear.root), [the
   fixed ratio at resolution](exit_release.root) and [claims in any order](exit_collect.root).
@@ -152,10 +157,17 @@ and traversal. They do not establish an end-to-end guard from raw inputs.
 * [Portfolio 10 and 12](current_walk_call.py) check both visits, the first
   matching slot, booked gain and loss, loan repayment, lock filling, the
   closure decision, stale refusal and the terminal reduction over eight slots.
+  [Forward substitution](walk_call_composition.py) compares 131 and 147 guard
+  pairs respectively. The second pass uses the same inputs and the writes
+  of earlier visits. Only successful prefixes supply inputs to later guards.
 * [Calls 11, 15 and 23](current_offer_call.py) compare each group of explicit
   guards in the source. They include row capacity, basis conversion,
   settlement, margins, the takeover trigger and response validation on 23.
-  A supplied CPI response is an input. The external matcher is outside Core.
+  [The control tree](offer_call_execution.py) keeps one state and the
+  original order of branches and writes. Each guard is tied to the proved
+  block or operand comparison that replaces it. This relies on shared
+  computation of intermediate values. A supplied CPI response is an input.
+  The external matcher is outside Core.
 
 ### Record and history checks
 
