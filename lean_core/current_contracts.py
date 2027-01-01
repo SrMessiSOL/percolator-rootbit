@@ -163,6 +163,7 @@ def collect(project, lean):
     import current_lent_return, current_isolation
     import current_orders
     import current_examples
+    import current_inside, current_transfer_examples, current_trade_examples, current_portfolio_examples
     import current_release, current_lock, current_walk_call, current_offer_call, current_headers
     import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
@@ -213,6 +214,10 @@ def collect(project, lean):
         (current_isolation,(project,history)),
         (current_orders,(project,history)),
         (current_examples,(project,history)),
+        (current_inside,(project,history)),
+        (current_transfer_examples,(project,lean)),
+        (current_trade_examples,(project,history)),
+        (current_portfolio_examples,(project,history)),
         (current_release,(project,history)), (current_headers,(project,history)),
         (current_leavers,(project,)), (current_tallied,(project,history,walk)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),

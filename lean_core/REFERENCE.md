@@ -120,6 +120,9 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   price reversal passes the seven stored fields to the second update.
   The assignments in `current-examples.json` are model witnesses,
   conditional on the decoded setup, Sane and external effects.
+* [Dispatch and field bounds](current_inside.py) binds the selector set and image digest to the generated table. It checks input and account data fields on the 24 typed operations after the loader checks. This projection of ChecksInside excludes dynamic walks, calls and matcher returns.
+* [Transfer witnesses](current_transfer_examples.py), [portfolio witnesses](current_portfolio_examples.py) and [trade witnesses](current_trade_examples.py) connect the named examples to generated operations. These include paired refusals, the two portfolio passes, one-way credit, three distinct fills away from the mark and a three-market takeover. Witnesses establish the particular cases only.
+* The [inventory](core_promises.py) records the conjuncts of the eight operation bundles and NoRug from the pinned Lean definitions. A component link identifies related work only. It gives no extra proof credit to a bundle or to its components.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

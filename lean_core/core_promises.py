@@ -197,6 +197,36 @@ def main(root, output):
             name = label if label.startswith("Percolator.") else CORE+label
             require(name in core, "outside the Core audit: "+name)
             core[name]["related_rootbit_contracts"].append(file)
+    # Record the actual named conjuncts in this revision, without
+    # inheriting direct links or treating a dependency as a proof.
+    pages_by_namespace = {"Withdraw":"WithdrawCollateral","TakeoverText":"Takeover",
+                          "NoRugText":"NoRug"}
+    bundles = set()
+    for ns in ("InitDex","CreateMarket","PayIn","PotPayout","Withdraw","TradeOp11",
+               "TradeOp23","TakeoverText","NoRugText"):
+        page = pages_by_namespace.get(ns,ns)
+        title = "NoRug" if ns=="NoRugText" else "Promises"
+        name = CORE+ns+"."+title
+        source = (root/"Percolator"/"Core"/"Audit"/(page+".lean")).read_text(encoding="utf8")
+        start = "def "+title+" : Prop :="
+        require(name in core and source.count(start)==1, "unexpected bundle "+name)
+        body = source.split(start,1)[1].split("\n\n",1)[0]
+        components = []
+        for ref in map(str.strip,body.split("∧")):
+            if ref.startswith(CORE):
+                part = ref
+            else:
+                owner = "TradeText" if ref=="CreditIsThere" else ns
+                part = CORE+owner+"."+ref
+            require(part in core and core[part]["related_rootbit_contracts"],
+                    "missing component link "+part)
+            components.append(part)
+        require(len(components)==len(set(components))>1,"invalid bundle "+name)
+        core[name]["components"] = components
+        bundles.add(name)
+    unlinked = {k for k,t in core.items() if not t["related_rootbit_contracts"]}
+    require(unlinked==bundles,"unexpected audit link status "+str(unlinked ^ bundles))
+    print("Core conjunctions indexed", len(bundles), "without proof credit")
     print("Core contract cross-references",len(links),"files,",
           sum(bool(t["related_rootbit_contracts"]) for t in core.values()),"related audit entries")
     inputs = {path:digest(root/path) for path in ("scripts/AxiomAudit.lean", "scripts/check-kernel.sh",

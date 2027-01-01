@@ -1,0 +1,16 @@
+# First close at the mark, then open. The second fill's buyer
+# and seller each need the unpaid gain from market three.
+program trade_example_credit
+input share:u64
+account balances mut owned buyer:u64 seller:u64
+ensures balances.buyer < 2000
+ensures balances.seller < 2000
+ensures balances.buyer + share >= 2000
+ensures balances.seller + share >= 2000
+
+require balances.buyer == 2300
+require balances.seller == 1300
+require share * 2000 == 1000 * 700
+balances.buyer = balances.buyer - 500 - 100
+balances.seller = balances.seller + 500 - 100
+accept

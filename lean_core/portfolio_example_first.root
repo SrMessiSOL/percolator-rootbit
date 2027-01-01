@@ -1,0 +1,31 @@
+# PortfolioExamples. Claims are flat and no example nets a prior gain against a loss.
+program portfolio_example_first
+input rise:u64 fall:u64 prior:u64 stake:u64 pool:u64 status:u8 margin:u64
+account balances mut owned free:u64 debt:u64 gain:u64 loss:u64 paid:u64 kept:u64 due:u64
+
+ensures balances.free + balances.kept + balances.loss == old(balances.free) + stake + balances.paid + balances.due
+ensures balances.debt == old(balances.debt) + balances.due
+ensures balances.paid <= balances.gain
+ensures balances.kept <= margin
+balances.gain = prior + rise
+balances.loss = fall
+var used:u64 = fall
+if used > stake
+    used = stake
+end
+balances.due = fall - used
+let left:u64 = stake - used
+balances.kept = left
+if balances.kept > margin
+    balances.kept = margin
+end
+balances.paid = 0
+if status == 0
+    balances.paid = balances.gain
+    if balances.paid > pool + used
+        balances.paid = pool + used
+    end
+end
+balances.debt = balances.debt + balances.due
+balances.free = balances.free + (left - balances.kept) + balances.paid
+accept

@@ -1,0 +1,12 @@
+# CoreChecksInside for a field of a decoded instruction or data record.
+program check_inside
+input available:u64 offset:u64 width:u64
+account balances mut owned past:u64
+ensures balances.past <= available
+ensures balances.past > offset
+require width > 0
+require offset <= available
+require width <= available - offset
+prove safe(offset + width) == 1
+balances.past = offset + width
+accept

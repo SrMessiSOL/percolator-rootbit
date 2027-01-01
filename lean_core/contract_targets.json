@@ -5,6 +5,9 @@
   "buffer_floor.root": [
     "NoRugText.BankruptcyBufferStays"
   ],
+  "check_inside.root": [
+    "Percolator.CoreChecksInside"
+  ],
   "claim_clear.root": [
     "Resolve.ClaimCall.Effect"
   ],
@@ -164,6 +167,9 @@
   ],
   "lent_return_side.root": [
     "Headline.LentCrossMarginBufferComesBack"
+  ],
+  "listed_selector.root": [
+    "Program.OnlyListed"
   ],
   "lock_floor.root": [
     "NoRugText.LockStays"
@@ -394,6 +400,12 @@
     "TakeoverText.TheFee",
     "TakeoverText.MarketStays"
   ],
+  "portfolio_example_first.root": [
+    "PortfolioText.Examples"
+  ],
+  "portfolio_example_second.root": [
+    "PortfolioText.Examples"
+  ],
   "pot_payout.root": [
     "PotPayout.OnlyThisPotPays",
     "PotPayout.TokensArrive",
@@ -505,6 +517,16 @@
     "TradeOp11.WhatItDoes",
     "TradeOp23.WhatItDoes"
   ],
+  "trade_example_credit.root": [
+    "TradeOp11.PromisesNV",
+    "TradeOp23.PromisesNV"
+  ],
+  "trade_example_takeover.root": [
+    "TakeoverText.PromisesNV"
+  ],
+  "trade_example_three.root": [
+    "TradeOp11.PromisesNV"
+  ],
   "trade_joint_gains.root": [
     "TradeOp11.WhatItDoes",
     "TradeOp23.WhatItDoes"
@@ -520,6 +542,11 @@
   "trade_top_up.root": [
     "TradeOp11.WhatItDoes",
     "TradeOp23.WhatItDoes"
+  ],
+  "transfer_example.root": [
+    "PayIn.PromisesNV",
+    "PotPayout.PromisesNV",
+    "Withdraw.Examples"
   ],
   "unsigned_close.root": [
     "Never.OnlyMeTakesOutAndNamesAMatcher"

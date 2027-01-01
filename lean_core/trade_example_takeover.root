@@ -1,0 +1,18 @@
+# A gain in the second book covers the aggregate shortfall. The
+# position in book one is still below the three-fifths floor.
+program trade_example_takeover
+input lock:u64 gain:u64 share:u64
+account balances mut owned loser:u64 taker:u64
+ensures balances.taker < 2000
+ensures balances.taker + share >= 2000
+ensures balances.loser + balances.taker == old(balances.loser) + old(balances.taker)
+
+require lock == 50
+require balances.loser == lock + 1000
+require balances.loser + gain >= 2000
+require lock * 5 < 1000 * 3
+require balances.taker == 1650
+require share * 2000 == 1000 * 700
+balances.loser = balances.loser - lock
+balances.taker = balances.taker + lock
+accept
