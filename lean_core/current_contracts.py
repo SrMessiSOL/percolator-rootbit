@@ -108,6 +108,8 @@ def collect(project, lean):
             audit = "Percolator/Core/Audit/WithdrawCollateral.lean"
             declarations = ["OnlyIf","Works","WorksWithoutPositions","YourFreeMoneyPays",
                             "TokensArrive","NothingElseChanges","LeavesTheInitialMargin"]
+        if module == "current_takeover_path":
+            declarations = ["Works"]
         if module == "current_takeover":
             declarations = ["TakesWhatIsNeeded","NoTinyPieces","TheFee","OnlyThisPositionMoves"]
         if module == "current_keeper":
@@ -169,6 +171,8 @@ def collect(project, lean):
     import current_walk_total, current_market_limits, current_answers, current_no_rug
     import current_affords
     import current_live
+    import current_answered, current_trade_path, current_takeover_path, current_reached
+    import current_booked, current_exit_path
     import current_release, current_lock, current_walk_call, current_offer_call, current_headers
     import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
@@ -230,6 +234,9 @@ def collect(project, lean):
         (current_answers,(project,history)),
         (current_affords,(project,history)),
         (current_live,(project,history)),
+        (current_answered,(project,history)),
+        (current_trade_path,(project,history)),
+        (current_takeover_path,(project,history)),
         (current_release,(project,history)), (current_headers,(project,history)),
         (current_leavers,(project,)), (current_tallied,(project,history,walk)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
@@ -247,6 +254,8 @@ def collect(project, lean):
     if signers is not None:
         checks_to_run.extend([(current_consent,(project,history,signers)),
                               (current_dex,(project,history,signers))])
+    checks_to_run.append((current_reached,(project,history)))
+    checks_to_run.extend([(current_booked,(project,history)), (current_exit_path,(project,history))])
     for module,args in checks_to_run:
         label = module.__name__
         try:

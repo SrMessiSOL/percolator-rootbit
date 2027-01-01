@@ -1,0 +1,26 @@
+# The single response. The verifier binds check_owner to the compiler
+# policy and derives the two post-CPI length views from the call.
+program answered_context
+input previous:u64 result:u64 reported:u64 matcher:pubkey returned_owner:pubkey check_owner:u8
+account balances mut owned header:u64 echo:u64 rent:u64 length:u64
+
+ensures balances.length >= 144
+ensures balances.length == reported
+ensures balances.rent > 0
+ensures balances.header == 1413829197
+ensures balances.echo != previous
+
+require result == 0
+if check_owner != 0
+    require returned_owner == matcher
+end
+require balances.length == reported
+require balances.length >= 144
+require balances.rent != 0
+require balances.header == 1413829197
+if previous == 18446744073709551615
+    require balances.echo == 0
+else
+    require balances.echo == previous + 1
+end
+accept

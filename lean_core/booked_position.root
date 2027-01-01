@@ -1,0 +1,30 @@
+# Audit/NoRug.bookedBy follows market and entryK, including a new side.
+# The signed booking before any payout is represented by gain and deficit.
+program booked_position
+input old_entry:u64 new_entry:u64 present:u8 gain:u64 deficit:u64
+account balances mut owned prior:u64 unpaid:u64 booked:u64 lock_loss:u64 paid:u64 lost:u64
+
+ensures balances.paid <= balances.booked
+ensures balances.lost <= balances.prior
+ensures balances.prior <= balances.unpaid + balances.paid + balances.lost
+ensures balances.paid + balances.lost <= 18446744073709551615
+
+balances.booked = gain
+balances.lock_loss = deficit
+if present == 0
+    require balances.unpaid == 0
+else
+    if old_entry == new_entry
+        balances.booked = balances.prior
+        balances.lock_loss = 0
+    end
+end
+balances.paid = 0
+if balances.booked > balances.unpaid
+    balances.paid = balances.booked - balances.unpaid
+end
+balances.lost = 0
+if balances.prior > balances.booked
+    balances.lost = balances.prior - balances.booked
+end
+accept

@@ -1,0 +1,20 @@
+# Preservation on an arbitrary selection of distinct keys.
+# touched includes all writers. included is only the chosen ones.
+program reached_subset
+input untouched:u64 touched:u64 included:u64 next_limit:u64
+account balances mut owned limit:u64 part:u64 selected:u64
+
+ensures balances.selected <= balances.limit
+ensures balances.selected == untouched + included
+ensures balances.part == touched
+
+require balances.limit >= balances.part
+require untouched <= balances.limit - balances.part
+require included <= touched
+require next_limit >= touched
+require next_limit - touched >= balances.limit - balances.part
+prove safe(untouched + included) == 1
+balances.selected = untouched + included
+balances.part = touched
+balances.limit = next_limit
+accept

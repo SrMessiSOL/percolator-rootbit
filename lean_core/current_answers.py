@@ -213,7 +213,7 @@ class Resume:
     reg_input = False
 
     def __init__(self,program,writer,length,info):
-        self.data = {("callee",8):program,("context",40):writer,("context",80):length,
+        self.data = {("matcher_program",8):program,("context",40):writer,("context",80):length,
                      (owner_call.FP,16):info}
         self.reg = {}
         self.guards = []
@@ -241,9 +241,10 @@ def response(project,lines):
     code,previous,header,echo,rent,length,reported,program,owner = z.Ints(
         "status_code previous result_header echo rent result_length info_length callee context_owner")
     c = Resume(program,owner,length,reported)
-    owner_call.resume(c,SimpleNamespace(name="callee"),
+    c.owner_reply = ("matcher_program","context")
+    owner_call.resume(c,SimpleNamespace(name="matcher_program"),
                       SimpleNamespace(name="context",minimum=8+8+128),0)
-    require(len(c.guards)==3,"resume comparison count")
+    require(len(c.guards)==2,"resume comparison count")
     prefix = [s.replace("context.nonce","previous").replace("nonce","calc1") for s in lines[41:45]]
     post = [s.replace("context.nonce","echo").replace("context.header","header")
             .replace("context.lamports","rent").replace("nonce","calc1") for s in lines[969:972]]
@@ -254,10 +255,10 @@ def response(project,lines):
     number = z.If(previous==MAX,0,previous+1)
     magic = int.from_bytes(b"MRET","little")
     prove(GOOD+" header and number",domain,z.And(p[1]==number,
-          gate==z.And(code==0,owner==program,length==reported,length>=144,rent>0,
+          gate==z.And(code==0,length==reported,length>=144,rent>0,
                       header%2**32==magic,header/2**32==0,echo==number)))
     fields = dict(header=header,echo=echo,rent=rent,length=length)
-    args = dict(code=code,previous=previous,program_key=program,writer_owner=owner,info_len=reported)
+    args = dict(code=code,previous=previous,info_len=reported)
     report = native(project,"answer_reply",5,args,fields,fields,domain,gate,GOOD+" post-CPI prefix")
     return report,domain,gate,(header,echo,previous,length)
 
@@ -389,7 +390,8 @@ def verify(project,history):
     raw = (project/row["output"]).read_bytes()
     digest = sha256(raw).hexdigest()
     frame = history["selectors"]["23"]
-    require(build["reference"]==history["reference"]==UPSTREAM and
+    require(build["owner_reply"]=={"23":["matcher_program","context"]} and
+            build["reference"]==history["reference"]==UPSTREAM and
             build["compiler"]==history["compiler"]==CURRENT_COMPILER and row["generated"] and
             digest==PINS[23][1]==row["source_sha256"]==build["bindings"]["23"]["source"]==
             frame["source_sha256"] and frame["external_calls"]==1,"matcher source binding")

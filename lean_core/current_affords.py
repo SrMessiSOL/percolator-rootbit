@@ -1,7 +1,8 @@
 """Sufficient economic conditions of 11, 23 and 15 on the generated finish.
 
-The trade inputs are sums over the ordered fills in TradeWords.Affords,
-including previously locked cash, losses, price differences and credit.
+Use the paired ordered-fill invariant of current_trade_path. The two
+Ready budgets cover each debt before payout. Credit and paid gains
+share the same market pots, including receipts from both full losses.
 Feed them through the actual generated arithmetic and the final guards
 for both roles. No successful finish, final cash or margin decision is
 assumed. Use the decoded account model and the earlier per-fill proofs,
@@ -31,71 +32,51 @@ def fragment(lines,inputs):
 
 
 def fold():
-    # Concatenation of two fill prefixes. Owed losses are not machine
-    # words until the Ready bound applies to the debt residual.
-    def slice_(name):
-        a,b,c,d,e,f,g = z.Ints(" ".join(name+x for x in "abcdefg"))
-        return a,b,c,d,e,f,g
-    def ok(locks,loss,debt,kept,released,realized,pots):
-        return z.And(*(v>=0 for v in (locks,loss,debt,kept,released,realized,pots)),
-                     loss>=debt,kept+released+loss==locks+realized+debt,
-                     realized<=pots+loss-debt)
-    a,b = slice_("head"),slice_("tail")
-    prove("Affords empty prefix",z.BoolVal(True),ok(*([0]*7)))
-    prove("Affords combined lock and market cash",z.And(ok(*a),ok(*b)),
-          ok(*(x+y for x,y in zip(a,b,strict=True))))
-    # The trade-relevant slice of a market is its paying pots plus the
-    # other party's available lock. Losses not covered by a lock are
-    # not used by the same fill to back a payment.
-    pool,cross,l,r,left,right,dl,dr,aw,bw = z.Ints(
-        "pool cross left_lock right_lock loss_a loss_b debt_a debt_b pay_a pay_b")
-    collected = left-dl+right-dr
-    dom = z.And(words(pool,cross,l,r,left,right,dl,dr,aw,bw),
+    # One loss has a lock part and a free part. Ready
+    # covers each free part. Both parts go into the market before payout.
+    pool,cross,l,r,left,right,dl,dr,aw,bw,free_l,free_r = z.Ints(
+        "pool cross left_lock right_lock loss_a loss_b debt_a debt_b pay_a pay_b capital_a capital_b")
+    collected = left+right
+    dom = z.And(words(pool,cross,l,r,left,right,dl,dr,aw,bw,free_l,free_r),
                 dl==left-least(left,l),dr==right-least(right,r),
+                dl<=free_l,dr<=free_r,pool+cross+l+r+free_l+free_r<=MAX,
                 aw+bw<=pool+cross+collected)
-    prove("Affords share of funds after collection",dom,z.And(
-        aw<=pool+cross+r+left-dl,bw<=pool+cross+l+right-dr))
-    # Exact same result whether the finish loop tops up the two
-    # disjoint rows separately or charges the sum of the two gaps.
+    result = z.And(aw<=pool+cross+r+dr+left,bw<=pool+cross+l+dl+right,
+                   pool+cross+collected<=MAX,
+                   free_l-dl+aw+l-(left-dl)+free_r-dr+bw+r-(right-dr)<=MAX)
+    prove("Affords full loss collection",dom,result)
+    prove("Affords payout using free debt receipts",
+          z.And(dom,aw+bw>pool+cross+(left-dl)+(right-dr)),result)
     cash,gap,more = z.Ints("cash gap more")
-    prove("Affords top up an arbitrary suffix",z.And(words(cash,gap,more)),
+    prove("Affords top up an arbitrary suffix",words(cash,gap,more),
           least(cash,gap)+least(cash-least(cash,gap),more)==least(cash,gap+more))
 
 
 def trade(project,tag,lines,i):
+    # Reuse the paired invariant checked on the generated fill and carry.
+    # Import after defining the fragment reader used by current_trade_path.
+    from current_trade_path import affords, invariant, packed, prefix, prior, ready, side
     role = "TM"[i]
+    row,old = prefix("fills"),prior()
+    x = side(row,role)
+    free,other,other_mm,other_im = [old[k+role] for k in ("free","other","other_mm","other_im")]
+    debt,release,got,paid = [x[k] for k in ("debt","release","got","paid")]
+    here,kept,loss,realized,mm,im = [x[k] for k in ("here","kept","loss","realized","mm","im")]
+    counts = packed(row["needsT"],row["needsM"],old["staleT"],old["staleM"])
+    credit = old["other_credit"+role]+x["credit"]
+    need = x["needs"]>0
+    cost = paid-got
+    required = z.Or(need,cost>0)
+    standard = z.And(invariant(row),ready(row,old,False),affords(row,old))
+    reductions = z.And(invariant(row),ready(row,old,True))
+    valid = z.Or(standard,reductions) if tag==11 else standard
     start = lines.index(f"require input_cap{role} >= st_d{role} else 107")
     raw = [s.replace("finishcalc","calc") for s in lines]
-    free,debt,release,got,paid = z.Ints("free debt release got paid")
     args = {"input_cap"+role:free,**{"st_"+k+role:v for k,v in
             zip("dfgp",(debt,release,got,paid),strict=True)}}
     pay = fragment(raw[start:start+8],args)
     cash = pay[4+4*i]
     label = "Affords "+str(tag)+" "+role
-    here,other,other_mm,other_im,kept,loss,realized,pots = z.Ints(
-        "here other other_mm other_im kept loss realized pots")
-    counts,credit,estimate,mm,im,upper_mm,upper_im = z.Ints(
-        "counts credit estimate mm im upper_mm upper_im")
-    need = counts/(2**(16*i))%65536!=0
-    stale = counts/(2**(32+i))%2
-    cost = paid-got
-    required = z.Or(need,cost>0)
-    # Bounds supplied by CanTrade/Ready; the aggregate cash inequality
-    # includes both portfolios, fees and the absolute price differences.
-    # pots is the sum of the paying pools plus the other party's locks.
-    base = z.And(words(free,here,other,other_mm,other_im,kept,counts,credit,mm,im),
-        *(v>=0 for v in (debt,release,got,paid,loss,realized,pots,estimate)),debt<=free,
-        loss>=debt,kept+release+loss==here+realized+debt,realized<=pots+loss-debt,
-        free+here+other+pots+got+paid<=MAX,
-        kept<=mm,other<=other_mm,other_mm+mm<=MAX,other_im+im<=MAX,
-        mm<=upper_mm,im<=upper_im,least(estimate,MAX)<=realized+credit)
-    # The sum of traded marginOf terms includes the audit cushion.
-    # Credit on a paid gain has moved into cash. The other legs retain
-    # their incoming lock and cached requirements.
-    affords = z.Implies(required,z.And(stale==0,other==other_mm,
-        loss+cost+upper_mm<=free+here,
-        z.Implies(need,loss+cost+other_im+upper_im<=free+here+other+estimate)))
-    valid = z.And(base,affords)
     prove(label+" settlement",valid,z.And(words(debt,release,got,paid,cash),pay.ok,
           cash+other+kept<=MAX,cash+kept+loss+cost==free+here+realized,
           z.Implies(required,mm<=cash+kept)))
@@ -117,12 +98,10 @@ def trade(project,tag,lines,i):
                    z.Implies(required,locks==other_mm+mm),
                    z.Implies(need,other_im+im<=final+locks+credit))
     prove(label+" final margin guards",valid,result)
-    prove(label+" opens using credit",z.And(valid,need,other_im+im>final+locks),result)
+    prove(label+" opens using credit",z.And(standard,need,other_im+im>final+locks),result)
     if tag==11:
-        # At the mark two reductions add nothing and neither pays.
-        # The cash bound comes from VaultCovers on the touched accounts.
-        prove(label+" reductions without price freshness",z.And(base,
-              z.Not(need),stale==1,paid==0,got==0),result)
+        prove(label+" reductions without price freshness",
+              z.And(reductions,old["stale"+role]==1),result)
     return spec
 
 

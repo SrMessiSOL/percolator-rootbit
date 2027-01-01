@@ -166,7 +166,7 @@ def payout_contract(project, tag, source):
 
 
 def main(old, new, project):
-    from build_port import CURRENT_COMPILER
+    from current_core import CURRENT_COMPILER
     import rb
     compiler = Path(os.environ["ROOTBIT_HOME"]).resolve()
     require(compiler in Path(rb.__file__).resolve().parents, "compiler import")

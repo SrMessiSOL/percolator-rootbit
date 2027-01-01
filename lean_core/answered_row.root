@@ -1,0 +1,53 @@
+# The cursor counts positive orders before this wire record. An empty
+# record skips both the request and the answer, even at cursor eight.
+program answered_row
+input offered:u64 requested:u64 buys:u8 only_reduce:u8 limit:u64 quoted_size:u64 quoted_price:u64 opposing:u64 mark:u64 status:u8
+account balances mut owned cursor:u64 request_at:u64 quote_at:u64 quantity:u64 price:u64 direction:u64 buyer_only:u64 seller_only:u64
+
+ensures balances.cursor <= offered
+ensures balances.request_at + 48 <= 400
+ensures balances.quote_at + 16 <= 144
+ensures balances.quantity <= requested
+ensures balances.price <= 1000000000000
+ensures balances.buyer_only + balances.seller_only <= 1
+
+require offered <= 8
+require balances.cursor <= offered
+balances.request_at = 0
+balances.quote_at = 0
+balances.quantity = 0
+balances.price = 0
+balances.direction = 0
+balances.buyer_only = 0
+balances.seller_only = 0
+if requested != 0
+    require balances.cursor < offered
+    require limit != 0
+    require mark > 0
+    require status <= 1
+    require quoted_size > 0
+    require quoted_size <= requested
+    require quoted_price > 0
+    require quoted_price <= 1000000000000
+    if only_reduce != 0
+        require quoted_size <= opposing
+    end
+    if buys != 0
+        require quoted_price <= limit
+        balances.direction = 1
+        if only_reduce != 0
+            balances.buyer_only = 1
+        end
+    else
+        require limit <= quoted_price
+        if only_reduce != 0
+            balances.seller_only = 1
+        end
+    end
+    balances.request_at = 16 + balances.cursor * 48
+    balances.quote_at = 16 + balances.cursor * 16
+    balances.quantity = quoted_size
+    balances.price = quoted_price
+    balances.cursor = balances.cursor + 1
+end
+accept

@@ -1,0 +1,24 @@
+# A ready taker needs no contribution from unpaid gains.
+program takeover_path_carry
+input originalIm:u64 newMm:u64 newIm:u64 fee:u64
+account balances mut owned free:u64 locked:u64 initial:u64
+
+ensures balances.free + balances.locked == old(balances.free) + old(balances.locked) + fee
+ensures balances.locked == old(balances.locked) + newMm
+ensures balances.initial <= balances.free + balances.locked
+
+require balances.locked <= balances.initial
+require newMm <= newIm
+require newIm <= originalIm
+require balances.free <= 18446744073709551615 - balances.locked
+let total:u64 = balances.free + balances.locked
+require balances.initial <= 18446744073709551615 - originalIm
+let need:u64 = balances.initial + originalIm
+require need <= total
+require total <= 18446744073709551615 - fee
+let available:u64 = balances.free + fee
+prove safe(available - newMm) == 1
+balances.free = available - newMm
+balances.locked = balances.locked + newMm
+balances.initial = balances.initial + newIm
+accept

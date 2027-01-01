@@ -1,0 +1,35 @@
+# Only the unique nonzero wire word reaches this step.
+program takeover_path_piece
+input asked:u64 held:u64 smallest:u64 enough:u64
+account balances mut owned flags:u64 quantity:u64
+
+ensures balances.quantity > 0
+ensures balances.quantity <= held
+ensures balances.flags == old(balances.flags) + 1
+
+require balances.flags <= 1048576
+require smallest > 0
+require asked > 0
+require held > 0
+var needed:u64 = enough
+if needed < smallest
+    needed = smallest
+end
+if needed >= held
+    needed = held
+else
+    let left:u64 = held - needed
+    if left <= smallest
+        needed = held
+    end
+end
+balances.quantity = needed
+if asked < needed
+    balances.quantity = asked
+    require smallest <= asked
+    let rest:u64 = held - asked
+    require smallest <= rest
+    require smallest <= rest - smallest
+end
+balances.flags = balances.flags + 1
+accept

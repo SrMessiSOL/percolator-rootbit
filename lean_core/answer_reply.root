@@ -1,7 +1,7 @@
-# Owner invocation and the post-call prefix. A resize is allowed
-# if both length views agree and the complete answer area remains.
+# The owner selected the callee before invocation. TradeOp23 checks the
+# post-call prefix and both lengths, independently of a new owner.
 program answer_reply
-input code:u64 previous:u64 program_key:pubkey writer_owner:pubkey info_len:u64
+input code:u64 previous:u64 info_len:u64
 account balances mut owned header:u64 echo:u64 rent:u64 length:u64
 
 ensures balances.length >= 144
@@ -10,7 +10,6 @@ ensures balances.header == 1413829197
 ensures balances.echo != previous
 ensures balances.rent > 0
 require code == 0
-require program_key == writer_owner
 require balances.length == info_len
 require balances.length >= 144
 require balances.rent > 0

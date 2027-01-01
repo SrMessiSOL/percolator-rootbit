@@ -1,0 +1,26 @@
+# Tallied.entry and Tallied.between. The accumulator stores the lesser
+# of the unbounded natural tally and the largest possible guarantee.
+program booked_tally
+input initial:u64 charge:u64
+account balances mut owned spent:u64 remaining:u64
+
+ensures balances.spent >= old(balances.spent)
+ensures balances.remaining <= initial
+ensures balances.remaining <= old(balances.remaining)
+ensures balances.remaining + balances.spent >= initial
+
+if balances.spent >= initial
+    require balances.remaining == 0
+else
+    require balances.remaining == initial - balances.spent
+end
+if charge > 18446744073709551615 - balances.spent
+    balances.spent = 18446744073709551615
+else
+    balances.spent = balances.spent + charge
+end
+balances.remaining = 0
+if balances.spent < initial
+    balances.remaining = initial - balances.spent
+end
+accept

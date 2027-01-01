@@ -1,0 +1,18 @@
+# Ready has paid both losses. The joint payout and what is still
+# countable together fit in the paying pots. Credit never leaves a pot.
+program trade_path_credit
+input credit_t:u64 credit_m:u64 estimate_t:u64 estimate_m:u64 paid_t:u64 paid_m:u64
+account balances mut owned pots:u64 available_t:u64 available_m:u64
+ensures balances.available_t >= old(balances.available_t) + estimate_t
+ensures balances.available_m >= old(balances.available_m) + estimate_m
+ensures balances.pots >= credit_t + credit_m
+balances.pots = balances.pots - paid_t
+balances.pots = balances.pots - paid_m
+require balances.pots >= credit_t + credit_m
+let total_t:u64 = paid_t + credit_t
+let total_m:u64 = paid_m + credit_m
+require total_t >= estimate_t
+require total_m >= estimate_m
+balances.available_t = balances.available_t + total_t
+balances.available_m = balances.available_m + total_m
+accept

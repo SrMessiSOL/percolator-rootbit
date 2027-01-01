@@ -16,7 +16,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent/"tools")]
-from build_port import CANDIDATE, CURRENT_COMPILER
+from build_port import CANDIDATE
 from generated_policy import plan
 from port_cli import clean, records, require
 from port_link import build, register_options
@@ -25,7 +25,9 @@ from project_candidate import derive
 
 UPSTREAM = "be20f92b596b5ed8779714cc9aa4f4eb62838234"
 CORE_DIGEST = "1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca"
-ROOTBIT_DIGEST = "07b91d6304a0eb95c2764bdcc126e78deafcdccbee8820cba9b27338e28fce7e"
+CURRENT_COMPILER = "98027cd7f126e0b5679b0c55be0d78e8b8b9a086"
+ROOTBIT_DIGEST = "2c58ea740002116d91e34e57f17c52fb7e25d2eaeaa775974c60fc9397b6a6dc"
+STANDARD_DIGEST = "07b91d6304a0eb95c2764bdcc126e78deafcdccbee8820cba9b27338e28fce7e"
 TAGS = [0, 2, *range(4,18), 19, *range(21,28)]
 ALIASES = (
     ("crossMarginBacked","insured"), ("bankruptcyBacked","buffered"),
@@ -38,6 +40,8 @@ ALIASES = (
 def verify_image(meta, image):
     require(meta["elf_sha256"] == sha256(image).hexdigest() == ROOTBIT_DIGEST,
             "unexpected linked program")
+    require(meta.get("owner_reply") == {"23":["matcher_program","context"]} and
+            meta.get("standard_sha256") == STANDARD_DIGEST, "unexpected reply policy")
 
 
 def normalize(text):
@@ -142,7 +146,16 @@ def main(base, previous, upstream, out):
         require(changed == [7, 12, 25], "unexpected changes relative to the previous Core")
         routes, options = plan(inventory,sources)
         options.update(register_options())
+        ordinary, standard = build(inventory,sources,routes,options)
+        require(standard["elf_sha256"] == sha256(ordinary).hexdigest() == STANDARD_DIGEST,
+                "default owner policy changed")
+        # The matcher supplies untrusted bytes. Only this generated route
+        # accepts a reply without a second owner assertion on its context.
+        matcher = sources[inventory["selectors"][23]["output"]]
+        options["owner_replies"] = {matcher: ("matcher_program","context")}
         image, meta = build(inventory,sources,routes,options)
+        meta.update(owner_reply={"23":["matcher_program","context"]},
+                    standard_sha256=STANDARD_DIGEST)
         require(meta["complete"] and meta["generated"]==TAGS and not meta["manual"], "strict build")
         verify_image(meta, image)
         meta.update(reference=UPSTREAM, compiler=CURRENT_COMPILER, optimization=register_options(),

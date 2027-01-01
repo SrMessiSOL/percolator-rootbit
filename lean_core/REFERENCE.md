@@ -15,10 +15,12 @@ and regression controls. The reference for current behavior is always be20f92.
 | Input | Identity |
 |---|---|
 | [Core program, audit and examples](https://github.com/aeyakovenko/percolator-lean/tree/be20f92b596b5ed8779714cc9aa4f4eb62838234) | `be20f92b596b5ed8779714cc9aa4f4eb62838234` |
-| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47) | `a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47` |
+| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/98027cd7f126e0b5679b0c55be0d78e8b8b9a086) | `98027cd7f126e0b5679b0c55be0d78e8b8b9a086` |
 | Lean 4.36.0, lean-svm | `7f545795dafe1424c436162726da5c09634775c0` |
 | Lean Core from the upstream manifest, SHA-256 | `1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca` |
-| Rootbit Core, SHA-256 | `07b91d6304a0eb95c2764bdcc126e78deafcdccbee8820cba9b27338e28fce7e` |
+| Rootbit Core, SHA-256 | `2c58ea740002116d91e34e57f17c52fb7e25d2eaeaa775974c60fc9397b6a6dc` |
+
+The default policy must also reproduce `07b91d6304a0eb95c2764bdcc126e78deafcdccbee8820cba9b27338e28fce7e` on the identical sources. Both compiler cases run in Actions. Historical projects retain their own compiler pins.
 
 ## Rootbit contracts and the generated handlers
 
@@ -134,6 +136,12 @@ every modeled input in scope. Each proof requires a satisfiable domain.
 * [Premium owed](current_premium.py) uses the clipped difference between the old and new timestamps to extend the incoming funding allowance by at most the configured cap times the newly counted slots. It checks the exact debt bound, the retained timestamp and a reset on empty markets for 11 and 23. The product and division semantics are the cuts of the premium calculation.
 * [Record lamports](current_live.py) checks the final clause of Sane on a watched DEX, market or portfolio through construction, normal calls, closes, receipt of rent and cleanup. It assumes the declared runtime and external call frames.
 * [Cached margins](current_market_limits.py) checks both positions at the actual maintenance and initial margin writes after 11, 15 and 23. It uses the incoming heldIn bounds, the residual calculation for the two participants, the post-fill market limits and the specified wide arithmetic. The close and addition split checks the prerequisites of [the count step](current_count_trade.py).
+* [Trading and reducing at the mark](current_trade_path.py) uses both portfolios, the full losses applied to the pool before payment, the resulting credit, the costs and both closing checks. It uses the stated traversal and arithmetic cuts.
+* [Takeovers](current_takeover_path.py) checks the selected piece, flags, carry and settlement branches in both directions. The interpretation of the piece and sufficiency conditions, account traversal and arithmetic cuts remain assumptions.
+* [Answered trades](current_answered.py) checks the matcher request and reply against the selected order, including the default and scoped compiler behavior. The policy is limited to the unique 23 route and the named program and context. Pre-call binding, data lengths and returned contents are still checked. The matcher is subject to the upstream answer premise.
+* [Sane](current_reached.py) checks position shapes at the source writes, shared choices for the four heldIn sums, distinct subsets for vault coverage and record survival. It uses the stated frame, arithmetic and external effects. Operation 13 uses sanity across DEXes. Vault protection uses OnlyItSigns.
+* [Exit](current_exit_path.py) links a survivor or a cleared row to the next action at the same market and slot. The withdrawal argument uses the resolved amount, including the full-balance request.
+* [NoRug](current_booked.py) binds the booked amount to the position and carries the unbounded natural tally for the lock and backing clauses across record steps.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

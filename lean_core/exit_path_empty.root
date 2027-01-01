@@ -1,0 +1,21 @@
+# Exit.MarketOpensAgain. With no contracts a thin close cannot take a positive lock.
+program exit_path_empty
+input missing:u64
+account balances mut owned state:u64 buffer:u64 own:u64 other:u64
+
+ensures balances.own == 0
+ensures balances.other == 0
+ensures balances.buffer <= old(balances.buffer)
+
+require balances.state == 0
+require balances.own == 0
+require balances.other == 0
+if missing > 0
+    if balances.buffer <= missing
+        balances.buffer = 0
+        balances.state = 1
+    else
+        balances.buffer = balances.buffer - missing
+    end
+end
+accept

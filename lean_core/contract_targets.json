@@ -16,6 +16,23 @@
   "answer_request.root": [
     "TradeOp23.AskedOnce"
   ],
+  "answered_context.root": [
+    "TradeOp23.AnsweredTradesWork",
+    "TradeOp23.OnlyGoodAnswers"
+  ],
+  "answered_row.root": [
+    "TradeOp23.AskedOnce",
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "booked_position.root": [
+    "NoRugText.LockStays",
+    "NoRugText.GainsStayBacked"
+  ],
+  "booked_tally.root": [
+    "NoRugText.LockStays",
+    "NoRugText.GainsStayBacked"
+  ],
   "buffer_floor.root": [
     "NoRugText.BankruptcyBufferStays"
   ],
@@ -120,6 +137,26 @@
   "exit_floor.root": [
     "Exit.EverybodyLeavesTheDex",
     "Exit.EverybodyLeavesADeadMarket"
+  ],
+  "exit_path_book.root": [
+    "Exit.OwnExitEver",
+    "Exit.NobodyStuckEver",
+    "Exit.MarketOpensAgain",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_path_claim.root": [
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_path_empty.root": [
+    "Exit.MarketOpensAgain"
+  ],
+  "exit_path_leave.root": [
+    "Exit.EverybodyCanLeave",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
   ],
   "exit_pending.root": [
     "Exit.EverybodyLeavesTheDex",
@@ -510,6 +547,14 @@
   "progress_takeover.root": [
     "Headline.CoveredByGains"
   ],
+  "reached_position.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "reached_subset.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
   "real_dex.root": [
     "Never.EveryRecordNamesARealDex"
   ],
@@ -553,6 +598,15 @@
   ],
   "takeover_move.root": [
     "TakeoverText.OnlyThisPositionMoves"
+  ],
+  "takeover_path_carry.root": [
+    "TakeoverText.Works"
+  ],
+  "takeover_path_flags.root": [
+    "TakeoverText.Works"
+  ],
+  "takeover_path_piece.root": [
+    "TakeoverText.Works"
   ],
   "taker_ready.root": [
     "TakeoverText.Works",
@@ -601,6 +655,21 @@
   "trade_margin.root": [
     "TradeOp11.WhatItDoes",
     "TradeOp23.WhatItDoes"
+  ],
+  "trade_path_credit.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "trade_path_fill.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "trade_path_finish.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork"
   ],
   "trade_split.root": [
     "TradeOp11.WhatItDoes",
