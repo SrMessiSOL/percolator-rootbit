@@ -3,8 +3,8 @@
 Assume Sane rows, Counted beforehand, distinct fixed roles, correct ABI,
 ordered traversal, stable market keys and IDs, correct bounded tail access,
 and unchanged unvisited rows. The matcher preserves all counted data.
-Assume converted closing units fit the respective old position and an
-opening on one side leaves no basis on the other side of that position.
+Use the closing and side-change bounds of current_market_limits. These
+require the incoming heldIn inequalities and exact rounded conversions.
 Check the deltas of rawBasisLong, rawBasisShort and activeLegs. Contract
 open interest is not what Exact.Counted sums. Conversion correctness,
 resolved-market Covered, enumeration of all portfolios, history, loader,
@@ -41,7 +41,7 @@ def finish(tag,lines,i,role):
     lock,basis,gain = z.Ints("lock basis gain")
     check = block(body,{(n if tag==15 else n+9):lock,n+2:basis,n+3:gain})
     prove(f"Exact {tag} finish {role}",words(lock,basis,gain),
-          z.And(check.ok,*check.flags,z.Implies(check[test+4]==1,z.And(basis==0,gain==0))))
+          z.And(check.ok,*check.flags,(check[test+4]==1)==z.And(lock==0,basis==0,gain==0)))
     at += 14
     if tag!=15:
         require(lines[at]==f"store64(tail({role}), {pos} + 88, finishcalc{n+9})",

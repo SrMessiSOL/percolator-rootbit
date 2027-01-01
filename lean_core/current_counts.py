@@ -143,7 +143,7 @@ def visit(project,source,tag):
     active = Fragment(lines[717:721],{7:status})
     body = lines[1398:1609]+lines[1623:start]
     p = Fragment(body,{**inputs,23:active[23]})
-    domain = z.And(valid,words(*inputs.values()),status<=2,
+    domain = z.And(valid,words(*inputs.values()),status<256,
                    z.Implies(missing!=0,side!=0),z.Implies(side!=0,status!=2))
     require(len(p.stale)==1,"close oracle guard")
     prove("12 flags",domain,z.And(active.ok,*p.flags))

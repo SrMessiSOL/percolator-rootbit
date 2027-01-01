@@ -1,0 +1,22 @@
+# Track whether this key has a typed Core record independently of SOL.
+program live_lamports
+input opened:u8 removed:u8 received:u64
+account balances mut owned live:u8 sol:u64
+
+ensures balances.live <= 1
+ensures balances.live <= balances.sol
+require balances.live <= 1
+require balances.live <= balances.sol
+require balances.sol <= 18446744073709551615 - received
+balances.sol = balances.sol + received
+if opened != 0
+    require balances.live == 0
+    require balances.sol > 0
+    balances.live = 1
+end
+if removed != 0
+    require balances.live == 1
+    balances.live = 0
+    balances.sol = 0
+end
+accept

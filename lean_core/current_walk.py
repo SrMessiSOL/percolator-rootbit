@@ -73,7 +73,7 @@ def operation(lines, project):
         "status side mark now last age threshold lock unpaid missing")
     params = {1:side, 7:status, 11:last, 12:age, 18:mark, 159:unpaid, 175:missing,
               182:lock, 193:limit, "walk_slot":now}
-    valid = z.And(words(*params.values()), status <= 2, side <= 2)
+    valid = z.And(words(*params.values()), status < 256, side <= 2)
     young = z.And(mark > 0, now <= last + age)
     thin = z.And(side != 0, missing == 0, unpaid == 0, z.Or(lock == 0, lock < limit),
                  status == 0, young)

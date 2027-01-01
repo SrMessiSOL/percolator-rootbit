@@ -249,6 +249,80 @@ def replay(g,q,tag,now,clock,free,spare,carry,room,oracle):
     return step.free,next_spare,handoff,bound,row
 
 
+def placed(g,slots,flags,dex,count,initial):
+    """Specialize visit to each of the eight logical positions.
+
+    The audit permutation supplies the physical slot of each live rank.
+    No order is required of the physical slots. Unused suffix ranks have
+    no account, lookup or store. Each payload field of the selected slot
+    is the same symbol that enters the economic calculation.
+    """
+    ids,keys,ordered,targets,rents,places = (z.IntVector(name,8) for name in
+        ("wire_id","wire_key","ordered_id","ordered_key","market_rent","place"))
+    layout = g.add(z.And(words(*ids),*(fits(k,32) for k in keys)))
+    prev = Z
+    locations,certs = [],[]
+    for i,r in enumerate(slots):
+        live,j = i<count,places[i]
+        sought,target,rent = ordered[i],targets[i],rents[i]
+        # Ordered with the matching market key at each permuted row.
+        present = g.add(z.Implies(live,z.And(words(prev,sought,rent),fits(target,32),
+            rent>0,sought>prev,0<=j,j<8,
+            *[z.And(z.And(flags[k]!=0,ids[k]==sought)==(j==k),
+                    z.Implies(j==k,keys[k]==target)) for k in range(8)])))
+        values = dict(dex=dex,previous=prev,rent=rent,marker=z.IntVal(1347701581),
+                      linked=dex,sought=sought,target=target)
+        for name,column in (("active",flags),("id",ids),("key",keys)):
+            values.update({str(t):v for t,v in zip(z.IntVector(name,8),column,strict=True)})
+        ok,cursor = at(g.rules,"visit",**values)
+        offset,defn = g.let(z.If(live,cursor["offset"],-96))
+        position = g.infer("ordered visit",[initial,layout,present,defn],z.And(
+            offset==z.If(live,96*j,-96),
+            z.Implies(live,z.And(ok,cursor["previous"]==sought,0<=j,j<8))))
+        g.guards.append(position)
+        locations.append(offset)
+        certs.append(position)
+        prev = sought
+    physical = {name:z.IntVector("input_"+name,8) for name in ("side","units","gain","lock")}
+    for i,r in enumerate(slots):
+        # Sane names just this position. An earlier close leaves the
+        # selected field unchanged by physical()'s sibling store lemma.
+        for name,fields in physical.items():
+            select = lambda off:z.Sum([z.If(off==96*j,x,0) for j,x in enumerate(fields)])
+            same = g.add(z.Implies(i<count,getattr(r,name)==select(96*places[i])))
+            g.infer("economic row read",[certs[i],same],
+                    z.Implies(i<count,select(locations[i])==getattr(r,name)))
+    # The other direction of the permutation. Inactive rows are not
+    # selected. For an active slot exactly one rank supplies its store.
+    for j in range(8):
+        hits = [call.bit(z.And(i<count,places[i]==j)) for i in range(8)]
+        once = g.add(z.Sum(hits)==call.bit(flags[j]!=0))
+        observed = [call.bit(off==96*j) for off in locations]
+        pieces = [g.infer("slot selection",[certs[i]],a==b)
+                  for i,(a,b) in enumerate(zip(hits,observed,strict=True))]
+        g.infer("exactly one physical write",[once,*pieces],
+                z.Sum(observed)==call.bit(flags[j]!=0))
+    return locations
+
+
+def write_columns(g,rows,bounds,locations):
+    # A nonselected slot keeps its three zeros from SumsExact. Select
+    # actual replacement words in physical order, including full erasure.
+    columns,proved = {},[]
+    for j in range(8):
+        values = []
+        for base,name in ((208,"mm"),(216,"im"),(224,"lock")):
+            value = Z
+            for row,offset in zip(rows,locations,strict=True):
+                value = z.If(offset==96*j,getattr(row,name),value)
+            field,definition = g.let(value)
+            columns[str(z.IntVector("column_"+str(base),8)[j])] = field
+            values.append(g.infer("physical column cap",[*bounds,definition],
+                                  z.And(words(field),field<=CAP)))
+        proved.extend(values)
+    return columns,proved
+
+
 def passes(project,rules,tag,cache):
     g = Proof(rules,cache)
     count,capital,vault,now = z.Ints("length_of_list initial_free vault_tokens current_slot")
@@ -294,6 +368,7 @@ def passes(project,rules,tag,cache):
     dex,rent,sol = z.Ints("dex_key portfolio_rent dex_rent")
     initial = g.add(z.And(*(fits(a,1) for a in flags),fits(dex,32),words(rent,sol),
         rent>0,sol>0,count==z.Sum([call.bit(a!=0) for a in flags])))
+    locations = placed(g,slots,flags,dex,count,initial)
     entry,de = g.use("entry",[initial,balance],wire=z.IntVal(tag),dex=dex,link=dex,
         dex_sol=sol,magic=z.IntVal(1480934480),rent=rent,marker=z.IntVal(1330398800),
         length=z.IntVal(904),count=count,capital=capital,**{str(a):a for a in flags})
@@ -338,19 +413,14 @@ def passes(project,rules,tag,cache):
             z.And(words(f,s),f==cash[i+1],s<=i+1 if tag==12 else s<=spare))
         free,spare = f,s
 
-    # The same permutation reorders output fields. The total function
-    # is insensitive to order after each summand has the proved cap.
-    columns = {}
-    for at_offset,k in ((208,"mm"),(216,"im"),(224,"lock")):
-        for i,key in enumerate(z.IntVector("column_"+str(at_offset),8)):
-            columns[str(key)] = z.If(i<count,getattr(rows[i],k),0)
+    columns,caps = write_columns(g,rows,bounds,locations)
     flag = z.Int("old_flag")
     flag_range = g.add(fits(flag,4))
-    g.use("totals",[*bounds,carry,flag_range],**columns,old_bankrupt=flag,spare=spare)
+    g.use("totals",[*caps,carry,flag_range],**columns,old_bankrupt=flag,spare=spare)
     g.known(*g.guards)
     residual = z.Sum([q.reserve for q in legs])
-    end = g.infer("gate and exact remaining money",
-        [balance,debts,prefix,selected,carry,gate_carry],z.And(
+    handoffs = [balance,debts,prefix,selected,carry,gate_carry]
+    g.infer("gate and exact remaining money",handoffs,z.And(
             words(free,gross,residual,vault,debt,first_spare),gross+residual<=vault,vault<MAX,
             debt<=gross if tag==10 else debt>gross,
             free==walk.excess(gross,debt),first_spare==free))
@@ -358,7 +428,7 @@ def passes(project,rules,tag,cache):
         {"balances.key":Z,"tag":z.IntVal(tag),"vault":vault,"residual":residual,"debt":debt,
          "balances.gross":gross,"balances.spare":Z,"balances.remaining":Z},
         {"balances.gross":gross,"balances.spare":first_spare,"balances.remaining":free},
-        None,end,"PortfolioText.OneOfThemWorks through both passes "+str(tag))
+        None,z.And(*handoffs),"PortfolioText.OneOfThemWorks through both passes "+str(tag))
     return spec,dict(checked_steps=g.steps,scalar_definitions=len(g.defs),guards=len(g.guards),
                 shared_settlements=len(legs))
 

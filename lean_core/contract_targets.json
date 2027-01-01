@@ -19,6 +19,10 @@
   "buffer_floor.root": [
     "NoRugText.BankruptcyBufferStays"
   ],
+  "cached_margins.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
   "check_inside.root": [
     "Percolator.CoreChecksInside"
   ],
@@ -202,6 +206,10 @@
   ],
   "listed_selector.root": [
     "Program.OnlyListed"
+  ],
+  "live_lamports.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
   ],
   "lock_floor.root": [
     "NoRugText.LockStays"

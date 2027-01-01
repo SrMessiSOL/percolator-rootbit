@@ -1,6 +1,6 @@
 """Positions.Limits for open interest, raw units, price and active shares.
 
-On a successful visit, preserve the two side bounds, active equality,
+On a successful visit, preserve both cached margin bounds, side bounds, active equality,
 ShareKept, the notional limit and the zero-mark implication. Decode the
 actual sale, takeover, price, close, clear and gains writers. Quantify
 over all integer inputs satisfying the incoming clauses and relevant
@@ -159,6 +159,8 @@ def trade_header(tag,lines):
     change = opened-closed
     prove("Limits both net OI changes "+str(tag),ok,z.And(
           part[217+n]<=long,part[238+n]<=short,
+          z.Implies(part[220+n]>0,part[238+n]==short),
+          z.Implies(part[240+n]>0,part[217+n]==long),
           part[220+n]-part[217+n]==change,part[240+n]-part[238+n]==change,
           (part[69+n]==1)==(opened==0),z.Implies(live==0,opened==0)))
 
@@ -202,16 +204,113 @@ def trade_side(project,tag,lines,short):
     # These linear consequences of exact divisions are proved in
     # arithmetic(). The cross-product rule there handles ShareKept.
     dom = z.And(base,k<=c,h+c<=k+u,r<=k,p.ok,
-                z.Implies(k!=r,take+c<=u+r),
+                z.Implies(k!=r,z.And(take+c<=u+r,take<=h)),
                 z.Implies(z.And(a>0,c!=u),a<=issue))
     out,raw,t,d = p[233+n],p[235+n],p[231+n],p[227+n]
     prove(label+" emitted move",dom,z.And(
           t==z.If(r==k,h,take),d==z.If(z.Or(a==0,c==u),a,issue),
+          t<=h,z.Implies(r==k,t==h),z.Implies(d>0,a>0),
           t<=u,t+c<=u+r,a<=d,out==c-r+a,raw==u-t+d,out<=raw,raw<=RAW,
           z.Implies(c==0,shared(out,raw))))
     return observe(project,"market_limits_fill",4,
           dict(removes=r,adds=a,taken=t,issued=d),dict(oi=c,raw=u),
           dict(oi=out,raw=raw),dom,label+" move")
+
+
+def margin_arithmetic():
+    # Divisions are widened ceilings. For a nonzero denominator d,
+    # q*d <= product+d-1 implies q <= cap whenever product <= cap*d.
+    q,d,product,bound = z.Reals("ceil denominator numerator bound")
+    prove("Sane ceil fits positive denominator",
+          z.And(d>=1,0<=product,product<=bound*d,q*d<=product+d-1),
+          q<bound+1,"QF_NRA")
+    units,c,u,price,held,value,rate = z.Reals("units oi raw price held value rate")
+    prove("Sane contractsUp numerator",
+          z.And(0<=units,units<=u,0<=c,c<=OI,c<=u,u<=RAW),
+          z.And(units*c<=u*c,units*c+u<2**128),"QF_NRA")
+    prove("Sane trade value and share numerators",
+          z.And(0<=held,held<=c,c<=OI,0<=price,c*price<=NOTIONAL*POS,
+                0<=value,value<=NOTIONAL,0<=rate,rate<=10000),
+          z.And(held*price<=NOTIONAL*POS,held*price+POS<2**128,
+                value*rate<=NOTIONAL*10000,value*rate+10000<2**128),"QF_NRA")
+    # A complete reduction removes all of the row even when it
+    # represents no whole contract. A partial one rounds units up.
+    h,k,r,t = z.Reals("old_units held_count reducing take")
+    prove("Sane partial reduction fits this position",
+          z.And(0<=h,0<=k,0<c,c<=u,k*u<=h*c,0<=r,r<k,0<=t,(t-1)*c<r*u),
+          t<h+1,"QF_NRA")
+
+
+def margins(project,tag,lines):
+    for i,field in enumerate(("imBps","mmBps","minMm"),14):
+        require(lines.count(f"let step_read_{i}:u64 = market.{field}")==1,"rates")
+    # Feed both rows from the post-fill side totals. By the pair
+    # residual lemma in current_count_trade these are heldIn bounds,
+    # not equality between a row's raw basis and the market total.
+    oi = 233+FILL[tag][1]
+    start = {11:403,15:542,23:432}[tag]
+    first = {11:0,15:135,23:29}[tag]
+    cap = 2**57
+    outputs = []
+    contracts = []
+    for i in range(2):
+        n,b = first+40*i,start+5*i
+        label = f"Sane cached margins {tag} row {i}"
+        code = chunk(lines,b+2,10)+chunk(lines,420+n,126)
+        cuts = [
+            (b+2,f"calc{423+n}",f"calc{424+n}","converted"),
+            (428+n,"step_read_13","1000000","value_cut"),
+            (430+n,"step_read_15","10000","maintenance_cut"),
+            (430+n,"step_read_14","10000","initial_cut")]
+        for a,y,d,name in cuts:
+            expr = f"(u128(calc{a}) * u128({y}) + u128({d} - 1)) / u128({d})"
+            code = occurrence(code,expr,"u128("+name+")")
+        l,s,lc,lu,sc,su = z.Ints("row_long row_short oi_l raw_l oi_s raw_s")
+        env = {b:l,b+1:s,oi:lc,oi+2:lu,oi+20:sc,oi+22:su}
+        env.update({"step_read_"+str(j):z.Int("field_"+str(j)) for j in (0,3,13,14,15,16)})
+        env.update({name:z.Int(name) for *_,name in cuts})
+        p = scalar(code,env)
+        c,u = z.If(l!=0,lc,sc),z.If(l!=0,lu,su)
+        minimum = env["step_read_16"]
+        bounds = z.And(words(*env.values()),lc<=lu,sc<=su,lc<=OI,sc<=OI,lu<=RAW,su<=RAW,
+            l<=lu,s<=su,z.Or(l==0,s==0),minimum>0,minimum<=NOTIONAL,
+            env["step_read_15"]<=env["step_read_14"],env["step_read_14"]<=10000,
+            env["converted"]<=c,env["value_cut"]<=NOTIONAL,
+            env["maintenance_cut"]<=NOTIONAL,env["initial_cut"]<=NOTIONAL)
+        mm,im = p[443+n],p[453+n]
+        held = p[428+n]
+        cushion = z.If(u<=c,0,(held+1999999)/2000000)
+        def cached(share):
+            return z.If(l+s==0,0,high(minimum,share+cushion))
+        prove(label+" selector",bounds,z.And(*p.flags,p[b+2]==l+s,p[423+n]==c,p[424+n]==u,
+              l+s<=u,held==z.If(u<=c,l+s,env["converted"]),held<=c))
+        prove(label+" ceilings",bounds,z.And(p.ok,*p.stale,
+              mm==cached(env["maintenance_cut"]),im==cached(env["initial_cut"]),
+              mm<=cap,im<=cap))
+        contracts.append(observe(project,"cached_margins",2,
+            dict(units=l+s,minimum=minimum,cushion=cushion,
+                 maintenance=env["maintenance_cut"],initial=env["initial_cut"]),
+            {},dict(mm=mm,im=im),bounds,label))
+        outputs.extend([443+n,453+n])
+    if tag==11:
+        stores = outputs
+    else:
+        switch,head = (186,652) if tag==15 else (48,546)
+        stores = [head,head+1,head+16,head+17]
+        values = z.IntVector("cached",4)
+        direction = z.Int("direction")
+        p = scalar(chunk(lines,head,12)+chunk(lines,head+16,12),
+                   {switch:direction,**dict(zip(outputs,values,strict=True))})
+        prove("Sane rotated cached margins "+str(tag),
+              z.And(words(direction,*values),*(v<=cap for v in values)),
+              z.And(p.ok,*(p[k]==z.If(direction==1,values[i],values[(i+2)%4])
+                           for i,k in enumerate(stores))))
+    for i,role in enumerate(("taker","loser") if tag==15 else ("bid","ask")):
+        for j,off in enumerate((72,80)):
+            prefix = f"store64(tail({role}), step_tail_{i} + {off}, "
+            require([s for s in lines if s.startswith(prefix)]==
+                    [prefix+f"calc{stores[2*i+j]})"],"Sane cached margin stores")
+    return contracts
 
 
 def cap(tag,lines):
@@ -369,6 +468,7 @@ def verify(project,history):
           z.If(direction==0,0,1)<=legs,z.Implies(direction==0,units==0)),
           z.Implies(mark==0,z.And(direction==0,units==0,gain==0)))
     arithmetic()
+    margin_arithmetic()
     initialize(sources[2])
     contracts = [price(project,sources[4]),liquidation(project,sources[12])]
     clear(sources[13])
@@ -379,6 +479,7 @@ def verify(project,history):
         lines = [s.strip().replace("step_fn2_calc","calc") for s in sources[tag].splitlines()]
         trade_header(tag,lines)
         cap(tag,lines)
+        contracts.extend(margins(project,tag,lines))
         for short in (0,1):
             contracts.append(trade_side(project,tag,lines,short))
     return dict(targets=["Headline.KeepsSane","Headline.StaysSane"],scope=__doc__,

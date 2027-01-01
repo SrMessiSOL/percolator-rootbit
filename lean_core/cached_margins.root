@@ -1,0 +1,25 @@
+# Sane's two bounds on a live row. Contract units include any
+# nonzero raw balance that rounds down to zero whole contracts.
+program cached_margins
+input units:u64 minimum:u64 cushion:u64 maintenance:u64 initial:u64
+account balances mut owned mm:u64 im:u64
+
+ensures balances.mm <= 144115188075855872
+ensures balances.im <= 144115188075855872
+require minimum <= 100000000000000000
+require maintenance <= 100000000000000000
+require initial <= 100000000000000000
+require cushion <= 5000000
+balances.mm = 0
+balances.im = 0
+if units != 0
+    balances.mm = maintenance + cushion
+    balances.im = initial + cushion
+    if balances.mm < minimum
+        balances.mm = minimum
+    end
+    if balances.im < minimum
+        balances.im = minimum
+    end
+end
+accept
