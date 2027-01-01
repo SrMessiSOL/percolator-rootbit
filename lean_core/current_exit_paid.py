@@ -19,28 +19,31 @@ def market(project,refs):
     c,d,resolve = relation(project,"exit_release",refs)
     initial,removed,added,tail = z.Ints("first_due prefix_kept prefix_now suffix_kept")
     head = a["balances.gain"]
-    # The untouched suffix excludes this holder. Its gains and the
-    # prefix are disjoint sums, so the market equations do not assume
-    # that processing one holder can use later losses as headroom.
-    base = z.And(words(initial),added==0,removed==0,initial==tail)
-    prove("Exit empty booking prefix",base,z.And(initial==tail+removed,initial==tail+added))
-    step = z.And(book,words(initial),removed>=0,added>=0,tail>=0,
-                 initial==tail+head+removed,a["balances.owed"]==tail+head+added)
+    # Sane bounds the sum of gainKept. Counted is exact for units and
+    # active legs only. Keep any excess in both versions of the book.
+    surplus = z.Int("surplus")
+    rest = surplus+tail
+    base = z.And(words(initial),added==0,removed==0,tail>=0,surplus>=0,initial==rest)
+    prove("Exit empty booking prefix",base,z.And(initial==rest+removed,initial==rest+added))
+    step = z.And(book,words(initial),removed>=0,added>=0,tail>=0,surplus>=0,
+                 initial==rest+head+removed,a["balances.owed"]==rest+head+added)
     prove("Exit booking prefix over native writes",step,z.And(
-        initial==tail+(removed+head),b["owed"]==tail+(added+b["gain"]),
+        initial==rest+(removed+head),b["owed"]==rest+(added+b["gain"]),
         b["owed"]+b["pending"]<=MAX,b["pending"]==a["balances.pending"]-a["rise"],
         b["gain"]==z.If(head+a["rise"]>=a["fall"],head+a["rise"]-a["fall"],0)))
     complete = z.And(step,tail==0,b["pending"]==0)
     # Wind-down does not pay these gains. Clearing frees only locks.
-    # Resolution sees the total of all pending gains, including a
-    # zero total if the holder list was empty.
+    # An empty holder list leaves the original denominator untouched.
     for name,pre,gains,kept,post in (("empty",z.And(base,tail==0),added,removed,initial),
             ("last",complete,added+b["gain"],removed+head,b["owed"])):
         final = z.And(pre,resolve,c["balances.gains"]==post)
         owed = initial+gains-kept
         prove("Exit owedThen and ratio "+name,final,z.And(
               d["status"]==2,d["denominator"]==owed,d["numerator"]<=owed,
-              least(c["starting_pool"],owed)<=d["numerator"],d["gains"]==gains))
+              least(c["starting_pool"],owed)<=d["numerator"],d["gains"]==surplus+gains))
+    prove("Exit empty holders permit positive residual debt",z.And(
+          base,tail==0,initial>0,resolve,c["balances.gains"]==initial),
+          z.And(d["denominator"]==initial,d["gains"]==surplus))
 
 
 def holder(project,refs):

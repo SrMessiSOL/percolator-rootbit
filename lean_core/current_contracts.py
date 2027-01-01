@@ -175,7 +175,7 @@ def collect(project, lean):
     import current_booked, current_exit_path
     import current_route
     import current_exit_paid
-    import current_sane_link, current_exit_link
+    import current_offer_limits, current_sane_link, current_exit_link
     import current_offer_state, current_sane_history, current_exit_history
     import current_release, current_lock, current_walk_call, current_offer_call, current_headers
     import current_withdraw, current_growth, current_leavers, current_tallied
@@ -265,6 +265,7 @@ def collect(project, lean):
     checks_to_run.extend([(current_offer_state,(project,history)), (current_sane_history,(project,history)),
                           (current_exit_history,(project,history))])
     checks_to_run.extend([(current_sane_link,(project,history)), (current_exit_link,(project,history))])
+    checks_to_run.append((current_offer_limits,(project,history)))
     for module,args in checks_to_run:
         label = module.__name__
         try:

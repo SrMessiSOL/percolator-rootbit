@@ -96,7 +96,7 @@ class Native:
             r = source["current_records"]["selectors"][key]
             require(r["source_sha256"]==self.hashes[key],"changed record "+key)
             use("current_records",r["contract"])
-        for label in ("walk_call","walk_total","release","exit_route","exit_path",
+        for label in ("lifetime","walk_call","walk_total","release","exit_route","exit_path",
                       "exit_paid","leavers"):
             r = report(label)
             for c in r["contracts"]:
@@ -192,7 +192,7 @@ def instruction(tag,pid,clock,*,dex=None,p=None,m=None,markets=(),position=None,
     return Attempt(pid,clock,data,metas,sg)
 
 
-def constructor(label,d,domain,selected,guard):
+def constructor(label,d,domain,selected,guard,changes):
     """One list constructor. Never use the guard as an extra premise.
 
     The head comes from a particular native call below. The tail is an
@@ -208,7 +208,11 @@ def constructor(label,d,domain,selected,guard):
     else:
         shape = z.And(keys(d.pid,*d.sg),words(d.slot),
                       *(fits(val(x),1) for x in d.data))
-    prove("Exit "+label+" constructed attempt",z.And(domain,selected),z.And(shape,guard))
+    disjoint = z.And(*(z.Or(k!=h,off!=other)
+                       for j,(k,off,_,_) in enumerate(changes)
+                       for h,other,_,_ in changes[:j]))
+    prove("Exit "+label+" constructed attempt",z.And(domain,selected),
+          z.And(shape,guard,disjoint))
     # Project an arbitrary column of the trace. Appending at length n
     # stores the very instruction just checked. Base length is zero.
     n,i = z.Ints("length previous_index")
@@ -218,6 +222,13 @@ def constructor(label,d,domain,selected,guard):
     fields.append(len(d.metas))
     for key,writable in d.metas:
         fields.extend((key,int(writable)))
+    # For each changed record lane append both endpoints of this
+    # specific operation. Offset -1 denotes lamports. The trace
+    # boundary at length n is the state supplying the next invocation.
+    require(changes,"missing state change")
+    for key,offset,before,after in changes:
+        require(any(w and z.eq(k,key) for k,w in d.metas),"write without writable meta")
+        fields.extend((key,offset,before,after))
     conditions = []
     for j,value in enumerate(fields):
         x = val(value)
@@ -228,6 +239,31 @@ def constructor(label,d,domain,selected,guard):
            z.Implies(z.Not(selected),z.And(updated[i]==table[i],length==n))])
     prove("Exit "+label+" extends actual call list",z.And(n>=0,i>=0),
           z.And(*conditions),"QF_AUFLIA")
+    # One arbitrary observed key and lane. Append the exact native
+    # writes above, retain bystander accounts, and advance only
+    # for a submitted instruction. No fresh next-state input is used.
+    watch,lane = z.Ints("account_key offset")
+    snapshots = z.Array("state_at_boundary",z.IntSort(),z.IntSort())
+    start = snapshots[n]
+    end = start
+    reads = []
+    observed = []
+    for key,offset,before,after in changes:
+        hit = z.And(key==watch,lane==offset)
+        observed.append(hit)
+        reads.append(z.Implies(hit,start==before))
+        end = z.If(hit,after,end)
+    updated = z.If(selected,z.Store(snapshots,n+1,end),snapshots)
+    outside = z.And(*(watch!=k for k,w in d.metas if w))
+    prove("Exit "+label+" same boundary for the next head",
+        z.And(n>=0,0<=i,i<=n,z.Or(outside,*observed),*reads,
+              z.Implies(selected,disjoint)),z.And(
+            updated[i]==snapshots[i],updated[n]==start,
+            updated[length]==z.If(selected,end,start),
+            z.Implies(outside,updated[length]==start),
+            *(z.Implies(z.And(watch==k,lane==off),z.And(updated[n]==v,
+                  updated[length]==z.If(selected,new,v)))
+              for k,off,v,new in changes)),"QF_AUFLIA")
 
 
 def indexed_history():
@@ -289,10 +325,14 @@ def prefixes():
     # and exactly 'added' outstanding. Specialize this induction to
     # the requested market, or to each member of the DEX market list.
     old,kept,added,left,due,raw,n = z.Ints("old kept added left due raw legs")
+    # ExactCounts excludes the gain column. Only the Sane inequality
+    # is available for it, even when every occupied row is listed.
+    surplus = z.Int("unassigned")
     def inv(kept,added,left,due,raw,n):
-        return z.And(kept>=0,added>=0,left>=0,raw>=0,n>=0,
-                     kept+left==old,due==left+added)
-    prove("Exit empty holder prefix",words(old,raw,n),inv(0,0,old,old,raw,n))
+        return z.And(kept>=0,added>=0,left>=0,raw>=0,n>=0,surplus>=0,
+                     surplus+kept+left==old,due==surplus+left+added)
+    prove("Exit empty holder prefix",z.And(words(old,raw,n),0<=left,left<=old,
+          surplus==old-left),inv(0,0,left,old,raw,n))
     before,after,u = z.Ints("before after units")
     occupied = z.Bool("holds_market")
     head = z.And(words(before,after,u),z.Implies(z.Not(occupied),
@@ -306,7 +346,9 @@ def prefixes():
     # remains outside the list. No position implies no summand.
     done = inv(kept,added,0,due,0,0)
     prove("Exit no units at resolution and exact owedThen",done,
-          z.And(kept==old,due==old+added-kept,due==added))
+          z.And(kept<=old,due==old+added-kept,due==added+surplus))
+    prove("Exit no holders and arbitrary initial gains",z.And(words(old),surplus==old),
+          inv(0,0,0,old,0,0))
     # Count the two unsigned segments separately. Signed withdrawal
     # instructions do not consume this budget. One sorted walk covers
     # all markets of a holder. Targets can be absent in a DEX row.
@@ -341,6 +383,35 @@ def ordering(native):
           z.And(0<=rank(left),rank(left)<size,size<=8))
     prove("Exit injective ordered rank",z.And(membership,hit(left),hit(right),left<right),
           rank(left)<rank(right))
+    # Construct the actual account tuple, retaining each physical slot's
+    # key. The Sane identifiers are positive and pairwise distinct on
+    # occupied slots. An injection into exactly size bins is onto: each
+    # row contributes once, and no bin can have two contributions.
+    names = z.IntVector("physical_market",8)
+    present = [a!=0 for a in flags]
+    ranks = [rank(n) for n in ids]
+    at = lambda i,j:z.And(present[i],ranks[i]==j)
+    books = [z.Sum([z.If(at(i,j),names[i],0) for i in range(8)]) for j in range(8)]
+    active = z.Bool("active")
+    r = z.Int("rank")
+    prove("Exit each active physical row contributes exactly once",
+          z.Implies(active,z.And(r>=0,r<8)),
+          z.Sum([bit(z.And(active,r==i)) for i in range(8)])==bit(active))
+    hits = z.BoolVector("at_rank",8)
+    only = z.And(*(z.Not(z.And(hits[i],hits[j])) for i in range(8) for j in range(i)))
+    occupied = z.Sum([bit(h) for h in hits])
+    prove("Exit one row per bin from distinct ranks",only,occupied<=1)
+    bins = z.IntVector("population",8)
+    length = z.Int("length")
+    counts = z.And(0<=length,length<=8,z.Sum(bins)==length,
+        *(z.And(0<=b,b<=bit(j<length)) for j,b in enumerate(bins)))
+    prove("Exit no missing rank in the wire suffix",counts,
+          z.And(*(b==bit(j<length) for j,b in enumerate(bins))))
+    # At an arbitrary rank use the very same weighted selection as books.
+    selected = z.Sum([z.If(h,n,0) for h,n in zip(hits,names)])
+    prove("Exit inverse rank selects the physical market key",
+          z.And(keys(*names),occupied==1),z.And(keys(selected),
+          *(z.Implies(h,selected==n) for h,n in zip(hits,names))))
     # A finite injection between sets of equal cardinality covers all
     # ranks. Check the actual rootbit visit at an arbitrary selected rank.
     dex,p,m,j,prior,rent = z.Ints("dex portfolio market index previous rent")
@@ -357,6 +428,11 @@ def ordering(native):
           z.And(valid,0<=sibling,sibling<8,sibling!=j,words(payload,new)),z.And(
           z.Or(cursor.offset+96<=96*sibling,96*(sibling+1)<=cursor.offset),
           z.If(cursor.offset==96*sibling,new,payload)==payload))
+    sane = z.And(keys(*names),words(*ids),*(fits(a,1) for a in flags),
+          *(z.Implies(present[i],ids[i]>0) for i in range(8)),
+          *(z.Implies(z.And(present[i],present[j]),ids[i]!=ids[j])
+            for i in range(8) for j in range(i)))
+    return books,[bit(b) for b in present],sane
 
 
 def walk(native):
@@ -375,11 +451,15 @@ def walk(native):
     # portfolio. The order of the suffix comes from ordering(), not
     # the physical order of the positions. One tag consumes one slot.
     pid,slot,dex,rent,funds,capital = z.Ints("pid slot dex rent funds capital")
-    books = z.IntVector("ranked_key",8)
-    flags = z.IntVector("used",8)
+    books,flags,ordered = ordering(native)
     size = z.Sum(flags)
-    ready = z.And(dom,keys(pid,dex,*books),words(slot,rent,funds,capital),
-        rent>0,funds>0,*(z.Or(b==0,b==1) for b in flags))
+    # The same natural sums feed the gate and the final free balance
+    # of current_walk_call.accounting. Empty suffix rows add zero.
+    charges,credits,gaps = (z.IntVector(v,8) for v in ("charge","credit","gap"))
+    ready = z.And(dom,keys(pid,dex),words(slot,rent,funds,capital),
+        rent>0,funds>0,ordered,words(*charges,*credits,*gaps),
+        gross==capital+z.Sum(credits),debt==z.Sum(charges),
+        *(z.Implies(size<=i,charges[i]+credits[i]+gaps[i]==0) for i in range(8)))
     args = dict(tag=pick.walk,opcode=pick.walk,exchange=dex,linked=dex,
         dex_rent=funds,dex_marker=1480934480,rent=rent,marker=PFLO,size_bytes=904,
         count=size,**{"a"+str(i):x for i,x in enumerate(flags)})
@@ -387,12 +467,17 @@ def walk(native):
                     free=0,debt=0,spare=0,previous=0))
     prove("Exit initialized at the same portfolio",ready,z.And(entry.admit,
           entry.free==capital,entry.debt==0,entry.spare==0,entry.previous==0,size<=8))
+    cash = excess(visit.remaining,z.Sum(gaps))
+    prove("Exit empty walk is 10 and makes no change",z.And(ready,size==0),
+          z.And(pick.walk==10,cash==capital))
     for tag in (10,12):
-        for count in range(9):
+        for count in range(int(tag==12),9):
             d = instruction(tag,pid,slot,dex=dex,p=p,markets=books[:count])
             constructor("Unsigned walk "+str(tag)+" rows "+str(count),d,
                 z.And(ready,size==count),pick.walk==tag,
-                z.And(entry.admit,pick.admit,visit.admit,gate.admit))
+                z.And(entry.admit,pick.admit,visit.admit,gate.admit,
+                      cash==excess(excess(gross,debt),z.Sum(gaps))),
+                [(p,104,capital,cash)])
     prove("Exit constructed walk total including unbounded debt",dom,z.And(
         pick.admit,visit.admit,gate.admit,pick.walk==z.If(debt<=gross,10,12),
         visit.remaining==excess(gross,debt),gate.spare==visit.remaining))
@@ -401,23 +486,24 @@ def walk(native):
     # raw arithmetic cut is the same as in the two-pass source proof.
     g,earlier,later,old,rise,fall,lock,initial,pending = z.Ints(
         "gain earlier untouched removed rise fall lock initial tail_rises")
-    owed = earlier+g+later
+    surplus = z.Int("unassigned")
+    owed = surplus+earlier+g+later
     prefix = z.And(keys(p),words(initial,g,rise,fall,lock,owed),
-        earlier>=0,later>=0,old>=0,initial==old+g+later)
+        earlier>=0,later>=0,old>=0,surplus>=0,initial==surplus+old+g+later)
     b = native("walk_call_book",p,dict(rise=rise,fall=fall),
         dict(gain=g,owed=owed,lock=lock,due=0,used=0))
     credit = least(rise,MAX-owed)
     loss = excess(fall,g+credit)
     prove("Exit holder replaces exactly one contribution even on cap",prefix,z.And(
-        b.admit,b.owed==earlier+b.gain+later,b.used+b.due==loss,
-        b.lock+b.used==lock,b.gain<=b.owed,initial==old+g+later))
+        b.admit,b.owed==surplus+earlier+b.gain+later,b.used+b.due==loss,
+        b.lock+b.used==lock,b.gain<=b.owed,initial==surplus+old+g+later))
     uncut = z.And(prefix,pending>=0,owed+rise+pending<=MAX)
     full = native("exit_pending",p,dict(rise=rise,fall=fall),
         dict(gain=g,owed=owed,pending=rise+pending))
     prove("Exit optional NoGainCut advances at the same native write",uncut,z.And(
         full.admit,b.gain==full.gain,b.owed==full.owed,b.gain==excess(g+rise,fall),
         full.pending==pending,b.owed+pending<=MAX))
-    # At the end the removed sum is the initial ExactCounts total.
+    # Only the suffix disappears. The excess remains part of owedThen.
     prove("Exit owedThen includes the full suffix and no other holder",
           z.And(uncut,later==0),b.owed==initial+earlier+b.gain-(old+g))
 
@@ -498,11 +584,33 @@ def row(project,native):
          (route.claim==17)==(pending>0),route.wire==z.If(pending>0,17+256*slot,0)))
     pid,clock = z.Ints("pid clock")
     constructor("Unsigned clear",instruction(13,pid,clock,p=p,m=m),
-        z.And(pre,keys(pid),words(clock)),clear,z.And(written.admit,route.admit,a.admit))
+        z.And(pre,keys(pid),words(clock)),clear,z.And(written.admit,route.admit,a.admit),
+        [(p,104,capital,a.capital),(p,112,locked,a.total),(m,352,legs,a.legs),
+         (p,136+96*slot+48,remaining,a.units),(p,136+96*slot+88,written.lock,a.locked)])
     return observe(project,"exit_history_row",5,dict(slot=slot),
         dict(cash=capital,locked=locked,stake=written.lock,units=remaining,gain=written.unpaid),
         dict(cash=cash,locked=locks,stake=new_stake,units=new_units,gain=pending,
              clear=route.clear,wire=route.wire),pre,"Exit ordered walk to clear to claim")
+
+
+def dated(native):
+    # Strengthen the same lifetime induction with the upper date bound
+    # needed by Exit. A fresh allocation restarts at active. The only
+    # transitions to winding are the dated stores of 12 and 14, as
+    # checked in current_lifetime.transition and current_walk.
+    m,first,t,now,s,w,n = z.Ints("market first slot now stage since next_stage")
+    def valid(stage,since,slot):
+        return z.And(first<=slot,stage<=2,
+            z.Implies(stage==1,z.And(first<=since,since<=slot)),
+            z.Implies(stage==2,first<slot))
+    prove("Exit date at creation or reuse",words(first,w),valid(0,w,first))
+    step = z.And(keys(m),words(first,t,now,s,w,n),t<=now,valid(s,w,t),
+        z.Or(n==s,z.And(s==0,n==1),z.And(s==1,n==2,w<now)))
+    a = native("market_clock",m,dict(origin=first,now=now,next_stage=n),
+               dict(stage=s,since=w,slot=t))
+    prove("Exit windDownSlot never lies after the current clock",step,z.And(
+        a.admit,a.slot==now,a.stage==n,a.since==z.If(z.And(s==0,n==1),now,w),
+        valid(a.stage,a.since,a.slot)))
 
 
 def wind_and_resolve(native):
@@ -531,9 +639,12 @@ def wind_and_resolve(native):
          z.Implies(z.Not(resolve),z.And(s==2,state==2))))
     pid = z.Int("pid")
     constructor("Unsigned wind",instruction(14,pid,now,m=m),
-                z.And(start,keys(pid)),s==0,w.admit)
+                z.And(start,keys(pid)),s==0,w.admit,
+                [(m,4,s,w.status),(m,456,since,w.wind_down_slot)])
     constructor("Unsigned resolve",instruction(16,pid,later,m=m),
-                z.And(pre,keys(pid)),s!=2,r.admit)
+                z.And(pre,keys(pid)),s!=2,r.admit,
+                [(m,4,state,r.status),(m,456,date,r.since),(m,360,pool,r.pool),
+                 (m,376,owed,r.gains),(m,408,num,r.numerator),(m,416,den,r.denominator)])
     # Resolve neither a second time nor in the slot 14 used. Indexing
     # both loops by the same member enforces identity across the shift.
     a,b,i = z.Ints("first later_calls markets_done")
@@ -591,7 +702,9 @@ def claims(project,native):
           loss>=0,risk>=0,initial<=money+loss+risk),floor<=money)
     pid,clock = z.Ints("pid clock")
     constructor("Unsigned claim",instruction(17,pid,clock,p=p,m=m,position=j),
-        z.And(prefix,keys(pid),words(clock)),gain>0,z.And(a.admit,b.admit,c.admit))
+        z.And(prefix,keys(pid),words(clock)),gain>0,z.And(a.admit,b.admit,c.admit),
+        [(p,104,cash,a.capital),(p,136+96*j+64,gain,a.gain),(m,360,pool,a.pool),
+         (m,376,owed,a.owed),(m,408,n,a.numerator),(m,416,d,a.denominator)])
     return observe(project,"exit_history_claim",4,dict(share=share),
         dict(cash=cash,locked=locks,floor_money=floor,previous=paid),
         dict(cash=a.capital,locked=locks,floor_money=c.floor_money,
@@ -655,7 +768,9 @@ def leave(project,native):
     # destination key is harmless if there is no corresponding attempt.
     prove("Exit skipped with no CanReceive",z.And(inv,cap==0,dest==vault),
           z.And(nxt==v,balance==watched,next_flag==flag,sent==0))
-    constructor("Leave.step",d,inv,ask,z.And(batch.admit,step.admit,amount==cap))
+    constructor("Leave.step",d,inv,ask,z.And(batch.admit,step.admit,amount==cap),
+        [(p,104,cap,step.capital),(p,4,flag,batch.bankrupt),
+         (vault,64,v,step.vault),(dest,64,here,step.tokens)])
     return observe(project,"exit_history_leave",4,dict(same=bit(hit)),
         dict(cash=cap,flag=flag,vault=v,watched=watched),
         dict(cash=new_cap,flag=next_flag,vault=nxt,watched=balance,calls=bit(ask)),
@@ -685,8 +800,10 @@ def always(project,native):
         close.metas[0][1],close.metas[1][1],close.sg[0]==d.sg[0],close.slot==d.slot,
         a.vault+cap==v,a.received==received+cap,a.capital==0,
         b.refund==a.refund,b.refund==refund+rent,a.rent==0))
-    constructor("owner withdraw",d,pre,z.BoolVal(True),a.admit)
-    constructor("owner close",close,pre,z.BoolVal(True),z.And(a.admit,b.admit))
+    constructor("owner withdraw",d,pre,z.BoolVal(True),a.admit,
+        [(p,104,cap,a.capital),(vault,64,v,a.vault),(dest,64,received,a.received)])
+    constructor("owner close",close,pre,z.BoolVal(True),z.And(a.admit,b.admit),
+        [(p,104,a.capital,Z),(p,-1,rent,a.rent),(owner,-1,refund,b.refund)])
     return observations(project,"exit_history_close",6,
         {"word":word,"balances.key":p,"signer_key.key":d.sg[0],
          "balances.cash":cap,"balances.tokens":received,"balances.vault":v,
@@ -699,7 +816,7 @@ def always(project,native):
 def verify(project,history):
     native = Native(project,history)
     indexed_history()
-    ordering(native)
+    dated(native)
     wind_and_resolve(native)
     walk(native)
     survivor(native)

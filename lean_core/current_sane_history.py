@@ -178,6 +178,78 @@ def portfolio(project,refs):
           dom,"HistoryPath.entry.ours heldIn of written rows")
 
 
+def local_vault(project,limits,address,a,b,there,signed,only,valid):
+    """Project every primitive at an arbitrary pre-existing SPL vault."""
+    from current_signers import DEBITS
+    from source_credit import TARGET
+    from current_vault import PAYMENTS
+    from rb.language import SPL, address as decode
+
+    effects = json.loads((project/"current-signers.json").read_bytes())["selectors"]
+    inventory = json.loads((project/"inventory.json").read_bytes())["selectors"]
+    require(set(effects)==set(inventory)==set(map(str,TAGS)),"vault footprint changes")
+    for tag in TAGS:
+        item = effects[str(tag)]
+        require(item["source_sha256"]==inventory[str(tag)]["source_sha256"],"vault frame binding")
+        op = (["SPL signed by payer"] if tag in TARGET else
+              ["SPL signed by vault PDA"] if tag in DEBITS else
+              ["initialize token account"] if tag==0 else
+              ["close Core record, credit lamports"] if tag in (19,26,27) else
+              ["matcher without a forwarded signer"] if tag==23 else [])
+        require(item["primitives"]==op,"unexpected local vault primitive "+str(tag))
+        if tag not in (0,2):
+            require("dex" not in item["direct_data_writes"],"DEX mint or vault overwritten")
+    require(PAYMENTS==set(TARGET)|DEBITS,"missing SPL route")
+    spl = int.from_bytes(decode(SPL),"little")
+    require(spl==key(CLASSIC),"token program identity")
+    pre = z.And(limits,only,valid)
+    # Every direct destination has a record length proved by footprint.
+    # InitDex has a zero-length fresh target, its payer has to sign.
+    size,target,matcher,payer = z.Ints("record_size local_target matcher_pid init_payer")
+    alias = z.Implies(target==address,size==a["size"])
+    direct = z.And(pre,alias,z.Or(size==80,size==472,size==904))
+    prove(STAYS+" direct record and close source disjoint",direct,target!=address)
+    prove(STAYS+" init system targets and signer disjoint",
+          z.And(pre,alias,size==0,z.Implies(payer==address,signed)),
+          z.And(payer!=address,target!=address))
+    # Only the pre-CPI checks are used. A changed reply owner is immaterial.
+    prove(STAYS+" matcher writable context disjoint before invoke",
+          z.And(pre,matcher!=spl,z.Implies(target==address,a["program"]==matcher)),target!=address)
+
+    # Classic SPL TransferChecked on a non-native self-owned token
+    # account with no delegate writes only the amount word at 64.
+    layout = {"mint":(0,32),"auth":(32,64),"delegate":(72,76),"state":(108,109),
+              "native":(109,113),"close":(129,133)}
+    i = z.Int("protected_byte")
+    prove(STAYS+" SPL transfer cannot touch protected bytes",
+          z.Or(*(z.And(i>=lo,i<hi) for lo,hi in layout.values())),
+          z.And(i>=0,i<165,z.Or(i<64,i>=72)))
+    src,dst,qty,rent,change = z.Ints("spl_src spl_dst spl_qty credited_rent local_case")
+    # Cases are unchanged, rent credit, payer deposit and PDA payment.
+    # Include the case when a different DEX pays to this account.
+    transfer = z.Or(change==2,change==3)
+    outgoing = z.And(transfer,src==address)
+    incoming = z.And(transfer,dst==address)
+    affected = z.Or(outgoing,incoming)
+    token_delta = z.If(incoming,qty,0)-z.If(outgoing,qty,0)
+    require(all(hi<=64 or lo>=72 for lo,hi in layout.values()),"overlapping token fields")
+    effect = z.And(pre,words(qty,rent),change>=0,change<=3,
+        z.Implies(transfer,src!=dst),
+        z.Implies(affected,a["state"]==1),
+        z.Implies(z.And(change==2,outgoing),z.Or(signed,a["delegate"]!=0)),
+        b["program"]==a["program"],b["size"]==a["size"],
+        b["sol"]==a["sol"]+z.If(change==1,rent,0),
+        b["tokens"]==a["tokens"]+token_delta,
+        *(b[n]==a[n] for n in layout))
+    for label,case in (("retained",change==0),("credited rent",z.And(change==1,rent>0)),
+                       ("deposit",z.And(change==2,incoming)),("debit",z.And(change==3,outgoing)),
+                       ("other DEX credit",z.And(change==3,incoming)),("frozen",a["state"]==2)):
+        prove(STAYS+" own entry "+label,z.And(effect,case),z.And(
+              there(b),b["sol"]>=a["sol"],z.Implies(change!=3,b["tokens"]>=a["tokens"]),
+              z.Implies(a["state"]==2,b["tokens"]==a["tokens"])))
+    return effect,change
+
+
 def vault(project,refs):
     # Project VaultIsThere and the stronger funded condition used in
     # the induction. In particular freezing changes the state, not
@@ -229,17 +301,18 @@ def vault(project,refs):
              z.And(ext,rest>=0,rest<=a["tokens"]),ZERO,ZERO,ZERO,rest)]
     # Local SPL effects for our transfers and token frame effects of
     # all other calls. The store and isolation checks are prerequisites.
-    same_vault = z.And(limits,fixed,token(b),b["sol"]>0)
+    local,change = local_vault(project,limits,address,a,b,there,signed,only,valid)
+    prove(STAYS+" local VaultIsThere",local,z.And(there(b),fixed,b["sol"]>=a["sol"]))
     x,y,record = relation(project,"vault_record",refs)
     lanes = ("capital","locked","pool","cross","rewards","buffer")
     old = sum(x["balances."+k] for k in lanes)
     new = sum(y[k] for k in lanes)
     hit = z.Bool("chosen_payment_key")
-    d = z.And(same_vault,record,x["balances.vault"]==a["tokens"],y["vault"]==b["tokens"],
+    d = z.And(local,change>=2,record,x["balances.vault"]==a["tokens"],y["vault"]==b["tokens"],
               rest>=0,rest+old<=a["tokens"])
     specs.append(check("HistoryPath.entry.ours SPL payment",d,old,new,z.If(hit,new,0),rest))
     x,y,subset = relation(project,"reached_subset",refs)
-    d = z.And(same_vault,subset,a["tokens"]==x["balances.limit"],b["tokens"]==y["limit"])
+    d = z.And(local,change<2,subset,a["tokens"]==x["balances.limit"],b["tokens"]==y["limit"])
     specs.append(check("HistoryPath.entry.ours changed set",d,x["balances.part"],y["part"],
                        x["included"],x["untouched"]))
     return specs

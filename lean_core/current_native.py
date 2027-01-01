@@ -87,6 +87,17 @@ def handler(tag,project,meta,inventory):
     for role in fixed-tails-({"context"} if tag==23 else set()):
         require(z.eq(t.memory[role],t.entry_memory[role]),"unexpected byte effect")
     if tag==23:
+        # Only the owner at invocation matters. The protected token
+        # account of any DEX cannot be the writable matcher context.
+        from rb.language import SPL, SPL22, address
+        from backing_invariants import prove
+        classic,modern = (int.from_bytes(address(p),"little") for p in (SPL,SPL22))
+        owner = t.initial["context.owner"]
+        program = t.initial["matcher_program.key"]
+        checks = [c for c,k in zip(t.conditions,t.guard_kinds,strict=True) if k=="cpi"]
+        require(z.eq(checks[1],owner==program) and z.eq(checks[2],z.And(
+                program!=t.program_id,program!=classic,program!=modern)),"missing owner dispatch checks")
+        prove("StaysSane protected SPL cannot be writable context",z.And(checks[1:3]),owner!=classic)
         call, = t.calls
         require((call["program"],call["writer"])==policy and len(call["words"])==48 and
                 len(call["fixed"])==2 and not z.eq(t.entry_memory["context"],t.memory["context"]),
@@ -102,8 +113,8 @@ def handler(tag,project,meta,inventory):
         info["state"] = check_trace(tag,t)
     except Exception as e:
         errors.append(e)
-    import current_arithmetic, current_offer_bounds
-    for label,module in (("memory",current_offer_bounds),("arithmetic",current_arithmetic)):
+    import current_offer_index, current_arithmetic, current_offer_bounds
+    for label,module in (("index",current_offer_index),("memory",current_offer_bounds),("arithmetic",current_arithmetic)):
         try:
             info[label] = module.verify(tag,t,source)
         except Exception as e:
