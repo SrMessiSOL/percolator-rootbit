@@ -1,0 +1,31 @@
+# Portfolio.Thin and Portfolio.Broke on the second visit of 12.
+program walk_call_trigger
+input missing:u64 unpaid:u64 locked:u64 threshold:u64 status:u8 mark:u64 side:u8 age:u64 elapsed:u64
+account balances mut owned attempt:u8 thin:u8
+
+ensures balances.thin <= balances.attempt
+balances.thin = 0
+balances.attempt = 0
+if missing > 0
+    balances.attempt = 1
+else
+    if side != 0
+        if unpaid == 0
+            if status == 0
+                if mark != 0
+                    if elapsed <= age
+                        if locked == 0
+                            balances.thin = 1
+                        else
+                            if locked < threshold
+                                balances.thin = 1
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    balances.attempt = balances.thin
+end
+accept

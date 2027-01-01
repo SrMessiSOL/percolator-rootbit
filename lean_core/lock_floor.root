@@ -1,0 +1,25 @@
+# Locked margin after booking a net loss and releasing surplus.
+program lock_floor
+input loss:u64 margin:u64
+account balances mut owned locked:u64 protected:u64 used:u64
+
+ensures balances.locked <= margin
+ensures balances.locked <= old(balances.locked)
+ensures balances.used <= loss
+ensures balances.locked + balances.used >= old(balances.protected)
+
+if balances.locked < margin
+    require balances.protected == balances.locked
+else
+    require balances.protected == margin
+end
+balances.used = loss
+if loss > balances.locked
+    balances.used = balances.locked
+end
+prove safe(balances.locked - balances.used) == 1
+balances.locked = balances.locked - balances.used
+if balances.locked > margin
+    balances.locked = margin
+end
+accept

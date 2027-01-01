@@ -1,0 +1,21 @@
+# The physical eight slots after the second visit, including cleared rows.
+program walk_call_totals
+input tag:u8 spare:u64 m0:u64 m1:u64 m2:u64 m3:u64 m4:u64 m5:u64 m6:u64 m7:u64 i0:u64 i1:u64 i2:u64 i3:u64 i4:u64 i5:u64 i6:u64 i7:u64 l0:u64 l1:u64 l2:u64 l3:u64 l4:u64 l5:u64 l6:u64 l7:u64
+account balances mut owned capital:u64 locked:u64 mm:u64 im:u64 bankrupt:u64
+
+ensures balances.mm == m0 + m1 + m2 + m3 + m4 + m5 + m6 + m7
+ensures balances.im == i0 + i1 + i2 + i3 + i4 + i5 + i6 + i7
+ensures balances.locked == l0 + l1 + l2 + l3 + l4 + l5 + l6 + l7
+balances.mm = m0 + m1 + m2 + m3 + m4 + m5 + m6 + m7
+balances.im = i0 + i1 + i2 + i3 + i4 + i5 + i6 + i7
+balances.locked = l0 + l1 + l2 + l3 + l4 + l5 + l6 + l7
+if tag == 10
+    balances.capital = spare
+else
+    require tag == 12
+    balances.capital = 0
+    if spare != 0
+        balances.bankrupt = 1
+    end
+end
+accept

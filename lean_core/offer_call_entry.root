@@ -1,0 +1,37 @@
+# OfferCall fixed roles after ABI loading. Role 0 is the taker on 15.
+program offer_call_entry
+input operation:u8 tag:u8 byte_count:u64 markets:u64 marker:u64 left_bytes:u64 right_bytes:u64 left_marker:u64 right_marker:u64 left_dex:pubkey right_dex:pubkey authority:pubkey peer:pubkey context_key:pubkey context_owner:pubkey matcher_program:pubkey context_rent:u64 null_key:pubkey
+account balances mut owned holder:pubkey other:pubkey matcher:pubkey
+
+ensures tag == operation
+ensures balances.holder == authority
+ensures left_dex == balances.key
+ensures right_dex == balances.key
+require tag == operation
+require marker == 1480934480
+require left_bytes == 904
+require right_bytes == 904
+require left_marker == 1330398800
+require right_marker == 1330398800
+require left_dex == balances.key
+require right_dex == balances.key
+require balances.holder == authority
+require markets <= 16
+if operation == 15
+    require byte_count >= 1 + markets * 8
+else
+    require byte_count >= 1 + markets * 18
+    if operation == 11
+        require balances.other == peer
+        prove balances.other == peer
+    else
+        require operation == 23
+        require balances.other != authority
+        require balances.matcher != null_key
+        require balances.matcher == context_key
+        require context_owner == matcher_program
+        require context_rent != 0
+        prove balances.matcher == context_key
+    end
+end
+accept

@@ -55,10 +55,16 @@ def collect(project, lean):
         name = contract["file"]
         spec = project/name
         result = contract["verification"]
+        # Three branching arithmetic specifications prove a different
+        # assertion on each path instead of a shared ensures clause.
+        branch_proofs = (module=="current_offer_call" and name in
+            ("offer_call_units.root","offer_call_math.root","offer_call_basis.root") and
+            contract.get("admission_checked") and
+            all(path["proofs"] for path in result["accepting_paths"]))
         require(spec.parent == project and spec.suffix == ".root" and spec != path and
                 sha256(spec.read_bytes()).hexdigest() == contract["sha256"] ==
                 sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() and
-                result["status"] == "proved" and result["properties"] and result["accepting_paths"],
+                result["status"] == "proved" and (result["properties"] or branch_proofs) and result["accepting_paths"],
                 "incomplete contract " + name)
         programs.add(name)
         entry = index.setdefault(key, dict(source=path.name, source_sha256=digest, projections=[]))
@@ -79,6 +85,10 @@ def collect(project, lean):
             declarations.append(label+"Works")
             if page!="Cranks":
                 declarations.append(label+"OnlyIf")
+        if module == "current_walk_call":
+            declarations = ["WholePortfolio","OnlyTheStateDecides"]
+        if module == "current_offer_call":
+            declarations = ["OnlyIf"]
         if module == "current_price_call":
             declarations = ["Price.Works","Price.Effect"]
         if module == "current_funding":
@@ -108,6 +118,7 @@ def collect(project, lean):
                                          label=contract["label"], fields=contract["fields"],
                                          signers=contract["signers"], audit=audit, declarations=declarations,
                                          admission_checked=contract.get("admission_checked",False),
+                                         stage_only=module in ("current_walk_call","current_offer_call"),
                                          properties=result["properties"]))
 
     for label in ("current_create","current_resolve"):
@@ -142,6 +153,7 @@ def collect(project, lean):
     import current_lifetime, current_signers, current_trading, current_funding, current_consent
     import current_keeper, current_dex, current_premium, current_equity
     import current_takeover, current_lending, current_price_call
+    import current_lock, current_walk_call, current_offer_call
     import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
     import current_walk_cash, current_trade_cash, current_internal
@@ -183,7 +195,8 @@ def collect(project, lean):
         (current_covered,(project,)), (current_counts,(project,history)),
         (current_withdraw,(project,)), (current_growth,(project,history)),
         (current_takeover,(project,)), (current_lending,(project,history)),
-        (current_price_call,(project,history)),
+        (current_price_call,(project,history)), (current_lock,(project,history)),
+        (current_walk_call,(project,history)), (current_offer_call,(project,history)),
         (current_funding,(project,)), (current_keeper,(project,lean)),
     ]
     if signers is not None:
@@ -201,6 +214,15 @@ def collect(project, lean):
                     for spec in source["contracts"]:
                         add(key,label,source["source_sha256"],spec)
                         contracts.append(spec)
+            elif module in (current_walk_call,current_offer_call):
+                expected = {"10","12"} if module is current_walk_call else {"11","15","23"}
+                require(set(item["selectors"])==expected,"wrong staged selectors "+label)
+                contracts = item["contracts"]
+                for key,row in item["selectors"].items():
+                    require(row["contracts"] and all(s["admission_checked"] for s in row["contracts"]),
+                            "missing stage check on "+key)
+                    for spec in row["contracts"]:
+                        add(key,label,row["source_sha256"],spec)
             elif module is current_price_call:
                 require(set(item["selectors"])=={"4"},"wrong price selector")
                 row = item["selectors"]["4"]
@@ -235,7 +257,11 @@ def collect(project, lean):
         raise ExceptionGroup("Core proof checks",failures)
     require(internal==current_vault.INTERNAL,"missing internal transfer proof")
     admission = sorted(int(k) for k,v in index.items()
-                       if any(p["admission_checked"] for p in v["projections"]))
+                       if any(p["admission_checked"] and not p["stage_only"] for p in v["projections"]))
+    staged = sorted(int(k) for k,v in index.items()
+                    if any(p["admission_checked"] and p["stage_only"] for p in v["projections"]))
+    require(staged==[10,11,12,15,23] and sorted(staged+admission)==TAGS,"missing stage checks")
+    print("Rootbit stage admission",staged)
     require(admission==[0,2,4,5,6,7,8,9,13,14,16,17,19,21,22,24,25,26,27] and
             {p["contract"] for p in index["7"]["projections"] if p["admission_checked"]}==
             {"withdraw_margin.root","withdraw_position.root"},"missing bidirectional admission")
@@ -245,6 +271,7 @@ def collect(project, lean):
     ordered = {str(k):index[str(k)] for k in TAGS}
     report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=build["elf_sha256"],
                   scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs),
-                  related_audit_entries=links, admission_selectors=admission, local_steps=steps)
+                  related_audit_entries=links, admission_selectors=admission,
+                  stage_admission_selectors=staged, local_steps=steps)
     (project/"current-contracts.json").write_text(json.dumps(report,indent=2)+"\n")
     print("Rootbit field projections", len(programs), "contracts on", len(index), "selectors", sorted(programs))

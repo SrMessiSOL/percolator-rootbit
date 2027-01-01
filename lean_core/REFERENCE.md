@@ -49,9 +49,14 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   carries the vault and each recipient's remaining capacity. Recipients can
   recur. An occupied flat leg is preserved. A zero balance skips the call
   and leaves the bankruptcy flag alone.
+* [Maintenance locks](current_lock.py) use [the floor of the surviving
+  lock](lock_floor.root) at each booking. The proof connects walk settlement,
+  both trade sides and the takeover recipient to the same step, then uses
+  induction with the accumulated losses. The margin and booked index
+  calculations are premises of this proof.
 * [Backing of gains](current_backed.py) uses the [payment contract](gain_funds.root)
   on the common lending sections of 10, 11, 12, 15 and 23. It checks
-  whether a payout leaves enough for the remaining gains and checks
+  the coverage of other portfolios on a partial payment and checks
   the protected withdrawal on 9. The induction over an arbitrary subset
   uses exact outstanding gains and the stated continuous market premises.
 * [Bankruptcy buffer](current_tallied.py) classifies the writers of bytes
@@ -128,9 +133,17 @@ output check remains conditional on success.
 | 13 | The selected row after first-match lookup. The source separately checks missing and duplicate IDs. |
 | 16, 17 | Resolution and the selected claim. The source model handles the wide payoff and row erasure. |
 
-The remaining selectors 10, 11, 12, 15 and 23 have individual
-effect or prefix checks. This index gives no credit for a complete
-admission proof on those paths.
+The separate `stage_admission_selectors` field records bidirectional
+comparisons within calls. These rely on consistent arithmetic intermediates
+and traversal. They do not establish an end-to-end guard from raw inputs.
+
+* [Portfolio 10 and 12](current_walk_call.py) check both visits, the first
+  matching slot, booked gain and loss, loan repayment, lock filling, the
+  closure decision, stale refusal and the terminal reduction over eight slots.
+* [Calls 11, 15 and 23](current_offer_call.py) compare each group of explicit
+  guards in the source. They include row capacity, basis conversion,
+  settlement, margins, the takeover trigger and response validation on 23.
+  A supplied CPI response is an input. The external matcher is outside Core.
 
 ### Record and history checks
 

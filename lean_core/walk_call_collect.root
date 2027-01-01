@@ -1,0 +1,15 @@
+# Repay outstanding advances before adding to the realized pool.
+program walk_call_collect
+input amount:u64
+account balances mut owned pool:u64 cross:u64 lent:u64
+
+ensures balances.pool + balances.cross == old(balances.pool) + old(balances.cross) + amount
+ensures balances.cross + balances.lent == old(balances.cross) + old(balances.lent)
+var returned:u64 = amount
+if returned > balances.lent
+    returned = balances.lent
+end
+balances.cross = balances.cross + returned
+balances.lent = balances.lent - returned
+balances.pool = balances.pool + (amount - returned)
+accept

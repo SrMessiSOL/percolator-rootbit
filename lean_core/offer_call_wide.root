@@ -1,0 +1,9 @@
+# All checked narrowing of a supplied 128-bit result.
+program offer_call_wide
+input low:u64 high:u64
+account balances mut owned value:u64
+ensures balances.value == low
+ensures high == 0
+require high == 0
+balances.value = low
+accept

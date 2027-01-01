@@ -1,0 +1,19 @@
+# Both recorded margins and the settled index must agree on the ask pass.
+program offer_call_settled
+input capital:u64 units:u64 index_value:u64 maintenance:u64 initial:u64
+account balances mut owned entry_value:u64 mm:u64 im:u64 locked:u64
+ensures balances.mm == maintenance
+ensures balances.im == initial
+ensures balances.locked <= maintenance
+if units != 0
+    require balances.entry_value == index_value
+    prove balances.entry_value == index_value
+end
+require balances.mm == maintenance
+require balances.im == initial
+require balances.locked <= maintenance
+if capital > 0
+    require balances.locked == maintenance
+    prove balances.locked == maintenance
+end
+accept

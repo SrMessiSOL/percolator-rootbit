@@ -1,0 +1,22 @@
+# One decoded Portfolio call. The active bits come from eight distinct bytes.
+program walk_call_entry
+input tag:u8 opcode:u8 exchange:pubkey linked:pubkey dex_rent:u64 dex_marker:u64 rent:u64 marker:u64 size_bytes:u64 count:u64 a0:u8 a1:u8 a2:u8 a3:u8 a4:u8 a5:u8 a6:u8 a7:u8
+account balances mut owned capital:u64 free:u64 debt:u64 spare:u64 previous:u64
+
+ensures balances.free == old(balances.capital)
+ensures balances.debt == 0
+ensures balances.spare == 0
+ensures balances.previous == 0
+require tag == opcode
+require dex_rent > 0
+require dex_marker == 1480934480
+require rent > 0
+require marker == 1330398800
+require size_bytes == 904
+require linked == exchange
+require count == a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7
+balances.free = balances.capital
+balances.debt = 0
+balances.spare = 0
+balances.previous = 0
+accept

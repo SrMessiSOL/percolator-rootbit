@@ -96,6 +96,9 @@
   "lending_limit.root": [
     "Never.LendsOnlyUpToTheLimit"
   ],
+  "lock_floor.root": [
+    "NoRugText.LockStays"
+  ],
   "market_clock.root": [
     "Never.AMarketDoesNotEndInAMoment"
   ],
@@ -128,6 +131,118 @@
   "matcher_quote.root": [
     "TradeOp23.OnlyGoodAnswers",
     "TradeOp23.WhatItDoes"
+  ],
+  "offer_call_answer.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.OnlyIf"
+  ],
+  "offer_call_atmark.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_basis.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_capacity.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_cover.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_credit.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_cursor.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_digit.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_entry.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_funds.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_length.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_limits.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_market.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_math.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_piece.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_price.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf"
+  ],
+  "offer_call_quote.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.OnlyIf"
+  ],
+  "offer_call_request.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.OnlyIf"
+  ],
+  "offer_call_scan.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_select.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_settled.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_taker.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_trigger.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_units.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_unpaid.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_wide.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
   ],
   "offer_order.root": [
     "TradeOp11.OnlyIf",
@@ -242,6 +357,57 @@
   ],
   "vault_signers.root": [
     "Never.VaultFallsOnlyForSigners"
+  ],
+  "walk_call_book.root": [
+    "PortfolioText.BooksOnlyTheResults"
+  ],
+  "walk_call_budget.root": [
+    "PortfolioText.LocksAreSeparate",
+    "PortfolioText.BrokeIsRefused"
+  ],
+  "walk_call_close.root": [
+    "PortfolioText.HealthyKeepsItsLock",
+    "PortfolioText.ClosesExactlyWhatGoes"
+  ],
+  "walk_call_collect.root": [
+    "PortfolioText.MarketMoney"
+  ],
+  "walk_call_entry.root": [
+    "PortfolioText.OnlyTheseCalls"
+  ],
+  "walk_call_gate.root": [
+    "PortfolioText.BrokeIsRefused",
+    "PortfolioText.OnlyTheStateDecides"
+  ],
+  "walk_call_look.root": [
+    "PortfolioText.BooksOnlyTheResults"
+  ],
+  "walk_call_lookup.root": [
+    "PortfolioText.WholePortfolio"
+  ],
+  "walk_call_margin.root": [
+    "PortfolioText.UpToDateAfterwards"
+  ],
+  "walk_call_pay.root": [
+    "PortfolioText.GainsPaidOrKept",
+    "PortfolioText.MarketMoney"
+  ],
+  "walk_call_row.root": [
+    "PortfolioText.PositionsStay"
+  ],
+  "walk_call_step.root": [
+    "PortfolioText.LocksAreSeparate",
+    "PortfolioText.BrokeIsRefused"
+  ],
+  "walk_call_totals.root": [
+    "PortfolioText.WholePortfolio"
+  ],
+  "walk_call_trigger.root": [
+    "PortfolioText.ClosedAtAYoungPrice",
+    "PortfolioText.ClosesExactlyWhatGoes"
+  ],
+  "walk_call_visit.root": [
+    "PortfolioText.WholePortfolio"
   ],
   "walk_cash_close.root": [
     "Never.RecordsFollowTheVault"

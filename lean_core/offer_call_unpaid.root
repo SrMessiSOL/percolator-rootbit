@@ -1,0 +1,7 @@
+program offer_call_unpaid
+account balances mut owned left_gain:u64 right_gain:u64
+ensures balances.left_gain == 0
+ensures balances.right_gain == 0
+require balances.left_gain == 0
+require balances.right_gain == 0
+accept

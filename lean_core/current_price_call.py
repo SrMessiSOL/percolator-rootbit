@@ -7,9 +7,9 @@ of two variable words and division by a variable have arithmetic cuts. Their
 operands are retained. Check the admission implication in both directions
 on a linear relaxation that includes the exact arithmetic under Limits.
 
-This uses the closed form of Funding.owedAt. The arithmetic cut instantiations,
-finite sum interpretation, typed loader and successful clock read are the
-boundary of the claim. No claim about compiler, runtime or Lean equivalence.
+Prove the base and successor equations for the Funding.owedAt progression.
+The arithmetic cut instantiations, standard finite-list induction, typed loader
+and working clock are the boundary. No compiler, runtime or Lean equivalence.
 """
 import ast
 from hashlib import sha256
@@ -142,7 +142,7 @@ class Chain:
     def __init__(self,p,domain):
         self.p = p
         self.known = [domain]
-        self.expected = {}
+        self.expected,self.results = {},{}
 
     def check(self,name,law,allowed,*facts,keep=()):
         p = self.p
@@ -151,6 +151,7 @@ class Chain:
         prove(label+" admission iff",base,p.gates[name]==allowed)
         if facts or keep:
             prove(label+" results",z.And(base,allowed),z.And(*facts,*keep))
+        self.results[name] = z.And(*facts,*keep)
         self.known.extend(keep)
         self.expected[name] = allowed
 
@@ -181,6 +182,62 @@ def absolute(x):
     return z.If(x>=0,x,-x)
 
 
+def owed_induction():
+    """List.range' from span has no terms at 0 and appends from+i at i+1.
+
+    Prove the doubled sum by ordinary induction on the length *before*
+    truncating the fading premium. This distinction accounts for the
+    zero tail within the counted range. Reals below are a relaxation;
+    adjacent indices and ceiling boundaries use integer discreteness.
+    """
+    j,k = z.Ints("offset cutoff")
+    prove("Funding.owedAt integer alternatives",z.And(j>=0,k>=0),
+          z.Or(j+1<=k,j>=k))
+    num,den,q = z.Reals("initial den q")
+    # q = floor((initial+den-1)/den). Only integrality is needed
+    # to replace the strict upper quotient bound by a unit gap.
+    a,b = z.Ints("dividend upper_multiple")
+    prove("Funding.owedAt integral floor bound",a<b,a+1<=b)
+    prove("Funding.owedAt ceiling boundary",z.And(
+          num>=0,den>=1,q>=0,q*den<=num+den-1,num+den<=(q+1)*den),
+          z.And((q-1)*den<num,num<=q*den),"QF_NRA")
+
+    size,speed,skip,i,h = z.Reals("premium_abs speed from_slot length positive_slots")
+    def pos(v):
+        return z.If(v>0,v,0)
+    first = pos(size-speed*skip)
+    term = pos(size-speed*(skip+i))
+    base = z.And(size>=0,speed>=0,skip>=0,i>=0,h>=0)
+    prove("Funding.owedAt translate start",base,term==pos(first-speed*i),"QF_NRA")
+
+    # The remaining induction is valid for every nonnegative first
+    # term, in particular for the translated one proved above.
+    first = num
+    term = pos(first-speed*i)
+    base = z.And(first>=0,speed>=0,i>=0,h>=0)
+    def twice(d,s,n):
+        return n*(2*d-s*(n-1))
+
+    def total(length):
+        n = z.If(speed==0,length,least(length,h))
+        return twice(first,speed,n)
+
+    prove("Funding.owedAt empty list",base,total(0)==0,"QF_NRA")
+    boundary = z.And(speed>0,(h-1)*speed<first,first<=h*speed)
+    for label,case in (("constant",speed==0),
+                       ("positive",z.And(boundary,i+1<=h)),
+                       ("exhausted",z.And(boundary,i>=h))):
+        prove("Funding.owedAt append "+label,z.And(base,case),
+              total(i+1)==total(i)+2*term,"QF_NRA")
+
+    # With exact product cuts, the handler subtracts the triangle
+    # from the rectangle. At count 0 the wrapped predecessor is MAX.
+    d,s,n = z.Reals("first speed count")
+    disc = (s*n)*z.If(n==0,MAX,n-1)
+    prove("Funding.owedAt emitted progression",z.And(d>=0,s>=0,n>=0),
+          2*d*n-disc==twice(d,s,n),"QF_NRA")
+
+
 def verify(project,history):
     build = json.loads((project/"build.json").read_bytes())
     row = json.loads((project/"inventory.json").read_bytes())["selectors"]["4"]
@@ -189,7 +246,8 @@ def verify(project,history):
     verify_image(build,(project/"program.elf").read_bytes())
     require(build["reference"]==UPSTREAM and build["compiler"]==CURRENT_COMPILER and
             row["generated"] and not row["linked_only"] and row["output"]=="signed_update.root" and
-            row["source_sha256"]==build["bindings"]["4"]["source"]==digest,"price source binding")
+            row["source_sha256"]==build["bindings"]["4"]["source"]==digest and
+            history["selectors"]["4"]["source_sha256"]==digest,"price source binding")
     p = Invocation(raw.decode("ascii"))
     m,r,v = p.before_word,p.reg,p.values
     change,cfg,mark,last,premium,since,old = (m(i) for i in (240,272,280,288,296,440,448))
@@ -222,11 +280,16 @@ def verify(project,history):
     chain.check("config",z.And(words(speed),speed<=top),yes,
                 r(41)==top,r(44)==z.If(fade==0,0,speed),p.reg(42)==fade,
                 keep=(words(r(41),r(44)),r(41)<=TOP,r(44)<=r(41)))
+    owed_induction()
     end = last+least(p.clock-last,WINDOW)
     start = z.If(last>=since,last,since)
-    chain.check("slots",yes,yes,r(47)==start-since,r(59)==z.If(end>=start,end-start,0),
+    from_slot = start-since
+    to_slot = z.If(end>=since,end-since,0)
+    span = z.If(to_slot>=from_slot,to_slot-from_slot,0)
+    chain.check("slots",yes,yes,r(47)==from_slot,r(59)==span,
                 r(67)==absolute(premium-CENTER),
-                keep=(words(r(47),r(59),r(67)),r(67)<=TOP,r(59)<=WINDOW))
+                keep=(words(r(47),r(59),r(67)),r(67)<=TOP,r(59)<=WINDOW,
+                      z.Implies(premium==CENTER,r(67)==0)))
     whole,elapsed,horizon = v["whole"],v["elapsed"],v["horizon"]
     initial = z.If(elapsed>r(67),0,r(67)-elapsed)
     decay = z.And(words(whole,horizon),0<=elapsed,elapsed<=MAX**2,
@@ -234,32 +297,49 @@ def verify(project,history):
     chain.check("fade",decay,yes,r(69)==initial,
                 z.Implies(r(44)>0,p.operands["horizon"][0]==initial+r(44)-1),
                 r(76)==z.If(r(44)==0,r(59),least(r(59),horizon)),
-                keep=(words(r(69),r(76)),r(69)<=TOP,r(76)<=WINDOW))
+                keep=(words(r(69),r(76)),r(69)<=TOP,r(76)<=WINDOW,
+                      z.Implies(premium==CENTER,r(69)==0)))
 
     rect,scaled,disc = v["rectangle"],v["scaled"],v["discount"]
     triangle = z.And(words(rect,scaled,disc),rect<=LIMIT,scaled<=LIMIT,
-                     disc<=rect,disc%2==0,z.Implies(r(76)==0,z.And(scaled==0,rect==0)))
+                     disc<=rect,disc%2==0,z.Implies(r(76)==0,z.And(scaled==0,rect==0)),
+                     z.Implies(r(69)==0,rect==0))
     chain.check("sum",triangle,yes,2*r(87)==2*rect-disc,
                 p.operands["discount"][0]==scaled,
                 p.operands["discount"][1]==z.If(r(76)==0,MAX,r(76)-1),
-                keep=(words(r(87)),r(87)<=LIMIT))
+                keep=(words(r(87)),r(87)<=LIMIT,z.Implies(premium==CENTER,r(87)==0)))
 
     rounded_charge()
     accrued = old+z.If(premium>=CENTER,r(87),-r(87))
+    signed_sum = z.If(premium>CENTER,r(87),z.If(premium<CENTER,-r(87),0))
+    prove("Funding.owedAt signed premium",z.And(*chain.known),
+          accrued-CENTER==old-CENTER+signed_sum)
     mag = z.If(empty,0,absolute(accrued-CENTER))
     num,charged = v["funding_num"],v["charged"]
     due = num/UNIT
     fee = least(due,r(16))
     left = least(mag-charged,r(41)*WINDOW)
     owed = CENTER+z.If(accrued<CENTER,-left,left)
-    charge = z.And(0<=num,num<=3*LIMIT*PRICE_LIMIT,words(charged),charged<=mag)
+    charge = z.And(0<=num,num<=3*LIMIT*PRICE_LIMIT,words(charged),charged<=mag,
+                   z.Implies(z.Or(mag==0,mark==0),num==0))
     chain.check("funding",charge,yes,r(89)==accrued,r(106)==mag,r(109)==z.If(accrued<CENTER,1,0),
                 r(113)==fee,r(115)==z.If(mark==0,1,mark),r(123)==owed,
+                z.Implies(accrued==CENTER,r(113)==0),
                 keep=(words(r(109),r(113),r(123)),r(109)<=1,r(113)+r(31)<=10**16))
     gain = z.If(r(5)==1,r(31),-r(31))+z.If(r(109)==1,r(113),-r(113))
     chain.check("step",yes,yes,r(132)==absolute(gain),
                 z.If(r(127)==1,r(132),-r(132))==gain,
                 keep=(words(r(127),r(132)),r(127)<=1,r(132)<=10**16))
+
+    # Convert the emitted sign into the exact one in Price.gain. At a
+    # zero tie Lean chooses the long side. The handler is allowed to
+    # choose either since both quotients and fractions are then zero.
+    signed_fee = z.If(accrued>CENTER,fee,z.If(accrued<CENTER,-fee,0))
+    exact_gain = (value-mark)*10000-signed_fee
+    prove("Price.Works decoded gain",z.And(*chain.known,chain.results["budget"],
+          chain.results["funding"],chain.results["step"]),z.And(
+              r(132)==absolute(exact_gain),
+              z.Implies(exact_gain!=0,(r(127)==1)==(exact_gain>0))))
 
     # Compare over every admissible projection, including those where
     # the prefix, budget, notional, first index or second index refuses.
@@ -286,6 +366,9 @@ def verify(project,history):
                              words(q,fraction),fraction<units,q<=r(132),
                              z.Implies(q==r(132),fraction==0))
         index,credit = move(k,res,units,q,fraction,win)
+        tie_k,tie_r = move(k,res,units,q,fraction,z.BoolVal(name=="long"))
+        prove("Price.Works "+name+" zero gain tie",z.And(limits,division_law,
+              r(132)==0),z.And(q==0,fraction==0,index==tie_k,credit==tie_r))
         prove("Price.Works "+name+" shared numerator operands",z.And(
             *chain.known,p.links[name]),z.And(
                 r(139+off)==units,r(144+off)==contracts,
@@ -317,9 +400,9 @@ def verify(project,history):
                 assumptions=[
                     "Typed two-role loader, ownership, writable market, clock and checked-source semantics",
                     "Local Positions.Limits bounds, exact products and Euclidean divisions at the named cuts",
-                    "Closed-form premium progression represents Funding.owedAt on the counted interval",
+                    "Ordinary induction on the length of List.range' from the SMT base and append cases",
                     "Unreached arithmetic cuts can be extended by arbitrary typed projection values"],
                 limitations=[
-                    "Conditional source correspondence. Wide arithmetic cut instantiation and sum interpretation remain external",
+                    "Conditional source correspondence. Exact arithmetic at the named cuts and the induction principle remain external",
                     "Native projection compares admission and six stores. Funding balance checked in source and current_funding",
                     "No failure precedence, compiler, reachability, runtime or ELF theorem"])

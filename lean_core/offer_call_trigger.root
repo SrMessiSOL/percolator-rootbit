@@ -1,0 +1,21 @@
+# A shortfall in the portfolio or in the selected position can trigger
+# takeover, provided the selected lock is below the recorded maintenance.
+program offer_call_trigger
+input total_gain:u64 row_gain:u64 threshold:u64
+account balances mut owned capital:u64 locked:u64 row_lock:u64 maintenance:u64 row_mm:u64
+ensures balances.row_lock < balances.row_mm
+require balances.row_lock < balances.row_mm
+let total:u64 = balances.capital + balances.locked
+let position:u64 = balances.capital + balances.row_lock
+var shortfall:u64 = 0
+if total < balances.maintenance
+    if total_gain < balances.maintenance - total
+        shortfall = 1
+    end
+end
+if shortfall == 0
+    require position < threshold
+    require row_gain < threshold - position
+    prove position + row_gain < threshold
+end
+accept

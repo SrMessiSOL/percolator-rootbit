@@ -1,0 +1,24 @@
+# Both operations store the same five words when retaining a position.
+program walk_call_row
+input gone:u8 side:u8 units:u64
+account balances mut owned entry:u64 unpaid:u64 mm:u64 im:u64 lock:u64 cleared:u8
+
+ensures balances.lock <= old(balances.lock)
+balances.cleared = gone
+if side == 0
+    if units == 0
+        if balances.unpaid == 0
+            if balances.lock == 0
+                balances.cleared = 1
+            end
+        end
+    end
+end
+if balances.cleared == 1
+    balances.entry = 0
+    balances.unpaid = 0
+    balances.mm = 0
+    balances.im = 0
+    balances.lock = 0
+end
+accept

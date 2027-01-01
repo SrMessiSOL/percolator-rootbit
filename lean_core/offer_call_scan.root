@@ -1,0 +1,24 @@
+# First-hit search, shared by the preflight and fill passes.
+program offer_call_scan
+input index:u64 occupied:u8 number:u64 row_number:u64 row_key:pubkey
+account balances mut owned first:u64 spare:u64
+
+ensures balances.first <= 8
+ensures balances.spare <= 8
+require index < 8
+require balances.first <= 8
+require balances.spare <= 8
+if occupied == 0
+    if balances.spare == 8
+        balances.spare = index
+    end
+else
+    if number == row_number
+        if balances.first == 8
+            require balances.key == row_key
+            balances.first = index
+            prove row_key == balances.key
+        end
+    end
+end
+accept

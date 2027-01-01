@@ -1,0 +1,10 @@
+# Both eight-row tables must have been completely covered.
+program offer_call_cover
+input left_hits:u64 right_hits:u64
+account balances mut owned left_used:u64 right_used:u64
+
+ensures balances.left_used == left_hits
+ensures balances.right_used == right_hits
+require balances.left_used == left_hits
+require balances.right_used == right_hits
+accept

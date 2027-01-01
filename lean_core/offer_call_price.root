@@ -1,0 +1,22 @@
+# Trade price band and the active-only restriction on opening.
+program offer_call_price
+input quantity:u64 closed:u64 opened:u64 price:u64 allowance:u64
+account balances mut owned mark:u64 status:u8
+ensures balances.mark > 0
+ensures balances.status <= 1
+require balances.mark > 0
+require balances.status <= 1
+if quantity != closed
+    if price >= balances.mark
+        require price - balances.mark <= allowance
+        prove price - balances.mark <= allowance
+    else
+        require balances.mark - price <= allowance
+        prove balances.mark - price <= allowance
+    end
+end
+if opened != 0
+    require balances.status == 0
+    prove balances.status == 0
+end
+accept

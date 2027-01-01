@@ -1,0 +1,17 @@
+# Up to 16 ordered market visits. Count new rows before the final cleanup.
+program offer_call_capacity
+input offered:u64 new_left:u64 new_right:u64 covered_left:u64 covered_right:u64
+account balances mut owned left_used:u64 right_used:u64
+
+ensures balances.left_used <= 8
+ensures balances.right_used <= 8
+ensures balances.left_used == old(balances.left_used) + new_left
+ensures balances.right_used == old(balances.right_used) + new_right
+require offered <= 8
+require covered_left == balances.left_used
+require covered_right == balances.right_used
+balances.left_used = balances.left_used + new_left
+balances.right_used = balances.right_used + new_right
+require balances.left_used <= 8
+require balances.right_used <= 8
+accept

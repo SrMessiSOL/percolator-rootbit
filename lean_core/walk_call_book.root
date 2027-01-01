@@ -1,0 +1,32 @@
+# Settlement at the capped price-result boundary. Inputs are rounded
+# positive and negative price moves, before limiting credits by room.
+program walk_call_book
+input rise:u64 fall:u64
+account balances mut owned gain:u64 owed:u64 lock:u64 due:u64 used:u64
+
+ensures balances.lock + balances.used == old(balances.lock)
+ensures balances.gain + old(balances.owed) == old(balances.gain) + balances.owed
+var ceiling:u64 = balances.owed
+if ceiling < balances.gain
+    ceiling = balances.gain
+end
+var credit:u64 = rise
+if credit > 18446744073709551615 - ceiling
+    credit = 18446744073709551615 - ceiling
+end
+balances.gain = balances.gain + credit
+balances.owed = balances.owed + credit
+var absorbed:u64 = fall
+if absorbed > balances.gain
+    absorbed = balances.gain
+end
+balances.gain = balances.gain - absorbed
+balances.owed = balances.owed - absorbed
+balances.due = fall - absorbed
+balances.used = balances.due
+if balances.used > balances.lock
+    balances.used = balances.lock
+end
+balances.lock = balances.lock - balances.used
+balances.due = balances.due - balances.used
+accept

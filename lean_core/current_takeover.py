@@ -140,7 +140,7 @@ def positions(project, lines):
         None, dom, "Takeover raw units on either side")
 
 
-def cash(project, lines):
+def cash(project, lines, watch=None):
     nominal, share, lockL, lockT, freeL, freeT, side, mmA, mmB = z.Ints(
         "nominal share lockL lockT freeL freeT direction mmA mmB")
     dom = z.And(words(nominal, share, lockL, lockT, freeL, freeT, mmA, mmB),
@@ -177,6 +177,10 @@ def cash(project, lines):
     prove("Takeover.TheFee including unchanged locks", domain, z.And(
         c[715] + (othersL + c[717]) + fee == freeL + (othersL + lockL),
         c[721] + (othersT + c[723]) == freeT + (othersT + lockT) + fee))
+    if watch is not None:
+        from current_lock import clipped
+        prove("Takeover lock fill preserves kept units",domain,c[723]>=keptT)
+        watch.append(clipped(project,"takeover taker",dom,lockT,ZERO,clip[652],clip[654]))
     return observations(project, "takeover_fee", 4,
         {"nominal": nominal, "share": share, "keepL": keptL, "keepT": keptT,
          "payL": c[714], "payT": c[720], "balances.key": ZERO, "balances.fee": ZERO,

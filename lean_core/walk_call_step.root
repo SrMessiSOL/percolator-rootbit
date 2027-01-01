@@ -1,0 +1,28 @@
+# Recomputed debt and remaining money on the second visit.
+program walk_call_step
+input due:u64 kept:u64 margin:u64
+account balances mut owned free:u64 spare:u64 missing:u64 lock:u64 pool:u64 cross:u64 lent:u64
+
+ensures balances.free + due == old(balances.free) + balances.missing
+ensures balances.lock + balances.spare == kept + old(balances.spare)
+ensures balances.pool + balances.cross + balances.free == old(balances.pool) + old(balances.cross) + old(balances.free)
+var amount:u64 = due
+if amount > balances.free
+    amount = balances.free
+end
+balances.free = balances.free - amount
+balances.missing = due - amount
+var repaid:u64 = amount
+if repaid > balances.lent
+    repaid = balances.lent
+end
+balances.cross = balances.cross + repaid
+balances.lent = balances.lent - repaid
+balances.pool = balances.pool + (amount - repaid)
+var fill:u64 = margin - kept
+if fill > balances.spare
+    fill = balances.spare
+end
+balances.spare = balances.spare - fill
+balances.lock = kept + fill
+accept

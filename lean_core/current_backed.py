@@ -35,9 +35,9 @@ def payment(project,tag,p,dom,pool,cross,lent,cap,total,claim):
     bounds = z.And(dom,claim<=total)
     prove("Gains payment and funding "+str(tag),bounds,z.And(
         p[q]==available,p[paid]<=claim,p[out]+p[paid]==total,remains+p[paid]==available,
-        z.Implies(p[paid]>0,p[out]<=remains)))
+        z.Implies(p[paid]>0,(total-claim if walk else p[out])<=remains)))
     return observations(project,"gain_funds",2,
-        {"balances.key":z.IntVal(0),"paid":p[paid],"balances.funds":available,
+        {"balances.key":z.IntVal(0),"paid":p[paid],"claim":claim,"balances.funds":available,
          "balances.outstanding":total},
         {"balances.funds":remains,"balances.outstanding":p[out]},None,bounds,
         "NoRugText.GainsStayBacked payment "+str(tag))
@@ -53,11 +53,18 @@ def induction():
     lost,paid = sub(before,book),sub(book,after)
     prove("Gains paid and lost over ps",z.And(inv(old,new,spent),before>=0,after>=0,book>=0),
           inv(old+before,new+after,spent+lost+paid))
-    # A payment to anybody leaves ALL remaining gains backed. Without
-    # one, funds do not fall except for Op 9's protected withdrawal.
+    # Joint payment leaves the remaining total covered. For a partial
+    # payment to one portfolio, the other portfolios are covered. A
+    # subset containing that portfolio counts the payment in spent.
     f,g,total = z.Ints("funds_in funds_out total_in")
     cover = least(old,f)
-    preserved = z.Or(g>=f,new<=g,z.And(old<=total,least(total,f)<=g))
+    amount,claim,booked,unpaid = z.Ints("amount claim booked unpaid")
+    member = z.Bool("recipient_in_subset")
+    partial = z.And(amount>0,amount<=claim,claim<=total,g+amount>=f,total-claim<=g,
+                    booked>=claim,unpaid==claim-amount,
+                    z.If(member,spent>=sub(booked,unpaid),new<=total-claim))
+    prove("Gains partial payment, recipient in or out",partial,z.Or(new<=g,g+spent>=f))
+    preserved = z.Or(g+spent>=f,new<=g,z.And(old<=total,least(total,f)<=g))
     step = z.And(inv(old,new,spent),f>=0,g>=0,preserved)
     prove("Gains arbitrary subset",step,cover<=least(new,g)+spent)
     first,gone = z.Ints("first gone")
