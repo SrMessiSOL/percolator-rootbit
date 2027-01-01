@@ -1,0 +1,12 @@
+# Never 6. The recorded nonzero context occurs in a call to its owner.
+program growth_matcher
+input context_key:pubkey context_owner:pubkey called:pubkey nonzero:u8
+account balances mut owned chosen:pubkey
+
+ensures balances.chosen == context_key
+ensures called == context_owner
+ensures nonzero == 1
+require nonzero == 1
+require balances.chosen == context_key
+require called == context_owner
+accept

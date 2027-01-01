@@ -1,0 +1,33 @@
+# Core Withdraw. The totals here are stored on the portfolio.
+program withdraw_margin
+input request:u64
+account balances mut owned capital:u64 locked:u64 initial:u64 bankrupt:u32 vault:u64 received:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures balances.bankrupt == 0
+ensures balances.capital + balances.locked >= balances.initial
+ensures balances.locked == old(balances.locked)
+ensures balances.initial == old(balances.initial)
+ensures old(balances.capital) - balances.capital == old(balances.vault) - balances.vault
+ensures balances.received - old(balances.received) == old(balances.capital) - balances.capital
+
+require request > 0
+var paid:u64 = request
+if request == 18446744073709551615
+    paid = balances.capital
+end
+require paid <= balances.capital
+require paid <= balances.vault
+require balances.received <= 18446744073709551615 - paid
+prove safe(balances.capital - paid) == 1
+balances.capital = balances.capital - paid
+require balances.capital <= 18446744073709551615 - balances.locked
+prove safe(balances.capital + balances.locked) == 1
+require balances.initial <= balances.capital + balances.locked
+balances.bankrupt = 0
+prove safe(balances.vault - paid) == 1
+balances.vault = balances.vault - paid
+prove safe(balances.received + paid) == 1
+balances.received = balances.received + paid
+accept

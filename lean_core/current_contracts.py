@@ -73,6 +73,10 @@ def collect(project, lean):
             declarations = ["ExactCost","BothGainsOrNone","NoHiddenLoss","MoreNeedsAll"]
         if module == "current_premium":
             audit, declarations = "Percolator/Core/Audit/Trade.lean", ["PremiumMoves"]
+        if module == "current_withdraw":
+            audit = "Percolator/Core/Audit/WithdrawCollateral.lean"
+            declarations = ["OnlyIf","Works","WorksWithoutPositions","YourFreeMoneyPays",
+                            "TokensArrive","NothingElseChanges","LeavesTheInitialMargin"]
         if module == "current_takeover":
             declarations = ["TakesWhatIsNeeded","NoTinyPieces","TheFee","OnlyThisPositionMoves"]
         if module == "current_keeper":
@@ -117,6 +121,7 @@ def collect(project, lean):
     import current_lifetime, current_signers, current_trading, current_funding, current_consent
     import current_keeper, current_dex, current_premium, current_equity
     import current_takeover, current_lending
+    import current_withdraw, current_growth
     steps, failures = [cross], []
 
     def record(name, result, contracts):
@@ -147,6 +152,7 @@ def collect(project, lean):
     checks_to_run = [
         (current_lifetime,(project,lean,history)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
+        (current_withdraw,(project,)), (current_growth,(project,history)),
         (current_takeover,(project,)), (current_lending,(project,history)),
         (current_funding,(project,)), (current_keeper,(project,lean)),
     ]
@@ -165,6 +171,13 @@ def collect(project, lean):
                     for spec in source["contracts"]:
                         add(key,label,source["source_sha256"],spec)
                         contracts.append(spec)
+            elif module is current_growth:
+                require(sorted(map(int,item["selectors"])) == TAGS, "missing growth selector")
+                contracts = []
+                for key,source in item["selectors"].items():
+                    require(source["contracts"] and source["source_sha256"] == index[key]["source_sha256"],
+                            "missing growth observation "+key)
+                    contracts.extend(source["contracts"])
             else:
                 contracts = item["contracts"]
                 if "selector" in item:
