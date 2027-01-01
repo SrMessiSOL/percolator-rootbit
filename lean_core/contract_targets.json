@@ -64,6 +64,23 @@
     "TradeOp11.OnlyIf",
     "TradeOp11.WhatItDoes"
   ],
+  "exit_clear.root": [
+    "Exit.OwnExitEver",
+    "Exit.MarketOpensAgain",
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_collect.root": [
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_release.root": [
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
   "funding_left.root": [
     "Cranks.Price.Effect"
   ],

@@ -1,0 +1,28 @@
+# Exit. The amount available at resolution includes the old pool.
+program exit_release
+input slot:u64 starting_pool:u64
+account balances mut owned status:u8 since:u64 pool:u64 gains:u64 numerator:u64 denominator:u64
+
+ensures balances.status == 2
+ensures balances.numerator <= balances.denominator
+ensures balances.denominator == old(balances.gains)
+ensures balances.gains == old(balances.gains)
+
+require balances.status == 1
+require balances.since < slot
+require starting_pool <= balances.pool
+balances.status = 2
+balances.numerator = balances.pool
+if balances.gains < balances.pool
+    balances.numerator = balances.gains
+end
+balances.denominator = balances.gains
+if balances.gains == 0
+    balances.pool = 0
+end
+if starting_pool < balances.gains
+    prove balances.numerator >= starting_pool
+else
+    prove balances.numerator == balances.gains
+end
+accept

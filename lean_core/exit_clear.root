@@ -1,0 +1,26 @@
+# Exit. A settled row on a winding market or on a side with no contracts.
+program exit_clear
+input status:u8 interest:u64
+account balances mut owned capital:u64 total:u64 locked:u64 gain:u64 units:u64 legs:u64
+
+ensures balances.capital + balances.total == old(balances.capital) + old(balances.total)
+ensures balances.locked == 0
+ensures balances.units == 0
+ensures balances.gain == old(balances.gain)
+ensures balances.legs + 1 == old(balances.legs)
+
+if status == 0
+    require interest == 0
+else
+    require status == 1
+end
+require balances.legs > 0
+require balances.total >= balances.locked
+require balances.capital <= 18446744073709551615 - balances.total
+prove safe(balances.capital + balances.locked) == 1
+balances.capital = balances.capital + balances.locked
+balances.total = balances.total - balances.locked
+balances.locked = 0
+balances.units = 0
+balances.legs = balances.legs - 1
+accept
