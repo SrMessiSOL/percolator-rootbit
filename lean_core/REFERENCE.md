@@ -143,6 +143,7 @@ every modeled input in scope. Each proof requires a satisfiable domain.
 * [Exit](current_exit_path.py) links a survivor or a cleared row to the next action at the same market and slot. The withdrawal argument uses the resolved amount, including the full-balance request.
 * [NoRug](current_booked.py) binds the booked amount to the position and carries the unbounded natural tally for the lock and backing clauses across record steps.
 * [Places through finish](current_route.py) checks the first available slot, both reservations, the positive order rank and the matcher response cursor on the two ordered passes. On a takeover only the taker needs an empty slot.
+* [Exit payout induction](current_exit_paid.py) reads the native booking, resolution, claim and leave relations. It carries the same market denominator, the holder's accumulated lower bound after losses and the recipient's paidTo sum, including repeated destinations.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

@@ -138,6 +138,12 @@
     "Exit.EverybodyLeavesTheDex",
     "Exit.EverybodyLeavesADeadMarket"
   ],
+  "exit_paid.root": [
+    "Exit.EverybodyCanLeave",
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
   "exit_path_book.root": [
     "Exit.OwnExitEver",
     "Exit.NobodyStuckEver",

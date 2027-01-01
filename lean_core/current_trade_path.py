@@ -137,17 +137,31 @@ def scan_flags(tag,lines,second):
     for prefix in ("","step_"):
         require(f"let {prefix}read_17:u64 = "+packed_fields in second,"same packed market")
     head = second.index("let calc1:u64 = step_read_17 / 281474976710656")
-    status_row = fragment(second[head:head+7],{"step_read_17":packed_market})
-    prove(f"Trade {tag} same lending rate and active status",base,
-          z.And(status_row.ok,status_row[1]==rate,status_row[4]==bit(status==0)))
+    # Bind the generated quotient expressions to an arbitrary input word.
+    word = z.Int("input_header")
+    status_row = fragment(second[head:head+7],{"step_read_17":word})
+    hdr = fragment(lines[t:t+2]+lines[f:f+3],{"read_17":word})
+    byte = (word / 2**32) % 256
+    fee = word / 2**48
+    prove(f"Trade {tag} both generated header reads",words(word),z.And(
+          status_row.ok,hdr.ok,*hdr.flags,status_row[1]==fee,status_row[4]==bit(byte==0),
+          hdr[2+n]==byte,hdr[156]==fee,hdr[158]==byte))
+    # Exhibit the quotient and the remainder for each extraction.
+    high = status+pad*256+rate*65536
+    low = marker+status*2**32+pad*2**40
+    for dividend,quotient,remainder,divisor in (
+            (packed_market,high,marker,2**32),(high,pad+rate*256,status,256),
+            (packed_market,rate,low,2**48)):
+        prove(f"Trade {tag} header decomposition {divisor}",base,z.And(
+              dividend==quotient*divisor+remainder,0<=remainder,remainder<divisor,
+              words(dividend,quotient)))
+        d,q,r = z.Ints("d q r")
+        prove(f"Trade {tag} unique header digits {divisor}",
+              z.And(q>=0,r>=0,r<divisor,d==q*divisor+r),
+              z.And(d/divisor==q,d%divisor==r))
     old = z.And(status==0,z.Or(price==0,clock>last+age))
     def stale(prev,units):
         return bit(z.Or(prev!=0,z.And(old,units+qty!=0)))
-    # Prove the four consecutive blocks at the actual assignments.
-    # Split the packed header from the clock and occupancy comparisons.
-    hdr = fragment(lines[t:t+2]+lines[f:f+3],args)
-    prove(f"Trade {tag} unpack header",base,z.And(hdr.ok,*hdr.flags,
-          hdr[2+n]==status,hdr[156]==rate,hdr[158]==status))
     age_test = fragment(lines[t+2:t+38],{2+n:status,**args})
     prove(f"Trade {tag} active price",base,z.And(age_test.ok,*age_test.flags,
           age_test[12+n]==bit(old)))
@@ -636,7 +650,16 @@ def verify(project,history):
     inventory = json.loads((project/"inventory.json").read_bytes())["selectors"]
     verify_image(build,(project/"program.elf").read_bytes())
     require(build["compiler"]==CURRENT_COMPILER and build["reference"]==UPSTREAM,"trade build")
-    bindings,proofs = {},[]
+    bindings,proofs,failures = {},[],[]
+    def discharge(check,*args):
+        try:
+            result = check(*args)
+            if result is not None:
+                proofs.extend(result if isinstance(result,list) else [result])
+        except Exception as error:
+            error.add_note(f"Trade {tag} {check.__name__}")
+            failures.append(error)
+
     floors()
     cushion()
     single_fill()
@@ -656,23 +679,26 @@ def verify(project,history):
         first = [s.strip().replace("fn2_calc","calc") for s in source.splitlines()]
         shared = common(tag,lines)
         handoff(tag,lines)
-        scan_flags(tag,first,lines)
-        share(tag,first,True)
-        share(tag,lines,False)
+        discharge(scan_flags,tag,first,lines)
+        discharge(share,tag,first,True)
+        discharge(share,tag,lines,False)
         for i,name in enumerate(("bid","ask")):
-            booking(tag,shared,i)
-            topups(tag,[s.replace("finishcalc","calc") for s in lines],i,name)
+            discharge(booking,tag,shared,i)
+            discharge(topups,tag,[s.replace("finishcalc","calc") for s in lines],i,name)
             for j,offset in enumerate((72,80)):
                 n = 443+40*i+10*j if tag==11 else 546+16*i+j
                 require(f"store64(tail({name}), step_tail_{i} + {offset}, calc{n})" in lines,
                         "margin store")
-        proofs.append(joint_payment(project,tag,shared))
-        split_price(tag,shared)
-        flags(tag,shared,lines)
-        proofs.append(carry(project,tag,lines))
-        proofs.extend(finish(project,tag,lines,False))
+        discharge(joint_payment,project,tag,shared)
+        discharge(split_price,tag,shared)
+        discharge(flags,tag,shared,lines)
+        discharge(carry,project,tag,lines)
+        discharge(finish,project,tag,lines,False)
         if tag==11:
-            proofs.extend(finish(project,tag,lines,True))
+            discharge(finish,project,tag,lines,True)
+    if failures:
+        raise ExceptionGroup("Trade source obligations",failures)
+    require(len(proofs)==10,"expected settlement, carry and both closing guards")
     return dict(targets=["TradeOp11.TradingWorks","TradeOp11.ReducingAtTheMarkWorks",
                          "TradeOp23.AnsweredTradesWork"],source_sha256=bindings,
                 contracts=proofs,scope=__doc__,whole_call_admission=False,formal_equivalence=False)
