@@ -63,9 +63,13 @@ def collect(project, lean):
         programs.add(name)
         entry = index.setdefault(key, dict(source=path.name, source_sha256=digest, projections=[]))
         page, *declarations = TARGETS[7 if module == "current_exit" else int(key)]
+        if module == "current_funding":
+            declarations += ["Price.DownAndUpCancel", "Price.UpdatesAddUp"]
         if module == "current_trading" and key == "23":
             declarations.append("OnlyGoodAnswers")
         audit = "Percolator/Core/Audit/"+page+".lean"
+        if module == "current_keeper":
+            audit, declarations = "Percolator/Audit/Keepers.lean", ["OnePriceInASlot"]
         lines = (lean/audit).read_text().splitlines()
         require(all(any(line.startswith("def "+decl+" ") for line in lines)
                     for decl in declarations), "unrecognized upstream declaration in "+page)
@@ -142,6 +146,28 @@ def collect(project, lean):
             for spec in item["contracts"]:
                 add(key,"current_trading",item["source_sha256"],spec)
         record("trading",trading,[s for item in trading["selectors"].values() for s in item["contracts"]])
+    except Exception as error:
+        failures.append(error)
+    try:
+        from current_funding import verify as funding_checks
+        funding = funding_checks(project)
+        for spec in funding["contracts"]:
+            add("4","current_funding",funding["source_sha256"],spec)
+        record("funding",funding,funding["contracts"])
+    except Exception as error:
+        failures.append(error)
+    try:
+        from current_consent import verify as owner_checks
+        owners = owner_checks(project,history,signers)
+        record("consent",owners,owners["contracts"])
+    except Exception as error:
+        failures.append(error)
+    try:
+        from current_keeper import verify as keeper_checks
+        keeper = keeper_checks(project,lean)
+        for spec in keeper["contracts"]:
+            add("4","current_keeper",keeper["source_sha256"],spec)
+        record("keeper",keeper,keeper["contracts"])
     except Exception as error:
         failures.append(error)
     if failures:

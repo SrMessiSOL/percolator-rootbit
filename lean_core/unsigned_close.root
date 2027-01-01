@@ -1,0 +1,21 @@
+# Never.Emptied. Snapshot the old portfolio and the resulting data size.
+program unsigned_close
+account balances mut owned bankrupt:u64 capital:u64 locked:u64 maintenance:u64 initial:u64 occupied:u64 data_size:u64
+
+ensures old(balances.bankrupt) == 1
+ensures old(balances.capital) == 0
+ensures old(balances.locked) == 0
+ensures old(balances.maintenance) == 0
+ensures old(balances.initial) == 0
+ensures old(balances.occupied) == 0
+ensures balances.data_size == 0
+
+require balances.data_size == 904
+require balances.bankrupt == 1
+require balances.capital == 0
+require balances.locked == 0
+require balances.maintenance == 0
+require balances.initial == 0
+require balances.occupied == 0
+balances.data_size = 0
+accept

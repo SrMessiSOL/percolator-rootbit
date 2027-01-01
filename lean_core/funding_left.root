@@ -1,0 +1,48 @@
+# Cranks.Price.left, after the slot sum and the rounded charge.
+program funding_left
+input accrued:u64 charged:u64 limit:u64 empty:u8
+account balances mut owned owed:u64
+
+ensures balances.owed <= 4611686018427387904 + limit
+ensures balances.owed + limit >= 4611686018427387904
+
+require limit <= 108000000000000000
+require empty <= 1
+if empty == 1
+    require charged == 0
+    balances.owed = 4611686018427387904
+    prove balances.owed == 4611686018427387904
+else
+    if accrued >= 4611686018427387904
+        prove safe(accrued - 4611686018427387904) == 1
+        let above:u64 = accrued - 4611686018427387904
+        require charged <= above
+        prove safe(above - charged) == 1
+        let due_long:u64 = above - charged
+        if due_long <= limit
+            prove safe(accrued - charged) == 1
+            balances.owed = accrued - charged
+            prove balances.owed + charged == accrued
+        else
+            prove safe(4611686018427387904 + limit) == 1
+            balances.owed = 4611686018427387904 + limit
+            prove balances.owed == 4611686018427387904 + limit
+        end
+    else
+        prove safe(4611686018427387904 - accrued) == 1
+        let below:u64 = 4611686018427387904 - accrued
+        require charged <= below
+        prove safe(below - charged) == 1
+        let due_short:u64 = below - charged
+        if due_short <= limit
+            prove safe(accrued + charged) == 1
+            balances.owed = accrued + charged
+            prove balances.owed == accrued + charged
+        else
+            prove safe(4611686018427387904 - limit) == 1
+            balances.owed = 4611686018427387904 - limit
+            prove balances.owed + limit == 4611686018427387904
+        end
+    end
+end
+accept
