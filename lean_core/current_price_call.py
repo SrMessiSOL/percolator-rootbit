@@ -149,7 +149,18 @@ class Chain:
         base = z.And(*self.known,law,p.links[name])
         label = "Price.Works "+name
         prove(label+" admission iff",base,p.gates[name]==allowed)
-        if facts or keep:
+        if name in ("long","short"):
+            # Show the quotient and recovered low-word remainder first.
+            # Branch on the very same direction bit as the movement
+            # expression. Preserve the full result on both branches.
+            prefix = z.And(base,allowed)
+            cuts = z.And(*facts[:2])
+            prove(label+" division outputs",prefix,cuts)
+            wins = p.reg(127)==int(name=="long")
+            for side in (True,False):
+                prove(label+" results "+str(side),z.And(prefix,cuts,wins==side),
+                      z.And(*facts,*keep))
+        elif facts or keep:
             prove(label+" results",z.And(base,allowed),z.And(*facts,*keep))
         self.results[name] = z.And(*facts,*keep)
         self.known.extend(keep)

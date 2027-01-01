@@ -1,0 +1,23 @@
+# Owner invocation and the post-call prefix. A resize is allowed
+# if both length views agree and the complete answer area remains.
+program answer_reply
+input code:u64 previous:u64 program_key:pubkey writer_owner:pubkey info_len:u64
+account balances mut owned header:u64 echo:u64 rent:u64 length:u64
+
+ensures balances.length >= 144
+ensures balances.length == info_len
+ensures balances.header == 1413829197
+ensures balances.echo != previous
+ensures balances.rent > 0
+require code == 0
+require program_key == writer_owner
+require balances.length == info_len
+require balances.length >= 144
+require balances.rent > 0
+require balances.header == 1413829197
+if previous == 18446744073709551615
+    require balances.echo == 0
+else
+    require balances.echo == previous + 1
+end
+accept

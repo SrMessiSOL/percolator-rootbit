@@ -166,6 +166,7 @@ def collect(project, lean):
     import current_inside, current_transfer_examples, current_trade_examples, current_portfolio_examples
     import current_flat
     import current_exit_route
+    import current_walk_total, current_market_limits, current_answers, current_no_rug
     import current_release, current_lock, current_walk_call, current_offer_call, current_headers
     import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
@@ -222,6 +223,9 @@ def collect(project, lean):
         (current_portfolio_examples,(project,history)),
         (current_flat,(project,history)),
         (current_exit_route,(project,history)),
+        (current_walk_total,(project,history)),
+        (current_market_limits,(project,history)),
+        (current_answers,(project,history)),
         (current_release,(project,history)), (current_headers,(project,history)),
         (current_leavers,(project,)), (current_tallied,(project,history,walk)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
@@ -234,6 +238,7 @@ def collect(project, lean):
         (current_price_call,(project,history)), (current_lock,(project,history)),
         (current_walk_call,(project,history)), (current_offer_call,(project,history)),
         (current_funding,(project,)), (current_keeper,(project,lean)),
+        (current_no_rug,(project,history)),
     ]
     if signers is not None:
         checks_to_run.extend([(current_consent,(project,history,signers)),

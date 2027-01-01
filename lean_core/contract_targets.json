@@ -2,6 +2,15 @@
   "always_can_close.root": [
     "Exit.AlwaysCanClose"
   ],
+  "answer_quote.root": [
+    "TradeOp23.OnlyGoodAnswers"
+  ],
+  "answer_reply.root": [
+    "TradeOp23.OnlyGoodAnswers"
+  ],
+  "answer_request.root": [
+    "TradeOp23.AskedOnce"
+  ],
   "buffer_floor.root": [
     "NoRugText.BankruptcyBufferStays"
   ],
@@ -202,6 +211,18 @@
     "Never.RulesNeverChange",
     "Never.NumbersAreNew",
     "Never.AMarketStaysUntilItHasEnded"
+  ],
+  "market_limits_close.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "market_limits_fill.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "market_limits_price.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
   ],
   "market_money.root": [
     "PortfolioText.MarketMoney"
@@ -514,6 +535,11 @@
   "takeover_move.root": [
     "TakeoverText.OnlyThisPositionMoves"
   ],
+  "tallied.root": [
+    "NoRugText.LockStays",
+    "NoRugText.BankruptcyBufferStays",
+    "NoRugText.GainsStayBacked"
+  ],
   "thin_calls.root": [
     "CloseThinText.NoFreeRide"
   ],
@@ -643,6 +669,9 @@
   ],
   "walk_cash_release.root": [
     "Never.RecordsFollowTheVault"
+  ],
+  "walk_total_pass.root": [
+    "PortfolioText.OneOfThemWorks"
   ],
   "walk_witness_choice.root": [
     "PortfolioText.OneOfThemWorks"

@@ -1,0 +1,20 @@
+# Price updates always check the value of the larger side at the new price.
+program market_limits_price
+input quote:u64 whole:u64 leftover:u64
+account balances mut owned mark:u64 worth:u64
+
+ensures balances.mark > 0
+ensures balances.mark <= 1000000000000
+ensures balances.worth <= 100000000000000000
+ensures whole * 1000000 + leftover <= balances.worth * 1000000
+
+require quote > 0
+require quote <= 1000000000000
+require leftover < 1000000
+balances.mark = quote
+balances.worth = whole
+if leftover > 0
+    balances.worth = balances.worth + 1
+end
+require balances.worth <= 100000000000000000
+accept

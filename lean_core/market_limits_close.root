@@ -1,0 +1,34 @@
+# Reduction in 12. In a surviving active market, both sides get the
+# remaining open interest, or both go to zero if either share is too low.
+program market_limits_close
+input retired:u64 units:u64
+account balances mut owned own:u64 other:u64 basis:u64 rest:u64
+
+ensures balances.own == balances.other
+ensures balances.own <= balances.basis
+ensures balances.other <= balances.rest
+ensures balances.own <= old(balances.own)
+
+require balances.own == balances.other
+require balances.own <= 10000000000000
+require balances.own <= balances.basis
+require balances.other <= balances.rest
+require balances.basis <= 10000000000000000
+require units <= balances.basis
+require retired <= balances.own
+require units + balances.own <= balances.basis + retired
+
+balances.basis = balances.basis - units
+balances.own = balances.own - retired
+if balances.own * 1000 < balances.basis
+    balances.own = 0
+end
+if balances.own * 1000 < balances.rest
+    balances.own = 0
+end
+balances.other = balances.own
+if balances.own > 0
+    prove balances.basis <= balances.own * 1000
+    prove balances.rest <= balances.own * 1000
+end
+accept
