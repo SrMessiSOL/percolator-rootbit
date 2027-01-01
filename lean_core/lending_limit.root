@@ -1,0 +1,18 @@
+# Never 7. Only the case of a net increase is constrained.
+# ceiling is the checked quotient from the generated market visit.
+program lending_limit
+input ceiling:u64 increase:u64
+account balances mut owned cash:u64 lent:u64
+
+ensures balances.lent > old(balances.lent)
+ensures balances.lent <= ceiling
+ensures balances.cash + balances.lent == old(balances.cash) + old(balances.lent)
+require increase > 0
+require balances.lent <= ceiling
+require increase <= ceiling - balances.lent
+require increase <= balances.cash
+prove safe(balances.cash - increase) == 1
+prove safe(balances.lent + increase) == 1
+balances.cash = balances.cash - increase
+balances.lent = balances.lent + increase
+accept

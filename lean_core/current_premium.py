@@ -64,19 +64,28 @@ class Fill:
             dest = "market."+field+" = "
             require([s for s in self.lines if s.startswith(dest)]==[dest+self.name(n)],
                     "premium store "+field)
-        require(self.lines.count("var st_slot:u64 = clock_slot()")==1 and
-                not any(s.startswith("st_slot = ") for s in self.lines),"fill clock")
+        # Each generated loop copies the slot through a carry register.
+        # Bind the unique clock read, carry and identity assignment in order.
+        clock = "var st_slot:u64 = clock_slot()"
+        carry = "let step_carry_slot:u64 = st_slot"
+        again = "st_slot = step_carry_slot"
+        require([s for s in self.lines if s.startswith(("var st_slot:", "st_slot = "))
+                 or "step_carry_slot" in s]==[clock,carry,again] and
+                self.lines.index(clock)<self.lines.index(carry)<
+                self.lines.index("market.premiumSlot = "+self.name(417))<
+                self.lines.index(again),"fill clock")
 
     def name(self, n):
         if self.tag==23:
-            n = n+29 if n>=39 else 64 if n==36 else n
+            # The matcher uses one more local for the second capacity.
+            n = {36:64,39:68,42:72}.get(n,n+29 if n>=44 else n)
         return "step_fn2_calc"+str(n)
 
     def rename(self, match):
         n = int(match[1])
         if self.tag==23:
-            require(n<=14 or n==64 or n>=68,"unexpected matcher input")
-            n = n-29 if n>=68 else 36 if n==64 else n
+            require(n<=14 or n in (64,68,72) or n>=73,"unexpected matcher input")
+            n = {64:36,68:39,72:42}.get(n,n-29 if n>=73 else n)
         return "calc"+str(n)
 
     def block(self, start, stop):

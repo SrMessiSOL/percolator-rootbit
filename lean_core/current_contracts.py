@@ -73,6 +73,8 @@ def collect(project, lean):
             declarations = ["ExactCost","BothGainsOrNone","NoHiddenLoss","MoreNeedsAll"]
         if module == "current_premium":
             audit, declarations = "Percolator/Core/Audit/Trade.lean", ["PremiumMoves"]
+        if module == "current_takeover":
+            declarations = ["TakesWhatIsNeeded","NoTinyPieces","TheFee","OnlyThisPositionMoves"]
         if module == "current_keeper":
             audit, declarations = "Percolator/Audit/Keepers.lean", ["OnePriceInASlot"]
         lines = (lean/audit).read_text().splitlines()
@@ -114,6 +116,7 @@ def collect(project, lean):
                  fields=contract["fields"], report="current-price-history.json", history_proved=False)
     import current_lifetime, current_signers, current_trading, current_funding, current_consent
     import current_keeper, current_dex, current_premium, current_equity
+    import current_takeover, current_lending
     steps, failures = [cross], []
 
     def record(name, result, contracts):
@@ -144,6 +147,7 @@ def collect(project, lean):
     checks_to_run = [
         (current_lifetime,(project,lean,history)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
+        (current_takeover,(project,)), (current_lending,(project,history)),
         (current_funding,(project,)), (current_keeper,(project,lean)),
     ]
     if signers is not None:

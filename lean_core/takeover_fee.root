@@ -1,0 +1,31 @@
+# Audit.Takeover.TheFee. Only the selected lock changes in each portfolio.
+program takeover_fee
+input nominal:u64 share:u64 keepL:u64 keepT:u64 payL:u64 payT:u64
+account balances mut owned fee:u64 freeL:u64 lockL:u64 freeT:u64 lockT:u64
+
+ensures balances.fee <= nominal
+ensures balances.fee <= share
+ensures balances.freeL + balances.lockL + balances.fee == old(balances.freeL) + old(balances.lockL)
+ensures balances.freeT + balances.lockT == old(balances.freeT) + old(balances.lockT) + balances.fee
+
+if nominal <= share
+    balances.fee = nominal
+else
+    balances.fee = share
+end
+require share <= balances.lockL
+prove safe(balances.lockL - balances.fee) == 1
+let net:u64 = balances.lockL - balances.fee
+require keepL <= net
+require keepT <= balances.lockT
+let releaseL:u64 = net - keepL
+let releaseT:u64 = balances.lockT - keepT
+let availableL:u64 = balances.freeL + releaseL
+let availableT:u64 = balances.freeT + releaseT + balances.fee
+require payL <= availableL
+require payT <= availableT
+balances.freeL = availableL - payL
+balances.freeT = availableT - payT
+balances.lockL = keepL + payL
+balances.lockT = keepT + payT
+accept

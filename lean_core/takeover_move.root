@@ -1,0 +1,16 @@
+# Audit.Takeover.OnlyThisPositionMoves, raw units at the market.
+program takeover_move
+input gone:u64 added:u64
+account balances mut owned loser:u64 taker:u64
+
+ensures balances.loser + gone == old(balances.loser)
+ensures balances.taker <= old(balances.taker) + gone
+
+require added <= gone
+require gone <= balances.loser
+require added <= 18446744073709551615 - balances.taker
+prove safe(balances.loser - gone) == 1
+balances.loser = balances.loser - gone
+prove safe(balances.taker + added) == 1
+balances.taker = balances.taker + added
+accept
