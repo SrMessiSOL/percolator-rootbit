@@ -1,10 +1,31 @@
-# Resolve.ClaimCall.Effect. The checked fixed-ratio payout is an input.
+# Resolve.ClaimCall. Split the wide quotient into two unsigned limbs.
 program claim_settle
-input gain:u64 pay:u64 cross_key:u8 buffer_key:u8 reward_key:u8
+input tag:u8 slot:u8 portfolio_bytes:u64 portfolio_rent:u64 market_rent:u64 market_marker:u64 portfolio_marker:u64 status:u8 market_dex:pubkey portfolio_dex:pubkey active:u8 side:u8 row_market:pubkey basis:u64 locked:u64 gain:u64 denominator:u64 quotient_low:u64 quotient_high:u64 cross_key:u8 buffer_key:u8 reward_key:u8
 account balances mut owned capital:u64 gains:u64 pool:u64 cross:u64 buffer:u64 rewards:u64
 
 ensures balances.capital == old(balances.capital) + pay
 ensures balances.gains + gain == old(balances.gains)
+
+require tag == 17
+require slot < 8
+require portfolio_bytes == 904
+require market_rent > 0
+require portfolio_rent > 0
+require market_marker == 1347701581
+require portfolio_marker == 1330398800
+require status == 2
+require market_dex == portfolio_dex
+require active != 0
+require side == 0
+require row_market == balances.key
+require basis == 0
+require locked == 0
+
+var pay:u64 = 0
+if denominator != 0
+    require quotient_high == 0
+    pay = quotient_low
+end
 
 require gain <= balances.gains
 require pay <= balances.pool

@@ -175,11 +175,59 @@ def check(project, source, op, policy):
         z.Implies(native == 0, z.And(paid_sol == src_sol, got_sol == dst_sol)))
     prove(prefix+"TokensArrive at commit under SPL semantics", committed, transferred)
 
-    contract = observations(project, "payin", 4,
-        {"amount": amount, "balances.recorded": p.before[target], "balances.paid_from": src,
-         "balances.vault": dst, "balances.key": key["goal"], "payer.key": key["payer"]},
-        {"balances.recorded": p.after[target], "balances.paid_from": out, "balances.vault": received},
-        "payer", committed, prefix.strip())
+    # Compare refusals and admissions on three stages of the same call.
+    # No output is used to decide admission. Even with an arbitrary SPL
+    # return, a successful token transfer must fit both amount fields.
+    # This projection follows from the existing SPL response contract.
+    room = z.And(qty <= src, dst + qty < 2**64)
+    prove(prefix+"SPL amount bounds", committed, room)
+    phase = z.Int("payin_phase")
+    at_commit = phase == 2
+    inputs = z.And(domain, phase >= 0, phase <= 2,
+                   z.Implies(z.And(at_commit, reaches, returned), room))
+    admitted = z.If(phase == 0, pre, z.If(phase == 1, reaches, ok))
+    observed = z.And(inputs, admitted, z.Implies(at_commit, committed))
+
+    # The symbolic loader's count and length are unbounded naturals. Its
+    # only tests are == 7 and >= 9, preserved by saturating at the word max.
+    def length_word(n):
+        return z.If(n < 2**64, n, 2**64 - 1)
+
+    def bit(value):
+        return z.If(value, 1, 0)
+
+    fields = {
+        "tag": tag, "amount": amount, "at_cpi": bit(phase >= 1),
+        "commit": bit(at_commit), "spl_result": bit(returned),
+        "accounts": length_word(count), "data_size": length_word(size),
+        "payer_signed": bit(p.signed), "goal_write": bit(writable["goal"]),
+        "source_write": bit(writable["source"]), "vault_write": bit(writable["vault"]),
+        "pid": pid, "dex_key": key["dex"], "source_key": key["source"],
+        "mint_key": key["mint"], "vault_key": key["vault"], "spl_key": key["spl"],
+        "classic": z.IntVal(TOKEN), "dex_owner": owner["dex"], "goal_owner": owner["goal"],
+        "dex_size": length["dex"], "goal_size": length["goal"],
+        "dex_sol": lamports["dex"], "goal_sol": lamports["goal"],
+        "source_sol": src_sol, "vault_sol": dst_sol,
+        "dex_magic": p.dex[0, 4], "goal_magic": p.before["goal", 0, 4],
+        "goal_dex": p.before["goal", 8 if op == 6 else 16, 32],
+        "stored_mint": p.dex[8, 32], "stored_vault": p.dex[40, 32],
+        "status": z.IntVal(0) if op == 6 else p.before["goal", 4, 1],
+        "balances.recorded": p.before[target], "balances.paid_from": src,
+        "balances.vault": dst, "balances.key": key["goal"], "payer.key": key["payer"]}
+    contract = observations(project, "payin", 4, fields,
+        {"balances.recorded": p.after[target], "balances.paid_from": z.If(at_commit, out, src),
+         "balances.vault": z.If(at_commit, received, dst)},
+        "payer", observed, prefix.strip(), admission=(inputs, admitted))
+
+    # Each refusal phase has a witness. Before the CPI, a low token
+    # balance alone must not reject the request.
+    witness(z.And(inputs, phase == 0, z.Not(p.signed), z.Not(admitted),
+                  z.substitute(pre, (p.signed, z.BoolVal(True)))), prefix+"unsigned refusal")
+    witness(z.And(inputs, phase == 0, admitted, src < qty), prefix+"request before funds check")
+    witness(z.And(inputs, phase == 1, pre, z.Not(writable["source"]), z.Not(admitted)),
+            prefix+"deferred write refusal")
+    witness(z.And(inputs, phase == 2, reaches, z.Not(returned), z.Not(admitted)),
+            prefix+"SPL refusal")
 
     # Same call, state, keys and instruction. Only the payer's signature
     # changes between the singleton signer list and the empty one.
@@ -203,12 +251,16 @@ def check(project, source, op, policy):
         others = [g for label, g in checks.items() if label != name]
         witness(z.And(domain, p.ok, *others, z.Not(check_guard), z.Not(allowed)),
                 prefix+"MUTATION REJECTED missing "+name)
-    return {"contract": contract, "only_if": "seven distinct roles and decoded guards",
+    return {"contract": contract,
+            "admission_phases": ["before runtime writes", "at SPL invocation", "at SPL commit"],
+            "only_if": "seven distinct roles and decoded guards",
             "works": "conditional on LocalTxSetup, SplTransferFacts and SPL success guarantee",
             "goal_gets_it": "record, positions and unchanged account envelope",
             "nothing_else_changes": sorted(writes),
             "tokens_arrive": "conditional on SPL response semantics at commit",
-            "witnesses": ["Shown", "delegate with trailing data", "native at zero lamports"],
+            "witnesses": ["Shown", "delegate with trailing data", "native at zero lamports",
+                          "unsigned refusal", "request before funds check",
+                          "deferred write refusal", "SPL refusal"],
             "removed_guard_controls": sorted(checks)}
 
 
@@ -230,7 +282,7 @@ def verify(project: Path):
                 "unbound PayIn source")
         report[str(op)] = dict(source_sha256=digest, **check(project, handlers[op], op, policy))
     return dict(reference=meta["reference"], selectors=report, formal_equivalence=False,
-                scope="decoded generated PayIn source with symbolic loader and committed account projections",
+                scope="PayIn admission and refusal with symbolic loader, deferred writes and SPL commit",
                 limitations=["loader and CPI write enforcement are modeled, not verified against the runtime",
                              "classic SPL response and unrelated account preservation are external contracts",
                              "no compiler, linked ELF, transaction execution or reachability proof"])

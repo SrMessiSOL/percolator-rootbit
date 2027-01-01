@@ -15,7 +15,7 @@ import z3 as z
 from backing_invariants import prove, require
 from current_core import CURRENT_COMPILER, UPSTREAM, verify_image
 from rootbit_observations import observations
-from source_init import Creation, promises
+from source_init import Creation, promises, key, CLASSIC, NATIVE
 from source_price import Price, required
 
 
@@ -42,9 +42,23 @@ def initialize(project, source):
               "bump": p.bump, "precision": p.before["mint",44,1], "allow_freeze": p.ix[1,1],
               "quote_mint": p.meta["mint"]["key"], "vault_key": p.meta["vault"]["key"],
               "balances.cash": p.meta["payer"]["lamports"], "balances.reserve": reserve, "missing": missing}
+    before.update({"tag":p.ix[0,1], "count":p.argc, "size":p.nbytes, "program_key":p.program,
+                   "token_address":p.meta["classic"]["key"], "classic_token":z.IntVal(key(CLASSIC)),
+                   "system_address":p.meta["system"]["key"], "system_key":z.IntVal(0),
+                   "native_mint":z.IntVal(key(NATIVE)), "canonical":p.canonical,
+                   "dex_rent":p.meta["dex"]["lamports"], "mint_rent":p.meta["mint"]["lamports"],
+                   "initialized":p.before["mint",45,1], "freeze_option":p.before["mint",46,4]})
+    for role in ("dex","payer","mint","vault"):
+        record = p.meta[role]
+        before[role+"_owner"] = record["owner"]
+        before[role+"_size"] = record["size"]
+        if role!="mint":
+            before[role+"_write"] = z.If(record["mut"],1,0)
+        if role in ("dex","payer"):
+            before[role+"_signed"] = z.If(record["signer"],1,0)
     after = {**dex(p.after), "balances.cash": p.cash, "balances.reserve": p.balance}
     return observations(project, "dex_creation", 12, before, after, "payer", domain,
-                        "InitDex", signed_record=True)
+                        "InitDex", signed_record=True, admission=(z.And(*p.domain),p.ok))
 
 
 def price(project, source):

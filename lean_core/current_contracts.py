@@ -63,6 +63,16 @@ def collect(project, lean):
         programs.add(name)
         entry = index.setdefault(key, dict(source=path.name, source_sha256=digest, projections=[]))
         page, *declarations = TARGETS[7 if module == "current_exit" else int(key)]
+        if module in ("current_payin","current_payout"):
+            declarations += ["OnlyIf","Works"]
+        if module == "current_genesis" and key=="0":
+            declarations.append("Works")
+        if module == "current_create":
+            declarations += ["Works","MarginCoversFiveMoves"]
+        if module == "current_resolve":
+            declarations += ["ResolveCall.OnlyIf","ResolveCall.Works"]
+        if module == "current_claims" and name=="claim_settle.root":
+            declarations += ["ClaimCall.OnlyIf","ClaimCall.Works"]
         if module == "current_records":
             require(contract.get("admission_checked"),"missing admission check "+key)
             label = declarations[0].removesuffix("Effect")
@@ -212,11 +222,17 @@ def collect(project, lean):
     if failures:
         raise ExceptionGroup("Core proof checks",failures)
     require(internal==current_vault.INTERNAL,"missing internal transfer proof")
+    admission = sorted(int(k) for k,v in index.items()
+                       if any(p["admission_checked"] for p in v["projections"]))
+    require(admission==[0,2,5,6,7,8,9,14,16,17,19,21,22,24,25,26,27] and
+            {p["contract"] for p in index["7"]["projections"] if p["admission_checked"]}==
+            {"withdraw_margin.root","withdraw_position.root"},"missing bidirectional admission")
+    print("Rootbit modeled admission",admission)
     links = json.loads(Path(__file__).with_name("contract_targets.json").read_bytes())
     require(programs == set(links), "unexpected or missing audit links "+str(programs ^ set(links)))
     ordered = {str(k):index[str(k)] for k in TAGS}
     report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=build["elf_sha256"],
                   scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs),
-                  related_audit_entries=links, local_steps=steps)
+                  related_audit_entries=links, admission_selectors=admission, local_steps=steps)
     (project/"current-contracts.json").write_text(json.dumps(report,indent=2)+"\n")
     print("Rootbit field projections", len(programs), "contracts on", len(index), "selectors", sorted(programs))

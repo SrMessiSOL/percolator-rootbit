@@ -95,6 +95,26 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   conversions, successful traversal and callback premises. Executing the
   external matcher remains outside these contracts.
 
+### Acceptance and refusal
+
+The `admission_selectors` field records bidirectional checks on the stated
+source domains. Each compares the union of accepting Rootbit paths with
+the generated source's guard, without assuming the call succeeds. The
+output check remains conditional on success.
+
+| Selectors | Boundary of the acceptance check |
+|---|---|
+| 0, 2 | DEX initialization and market creation, including account metadata. PDA and rent primitives or wide product terms come from the source models. |
+| 5, 14, 19, 22, 26, 27 | Fixed account roles, typed records and the declared signer policy. |
+| 6, 8, 24 | Payment setup, deferred write permissions and the external SPL response. |
+| 7 | Fixed account checks, ALL and payment capacity, composed with [the guard for each position](withdraw_position.root). Lookup and wide arithmetic use the source contracts. |
+| 9, 21, 25 | Decoded guard and funded transfer. The backing terms use the checked quotient operands. |
+| 16, 17 | Resolution and the selected claim. The source model handles the wide payoff and row erasure. |
+
+The remaining selectors 4, 10, 11, 12, 13, 15 and 23 have individual
+effect or prefix checks. This index gives no credit for a complete
+admission proof on those paths.
+
 ### Record and history checks
 
 The [price contract](price_authority.root) checks both alternatives of

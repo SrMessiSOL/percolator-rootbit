@@ -21,6 +21,7 @@ def admission(p):
     count, length = z.Ints("meta_count ix_size")
     p.domain.extend((count >= 0, length >= 0))
     pid = p.symbol("pid", 32)
+    p.loader_fields = count,length,pid
     keys = [m["key"] for m in p.meta.values()]
     checks = [count == len(p.roles), length == p.size, z.Distinct(*keys)]
     for role, flags, size in p.roles:
@@ -148,11 +149,32 @@ def verify(project: Path):
     from rootbit_observations import observations
     fields = {"next_market": ("dex",72,8), "market_id": ("market",8,8),
               "last_slot": ("market",288,8), "status": ("market",4,1)}
+    count,length,pid = p.loader_fields
+    def clipped(v):
+        # Invalid oversized inputs must still give a refusal. Each cut
+        # is exact on the admitted domain by the product bounds above.
+        return z.If(v<=MAX,v,MAX)
+    args = {"tag":p.ix[0,1], "count":clipped(count), "size":clipped(length), "program_key":pid,
+            "mint":p.meta["mint"]["key"], "oracle":p.meta["oracle"]["key"],
+            "quote":p.before["dex",8,32], "market_sign":z.If(p.meta["market"]["sign"],1,0),
+            "square":clipped(x), "fee_times_swing":clipped(y),
+            "cap":(p.ix[65,8]/2**32)%65536, "zero_key":z.IntVal(0),
+            "reward":p.ix[81,32], "insurer":p.ix[113,32], "rent_key":p.ix[177,32],
+            "buffer":p.ix[209,8]}
+    for i,name in enumerate("im mm liq fee move interest age minimum funding front".split()):
+        args[name] = p.ix[1+8*i,8]
+    for role in ("dex","market"):
+        args[role+"_rent"] = p.meta[role]["lamports"]
+        args[role+"_marker"] = p.before[role,0,4]
+        args[role+"_owner"] = p.meta[role]["owner"]
+        args[role+"_size"] = p.meta[role]["size"]
+        args[role+"_write"] = z.If(p.meta[role]["write"],1,0)
     contract = observations(project, "market_number", 5,
-        {"slot": p.clock, "balances.key": p.meta["dex"]["key"], "market.key": p.meta["market"]["key"],
+        {**args,"slot": p.clock, "balances.key": p.meta["dex"]["key"], "market.key": p.meta["market"]["key"],
          **{"balances."+k: p.before[loc] for k,loc in fields.items()}},
         {"balances."+k: p.after[loc] for k,loc in fields.items()}, "market",
-        creation, "CreateMarket")
+        creation, "CreateMarket",
+        admission=(domain,z.substitute(accepts,(product,y),(square,x))))
     return dict(selector=2, contract=contract, source_sha256=digest, audit="Percolator.Core.Audit.CreateMarket",
                 scope=__doc__, formal_equivalence=False,
                 checked=["Works", "ExactlyAsAsked", "MarginCoversFiveMoves",

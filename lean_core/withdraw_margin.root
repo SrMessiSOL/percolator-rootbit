@@ -1,7 +1,7 @@
 # Core Withdraw. The totals here are stored on the portfolio.
 # The u32 bankruptcy marker is observed as a zero-extended u64.
 program withdraw_margin
-input request:u64
+input tag:u8 request:u64 signature:u8 dex_rent:u64 portfolio_rent:u64 destination_rent:u64 vault_rent:u64 dex_marker:u64 portfolio_marker:u64 exchange:pubkey portfolio_dex:pubkey trader:pubkey quote:pubkey mint:pubkey reserve:pubkey vault_address:pubkey
 account balances mut owned capital:u64 locked:u64 initial:u64 bankrupt:u64 vault:u64 received:u64
 account authority signer
 
@@ -13,6 +13,18 @@ ensures balances.initial == old(balances.initial)
 ensures old(balances.capital) - balances.capital == old(balances.vault) - balances.vault
 ensures balances.received - old(balances.received) == old(balances.capital) - balances.capital
 
+require tag == 7
+require signature == 1
+require dex_rent > 0
+require portfolio_rent > 0
+require destination_rent > 0
+require vault_rent > 0
+require dex_marker == 1480934480
+require portfolio_marker == 1330398800
+require exchange == portfolio_dex
+require trader == authority.key
+require quote == mint
+require reserve == vault_address
 require request > 0
 var paid:u64 = request
 if request == 18446744073709551615

@@ -18,6 +18,29 @@ from rootbit_observations import observations
 from source_lookup import FLAG, parse
 
 
+def position_guard(project,p,leg):
+    # Generalize over all rows. instantiate() below substitutes the actual
+    # eight sets of fields with their shared clock and separate lookups.
+    market,row = leg.m,leg.row
+    before = {"balances.entry_index":row[56],"balances.cached_mm":row[72],
+              "balances.cached_im":row[80],"balances.locked":row[88]}
+    mm,im = leg.required_mm,leg.required_im
+    def bit(test):
+        return z.If(test,1,0)
+    args = {"occupied":row[0],"side":row[1],"found":bit(leg.passed),
+            "rent":leg.meta["found"]["lamports"],"marker":market[0],
+            "status":market[4],"mark":market[280],"now":p.clock,
+            "last_slot":market[288],"max_age":market[264],
+            "long_index":market[304],"short_index":market[312],
+            "value_fits":bit(leg.value<=MAX),"margins_fit":bit(words(mm,im)),
+            "computed_mm":z.If(mm<=MAX,mm,0),"computed_im":z.If(im<=MAX,im,0)}
+    account = p.meta["portfolio"]["key"]
+    domain = z.And(*leg.domain,account>=0,account<2**256)
+    return observations(project,"withdraw_position",4,
+            {**args,**before,"balances.key":account},before,None,
+            z.And(domain,leg.ok),"Withdraw open position",admission=(domain,leg.ok))
+
+
 def instantiate(p, leg, slot):
     base = 136 + 96 * slot
     header = p.before["portfolio",base,8]
@@ -71,10 +94,18 @@ def verify(project):
     after = {"balances."+k:p.after[loc] for k,loc in fields.items()}
     before.update({"balances.key":p.meta["portfolio"]["key"], "authority.key":p.meta["owner"]["key"],
                    "request":p.ix[1,8],"balances.vault":vault,"balances.received":received})
+    before.update({"tag":p.ix[0,1],"signature":z.If(p.signed,1,0),
+                   **{r+"_rent":p.meta[r]["lamports"] for r in ("dex","portfolio","destination","vault")},
+                   "dex_marker":p.before["dex",0,4],"portfolio_marker":p.before["portfolio",0,4],
+                   "exchange":p.meta["dex"]["key"],"portfolio_dex":p.before["portfolio",8,32],
+                   "trader":p.before["portfolio",40,32],"quote":p.before["dex",8,32],
+                   "mint":p.meta["mint"]["key"],"reserve":p.before["dex",40,32],
+                   "vault_address":p.meta["vault"]["key"]})
     after.update({"balances.vault":vault-p.qty,"balances.received":received+p.qty})
     # The balance argument needs only the fixed guards. An unsuccessful
     # position scan can rule out a payment, but cannot change any balance.
     report = observations(project,"withdraw_margin",7,before,after,"authority",committed,
-                          "Withdraw.YourFreeMoneyPays and stored initial margin")
-    return dict(selector=7,source_sha256=digest,scope=__doc__,contracts=[report],
+                          "Withdraw.YourFreeMoneyPays and stored initial margin",
+                          admission=(z.And(domain,words(vault,received)),z.And(p.ok,funding)))
+    return dict(selector=7,source_sha256=digest,scope=__doc__,contracts=[report,position_guard(project,p,leg)],
                 slots=8,formal_equivalence=False)

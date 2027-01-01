@@ -4,7 +4,10 @@ Model the seven distinct, well-formed roles of Audit.PotPayout, including
 the signature and payment operands. Assume the loader checks the exact roles,
 data lengths, owners and writable flags, the stored PDA is valid, the clock
 and setup are available, and funded classic SPL transfers execute as specified.
-The empty-market consequence needs the Exact.Counted and Limits invariants.
+Check native admission in both directions. In the pre-CPI specialization
+the vault can fund any word and the receiver is empty. At commit, include
+both token balance guards. The empty-market consequence needs
+the Exact.Counted and Limits invariants.
 This does not prove reachability, compilation or execution of the linked ELF.
 """
 from hashlib import sha256
@@ -101,16 +104,65 @@ def payout_contract(project, tag, source):
     from source_market import fits
     p = Payout(source)
     domain, _, _, _, _ = specification(p, tag, full_buffer_if_uncleared=tag==25)
-    location = ("market", POTS[tag][1], 8)
+    key_at, pot_at = POTS[tag]
+    location = ("market", pot_at, 8)
     vault, dest = z.Ints("payout_vault payout_destination")
     paid = p.payload[1]
-    funded = z.And(fits(vault,8), fits(dest,8), paid <= vault, dest + paid <= MAX)
-    return observations(project, "pot_payout", 4,
-        {"tag": p.ix[0,1], "asked": p.ix[1,8], "balances.pot": p.before[location],
-         "balances.vault": vault, "balances.received": dest, "balances.key": p.meta["market"]["key"],
-         "authority.key": p.meta["authority"]["key"]},
+    zero = z.IntVal(0)
+    label = "PotPayout "+str(tag)
+
+    # The decoded signer bit is symbolic. The signer declaration in the
+    # specification alone is fixed by rb.verify and cannot test refusal.
+    args = {
+        "route":z.IntVal(tag), "tag":p.ix[0,1], "asked":p.ix[1,8],
+        "signer_bit":z.If(p.signed,1,0),
+        **{r+"_sol":p.meta[r]["lamports"] for r in ("dex","market","destination","vault")},
+        "dex_marker":p.before["dex",0,4], "market_marker":p.before["market",0,4],
+        "dex_key":p.meta["dex"]["key"], "market_dex":p.before["market",16,32],
+        "nominated":p.before["market",key_at,32], "zero_key":zero,
+        "mint_key":p.meta["mint"]["key"], "quote":p.before["dex",8,32],
+        "vault_key":p.meta["vault"]["key"], "stored_vault":p.before["dex",40,32],
+        "authority.key":p.meta["authority"]["key"], "balances.key":p.meta["market"]["key"],
+        "balances.pot":p.before[location], "balances.vault":vault, "balances.received":dest,
+    }
+    # Split the two quotients into words so the contract can reject
+    # overflow. source_payout verifies both operands of each product.
+    for op,name,offset,width in (
+            (9,"status",4,1),(9,"pool",360,8),(9,"gains",376,8),(9,"lent",384,8),
+            (25,"longs",320,8),(25,"shorts",328,8),(25,"long_raw",336,8),
+            (25,"short_raw",344,8)):
+        args[name] = p.before["market",offset,width] if tag==op else zero
+    first,second = zero,zero
+    if tag==9:
+        first,second = (item[0]/10000 for item in p.products)
+    elif tag==25:
+        first = (p.products[0][0]+999999)/1000000
+        # The second product is unconstrained if the first quotient
+        # overflows. Its value is not read in that case.
+        second = z.If(first<=MAX,(p.products[1][0]+9999)/10000,0)
+    for name,value in (("first",first),("second",second)):
+        upper = value/(MAX+1)
+        lower = value-upper*(MAX+1)
+        prove(label+" "+name+" quotient limbs",domain,z.And(
+              fits(upper,8),fits(lower,8),value==upper*(MAX+1)+lower,
+              (upper==0)==(value<=MAX)))
+        args[name+"_hi"],args[name+"_lo"] = upper,lower
+
+    # Compare every input before assuming success. A maximum vault and
+    # zero destination remove both token constraints for any valid amount,
+    # so this same iff includes the complete decoded pre-CPI decision.
+    typed = z.And(domain,fits(vault,8),fits(dest,8))
+    commit = z.And(p.ok,paid<=vault,dest+paid<=MAX)
+    pre = z.substitute(commit,(vault,z.IntVal(MAX)),(dest,zero))
+    prove(label+" pre-CPI specialization",domain,pre==p.ok)
+    signed = z.substitute(p.ok,(p.signed,z.BoolVal(True)))
+    witness(label+" refusal for missing signature only",typed,vault==MAX,dest==0,
+            signed,z.Not(p.signed),z.Not(commit))
+    witness(label+" insufficient vault",typed,p.ok,vault==0,dest==0,z.Not(commit))
+    witness(label+" destination overflow",typed,p.ok,vault==MAX,dest==MAX,z.Not(commit))
+    return observations(project, "pot_payout", 4, args,
         {"balances.pot": p.after[location], "balances.vault": vault-paid, "balances.received": dest+paid},
-        "authority", z.And(domain,p.ok,funded), "PotPayout "+str(tag))
+        "authority", z.And(typed,commit), label, admission=(typed,commit))
 
 
 def main(old, new, project):
@@ -186,6 +238,8 @@ def main(old, new, project):
     report = dict(reference=NEW,prior=OLD,compiler=CURRENT_COMPILER,elf_sha256=sha,
                   source_sha256=hashes,contracts=contracts,selectors=[9,21,25],audit_sha256=audit,offsets=POTS,
                   status="proved",scope=__doc__,formal_equivalence=False,
+                  admission="decoded pre-CPI via full vault and empty destination, and funded commit",
+                  arithmetic="exact quotient limbs at source_payout product cuts",
                   change="25 refuses every positive withdrawal while either side is uncleared",
                   unchanged=[9,21],negative_controls=["long only","short only"])
     (project/"current-payout.json").write_text(json.dumps(report,indent=2)+"\n")

@@ -1,9 +1,10 @@
-"""Selector 17 projections of Percolator.Core.Audit.Resolve.ClaimCall.Effect.
+"""Selector 17 admission and effect of Percolator.Core.Audit.Resolve.ClaimCall.
 
 Use the actual CLI output interpreted by source_claim, including its selected
-row addresses and checked share. The native contracts observe the balances
-and the twelve clearing stores. They do not execute the handler's tail loop
-or its u128 division. The source model checks those separately.
+row addresses and checked share. Compare admission for all bounded products
+and quotients. The settlement contract checks the zero-denominator branch
+and narrowing of the quotient. The source model checks the wide division
+and the loop clearing all twelve words of the selected position.
 """
 from hashlib import sha256
 import json
@@ -51,13 +52,26 @@ def verify(project: Path):
 
     fields = {"capital": (P,104,8), "gains": (M,376,8), "pool": (M,360,8),
               "cross": (M,368,8), "buffer": (M,392,8), "rewards": (M,400,8)}
+    # Retain every quotient in the original domain, including those that
+    # cannot be narrowed to one word. The native guard must reject them
+    # on the positive-denominator path without assuming a successful cast.
+    low, high = quotient % (MAX+1), quotient / (MAX+1)
+    prove("ClaimCall quotient limbs",domain,
+          z.And(0<=low,low<=MAX,0<=high,high<=MAX,low+high*(MAX+1)==quotient))
+    inputs = {"tag": p.ix[0,1], "slot": p.ix[1,1], "portfolio_bytes": p.length,
+              "portfolio_rent": p.meta[P]["lamports"], "market_rent": p.meta[M]["lamports"],
+              "market_marker": p.before[M,0,4], "portfolio_marker": p.before[P,0,4],
+              "status": p.before[M,4,1], "market_dex": p.before[M,16,32],
+              "portfolio_dex": p.before[P,8,32], "active": p.leg[0,1], "side": p.leg[1,1],
+              "row_market": p.leg[16,32], "basis": p.leg[48,8], "locked": p.leg[88,8],
+              "gain": p.leg[64,8], "denominator": p.before[M,416,8],
+              "quotient_low": low, "quotient_high": high, "cross_key": present(112),
+              "buffer_key": present(144), "reward_key": present(80)}
     settle = observations(project, "claim_settle", 2,
-        {"gain": p.leg[64,8], "pay": pay, "cross_key": present(112),
-         "buffer_key": present(144), "reward_key": present(80),
-         "balances.key": p.meta[M]["key"],
+        {**inputs, "balances.key": p.meta[M]["key"],
          **{"balances."+k: p.before[loc] for k,loc in fields.items()}},
         {"balances."+k: affine(p.after[loc]) for k,loc in fields.items()},
-        None, accepted, "ClaimCall paid and settled")
+        None, accepted, "ClaimCall paid and settled", admission=(domain,affine(p.ok)))
 
     # The selected row starts at 136 + 96 * slot. Its first eight bytes
     # form one word and its market key occupies four little-endian words.
@@ -85,6 +99,6 @@ def verify(project: Path):
                 contracts=[settle, clear], formal_equivalence=False,
                 assumptions=["source_claim decoded ABI, distinct writable owned accounts",
                              "clock available, checked primitive semantics and sufficient compute"],
-                limitations=["pay input justified by the source model, no native wide division proof",
+                limitations=["quotient limbs from the source model, no native wide division proof",
                              "other positions and untouched fields rely on source_claim",
                              "no loader, compiler, ELF, rollback or history proof"])

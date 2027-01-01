@@ -6,7 +6,9 @@
     "Resolve.ClaimCall.Effect"
   ],
   "claim_settle.root": [
-    "Resolve.ClaimCall.Effect"
+    "Resolve.ClaimCall.Effect",
+    "Resolve.ClaimCall.OnlyIf",
+    "Resolve.ClaimCall.Works"
   ],
   "clear_lock.root": [
     "ClearPosition.ClosesOnePosition"
@@ -43,7 +45,8 @@
   ],
   "dex_creation.root": [
     "InitDex.ExactlyAnEmptyVault",
-    "InitDex.ExactlyThisDex"
+    "InitDex.ExactlyThisDex",
+    "InitDex.Works"
   ],
   "dex_isolation.root": [
     "Never.DexesAreApart"
@@ -98,7 +101,9 @@
   ],
   "market_number.root": [
     "CreateMarket.ExactlyAsAsked",
-    "CreateMarket.NothingElseChanges"
+    "CreateMarket.NothingElseChanges",
+    "CreateMarket.Works",
+    "CreateMarket.MarginCoversFiveMoves"
   ],
   "matcher_answer.root": [
     "TradeOp23.OnlyGoodAnswers",
@@ -135,11 +140,15 @@
   ],
   "payin.root": [
     "PayIn.GoalGetsIt",
-    "PayIn.TokensArrive"
+    "PayIn.TokensArrive",
+    "PayIn.OnlyIf",
+    "PayIn.Works"
   ],
   "pot_payout.root": [
     "PotPayout.OnlyThisPotPays",
-    "PotPayout.TokensArrive"
+    "PotPayout.TokensArrive",
+    "PotPayout.OnlyIf",
+    "PotPayout.Works"
   ],
   "premium_debt.root": [
     "TradeOp11.WhatItDoes",
@@ -159,7 +168,9 @@
     "PortfolioText.LocksAreSeparate"
   ],
   "resolve_ratio.root": [
-    "Resolve.ResolveCall.Effect"
+    "Resolve.ResolveCall.Effect",
+    "Resolve.ResolveCall.OnlyIf",
+    "Resolve.ResolveCall.Works"
   ],
   "takeover_amount.root": [
     "TakeoverText.TakesWhatIsNeeded",
@@ -237,6 +248,13 @@
     "Withdraw.YourFreeMoneyPays",
     "Withdraw.LeavesTheInitialMargin",
     "Withdraw.TokensArrive",
-    "Withdraw.WorksWithoutPositions"
+    "Withdraw.WorksWithoutPositions",
+    "Withdraw.OnlyIf",
+    "Withdraw.Works"
+  ],
+  "withdraw_position.root": [
+    "Withdraw.OnlyIf",
+    "Withdraw.Works",
+    "Withdraw.LeavesTheInitialMargin"
   ]
 }

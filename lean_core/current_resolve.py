@@ -1,7 +1,8 @@
 """Core 16 at the source level, following Audit.Resolve.ResolveCall.
 
 Check OnlyIf, Works, Effect and the unsigned example on a decoded call.
-Interpret the emitted balance transfers independently of the port generator.
+Compare Rootbit admission in both directions, including the raw ABI fields,
+wind-down conditions and checked room for terminal transfers.
 Assume the declared ABI loader, a successful slot read, checked primitives,
 transaction isolation and enough compute. The proof excludes the ABI decoder,
 error ordering, bytecode semantics, rollback, reachable histories and the
@@ -170,13 +171,27 @@ def verify(project: Path):
                     *(v == winding.get((at, width), 0) for (_, at, width), v in p.before.items()))
     prove("Resolve.Examples (16)", example, z.And(p.ok, p.after[M, 376, 8] != 0))
     from rootbit_observations import observations
-    fields = {"status": (M,4,1), "wind_down_slot": (M,456,8), "gains": (M,376,8),
+    def present(at):
+        return z.If(z.Or(*(p.before[M,at+n,8] != 0 for n in (0,8,16,24))),1,0)
+
+    # Keep the independent ABI inputs, including malformed calls. In
+    # particular, do not assume a valid marker or a successful loader.
+    inputs = {"tag": p.ix[0,1], "role_count": p.count, "ix_bytes": p.ix_len,
+              "market_bytes": p.length, "market_rent": p.meta[M]["lamports"],
+              "is_writable": z.If(p.writable,1,0), "is_owned": z.If(p.owned,1,0),
+              "marker": p.before[M,0,4], "slot": p.clock,
+              "oi_long": p.before[M,320,8], "oi_short": p.before[M,328,8],
+              "basis_long": p.before[M,336,8], "basis_short": p.before[M,344,8],
+              "positions": p.before[M,352,8], "cross_key": present(112),
+              "buffer_key": present(144), "reward_key": present(80)}
+    fields = {"pool": (M,360,8), "cross": (M,368,8), "buffer": (M,392,8), "rewards": (M,400,8),
+              "status": (M,4,1), "wind_down_slot": (M,456,8), "gains": (M,376,8),
               "lent": (M,384,8), "numerator": (M,408,8), "denominator": (M,416,8)}
     contract = observations(project, "resolve_ratio", 5,
-        {"slot": p.clock, "pool": p.before[M,360,8], "balances.key": account_key,
+        {**inputs, "balances.key": account_key,
          **{"balances."+k: p.before[loc] for k,loc in fields.items()}},
         {"balances."+k: p.after[loc] for k,loc in fields.items()}, None,
-        z.And(domain,p.ok), "ResolveCall")
+        z.And(domain,p.ok), "ResolveCall", admission=(domain,p.ok))
     return dict(selector=16, contract=contract, source_sha256=digest, scope=__doc__,
                 source_obligations=["ResolveCall.OnlyIf", "ResolveCall.Works", "ResolveCall.Effect",
                                     "Resolve.Examples (16)"],
