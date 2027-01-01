@@ -1,0 +1,25 @@
+# PortfolioText.Call.missing at the next market in ascending order.
+# Check the price only on a short payment. A thin attempt already requires
+# a young price and is not an additional condition for OneOfThemWorks.
+program walk_witness_debt
+input due:u64 pool:u64 cross:u64 buffer:u64 kept:u64 state:u8 mark:u64 elapsed:u64 age:u64
+account balances mut owned free:u64 paid:u64 missing:u64 held:u64
+
+ensures balances.paid + balances.free == old(balances.free)
+ensures balances.paid + balances.missing == due
+ensures balances.held + balances.free == pool + cross + buffer + kept + old(balances.free)
+balances.paid = due
+if balances.paid > balances.free
+    balances.paid = balances.free
+end
+balances.free = balances.free - balances.paid
+balances.missing = due - balances.paid
+balances.held = pool + cross + buffer + kept + balances.paid
+if balances.missing > 0
+    if state != 1
+        require state == 0
+        require mark > 0
+        require elapsed <= age
+    end
+end
+accept

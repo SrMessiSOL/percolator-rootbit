@@ -1,0 +1,41 @@
+# An update to a market with positions. Amounts include the carry on each side.
+program headline_price_step
+input quote:u64 budget:u64 fee:u64 shorts_pay:u8 long_amount:u64 short_amount:u64
+account balances mut owned mark:u64 long_k:u64 short_k:u64 step:u64
+
+ensures balances.mark == quote
+ensures balances.step <= budget * 10000
+ensures balances.long_k <= old(balances.long_k) + balances.step
+ensures balances.short_k <= old(balances.short_k) + balances.step
+ensures old(balances.long_k) <= balances.long_k + balances.step
+ensures old(balances.short_k) <= balances.short_k + balances.step
+
+var up:u64 = 0
+var down:u64 = 0
+if quote >= balances.mark
+    up = (quote - balances.mark) * 10000
+else
+    down = (balances.mark - quote) * 10000
+end
+require up + down + fee <= budget * 10000
+require shorts_pay <= 1
+if shorts_pay == 1
+    up = up + fee
+else
+    down = down + fee
+end
+if up >= down
+    balances.step = up - down
+    require long_amount <= balances.step
+    require short_amount <= balances.step
+    balances.long_k = balances.long_k + long_amount
+    balances.short_k = balances.short_k - short_amount
+else
+    balances.step = down - up
+    require long_amount <= balances.step
+    require short_amount <= balances.step
+    balances.long_k = balances.long_k - long_amount
+    balances.short_k = balances.short_k + short_amount
+end
+balances.mark = quote
+accept

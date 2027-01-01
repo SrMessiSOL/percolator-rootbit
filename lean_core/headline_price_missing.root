@@ -1,0 +1,31 @@
+# ShortBy on a settled position and the actual bankruptcy buffer after Op 12.
+program headline_price_missing
+input fall:u64 gain:u64 lock:u64 free:u64 surrendered:u64
+account balances mut owned shortfall:u64 missing:u64 buffer:u64
+
+ensures balances.missing <= balances.shortfall
+ensures balances.shortfall <= fall
+ensures old(balances.buffer) <= balances.buffer + balances.missing
+
+var loss:u64 = 0
+if fall > gain
+    loss = fall - gain
+end
+balances.shortfall = 0
+if loss > lock
+    balances.shortfall = loss - lock
+end
+balances.missing = 0
+if balances.shortfall > free
+    balances.missing = balances.shortfall - free
+end
+if balances.missing > 0
+    if balances.buffer <= balances.missing
+        balances.buffer = 0
+    else
+        balances.buffer = balances.buffer - balances.missing
+    end
+else
+    balances.buffer = balances.buffer + surrendered
+end
+accept

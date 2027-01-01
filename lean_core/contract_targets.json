@@ -23,6 +23,9 @@
     "CloseEmptiedText.Works",
     "CloseEmptiedText.OnlyIf"
   ],
+  "close_interest.root": [
+    "PortfolioText.OthersInTheMarket"
+  ],
   "close_market_rent.root": [
     "OwnerOps.CloseMkt.Effect",
     "OwnerOps.CloseMkt.Works",
@@ -64,6 +67,9 @@
     "TradeOp11.OnlyIf",
     "TradeOp11.WhatItDoes"
   ],
+  "empty_buffer.root": [
+    "PotPayout.NothingAskedWithoutPositions"
+  ],
   "exit_clear.root": [
     "Exit.OwnExitEver",
     "Exit.MarketOpensAgain",
@@ -99,6 +105,21 @@
   "header_column.root": [
     "Headline.KeepsSane",
     "Headline.StaysSane"
+  ],
+  "headline_price_full.root": [
+    "Headline.AQuickKeeperSavesTheBankruptcyBuffer"
+  ],
+  "headline_price_funding.root": [
+    "Headline.FundingUnderTheCap"
+  ],
+  "headline_price_margin.root": [
+    "Headline.MarginCoversMoves"
+  ],
+  "headline_price_missing.root": [
+    "Headline.AQuickKeeperSavesTheBankruptcyBuffer"
+  ],
+  "headline_price_step.root": [
+    "Headline.OneStepPerUpdate"
   ],
   "index_carry.root": [
     "Cranks.Price.Effect",
@@ -480,6 +501,12 @@
   ],
   "walk_cash_release.root": [
     "Never.RecordsFollowTheVault"
+  ],
+  "walk_witness_choice.root": [
+    "PortfolioText.OneOfThemWorks"
+  ],
+  "walk_witness_debt.root": [
+    "PortfolioText.OneOfThemWorks"
   ],
   "wind_down.root": [
     "Cranks.WindDown.Effect",

@@ -105,12 +105,29 @@ def verify(project,history,walk):
                              at(p.before,352),at(p.after,352)))
     require(walk["source_sha256"]["12"]==cases["12"]["source_sha256"] and
             walk["buffer_step"]["file"]=="buffer_floor.root","missing liquidation step")
-    specs.append(walk["buffer_step"])
+    specs.extend([walk["buffer_step"],walk["interest"]])
     p = Payout(source(25))
-    bounds,allowed,_,_,_ = specification(p,25,full_buffer_if_uncleared=True)
+    bounds,allowed,_,operands,_ = specification(p,25,full_buffer_if_uncleared=True)
     m = lambda i: p.before["market",i,8]
     unc = z.Or(z.And(m(320)==0,m(336)!=0),z.And(m(328)==0,m(344)!=0))
     ask = z.If(unc,m(392),-((-p.products[1][0])/10000))
+    # CountsAreExact ranges over all positions. On a list of length
+    # zero or more, a zero directional count forces both sums to vanish.
+    u,v,n,d,side = z.Ints("prior_long prior_short prior_legs basis side")
+    def empty(a,b,c):
+        return z.And(a>=0,b>=0,c>=0,z.Implies(c==0,z.And(a==0,b==0)))
+    prove("No positions empty",z.BoolVal(True),empty(0,0,0))
+    prove("No positions cons",z.And(empty(u,v,n),d>=0),
+          empty(u+z.If(side==1,d,0),v+z.If(side==2,d,0),n+z.If(side==0,0,1)))
+    # At each multiplication by zero the exact product is zero, even
+    # if price, rate and buffer are all positive.
+    zero = z.And(bounds,empty(m(336),m(344),z.IntVal(0)),m(320)<=m(336),m(328)<=m(344),
+                 *(z.Implies(a==0,x==0) for (a,_),(x,*_) in zip(operands,p.products,strict=True)))
+    prove("25 NothingAskedWithoutPositions",zero,z.And(z.Not(unc),ask==0))
+    from current_trading import observe as projection
+    specs.append(projection(project,"empty_buffer",1,dict(long_units=m(336),short_units=m(344),
+                            long_open=m(320),short_open=m(328)),{},dict(ask=ask),zero,
+                            "PotPayout.NothingAskedWithoutPositions"))
     success = z.And(bounds,p.ok)
     prove("25 requires the buffer authority",success,
           z.And(p.signed,p.before["market",144,32]!=0,
@@ -120,6 +137,7 @@ def verify(project,history,walk):
     specs.append(observe(project,25,success,m(392),p.after["market",392,8],
                          m(352),p.after["market",352,8],ask))
     induction()
-    return dict(contracts=specs,writers=writers,target="NoRugText.BankruptcyBufferStays",
+    return dict(contracts=specs,writers=writers,targets=["NoRugText.BankruptcyBufferStays","PotPayout.NothingAskedWithoutPositions",
+                         "PortfolioText.OthersInTheMarket"],
                 source_sha256={k:v["source_sha256"] for k,v in cases.items()},
                 scope=__doc__,history_proved=False,formal_equivalence=False)

@@ -64,6 +64,20 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   checks that loans and realized pool funds do not coexist after each
   collection and payment, including the liquidation joins. A zero limit
   cannot start an advance.
+* [OneOfThemWorks](current_walk_witness.py) derives guard obligations
+  for 10 when no position is broke and 12 when some are broke and
+  their prices permit closure. It uses the singleton Sane projection,
+  VaultCovers, ordered markets, strict vault bound, exact arithmetic
+  cuts, and the two pass rules. These sufficient conditions do not
+  constrain other successes. [Closing interest](close_interest.root)
+  follows both sides in active and winding markets. The [buffer
+  request](empty_buffer.root) vanishes under exact zero counts and
+  the market limits.
+* [Price and keeper obligations](current_headline_price.py) cover the
+  margin rule, time windows, index changes, funding and the arithmetic
+  of shortfalls on a keeper's prefix. They require the documented
+  market, coverage, price, lock and continuity hypotheses. The windows
+  check arithmetic boundaries, not execution of an entire price history.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

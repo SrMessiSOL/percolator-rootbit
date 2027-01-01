@@ -1,0 +1,29 @@
+# PortfolioText.OthersInTheMarket for the side of the removed row.
+program close_interest
+input removed:u64 contracts:u64 other_raw:u64 live:u8
+account balances mut owned raw:u64 own:u64 opposite:u64 legs:u64
+ensures balances.legs + 1 == old(balances.legs)
+ensures balances.raw + removed == old(balances.raw)
+ensures balances.own <= old(balances.own)
+
+require balances.legs > 0
+require removed <= balances.raw
+require contracts <= balances.own
+require balances.own <= 18446744073709551
+require live <= 1
+balances.legs = balances.legs - 1
+balances.raw = balances.raw - removed
+balances.own = balances.own - contracts
+if live == 1
+    prove safe(balances.own * 1000) == 1
+    let cover:u64 = balances.own * 1000
+    if cover < balances.raw
+        balances.own = 0
+    end
+    if cover < other_raw
+        balances.own = 0
+    end
+    balances.opposite = balances.own
+    prove balances.own == balances.opposite
+end
+accept

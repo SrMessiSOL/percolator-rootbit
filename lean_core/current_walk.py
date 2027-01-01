@@ -160,7 +160,13 @@ def operation(lines, project):
     from rootbit_observations import observations
     key = z.Int("closing_market_key")
     fields = {"pool":pool, "insurance":insurance, "lent":lent, "buffer":buffer}
-    return buffer_step, observations(project, "market_money", 2,
+    from current_trading import observe as projection
+    interest = projection(project,"close_interest",3,
+        dict(removed=units,contracts=closed,other_raw=other,live=z.If(live,1,0)),
+        dict(raw=own,own=had,opposite=opposite,legs=legs),
+        dict(raw=post["raw"],own=post["own"],opposite=post["other"],legs=post["legs"]),
+        z.And(success,goes),"Portfolio.OthersInTheMarket (12)")
+    return buffer_step, interest, observations(project, "market_money", 2,
         {"missing":missing, "forfeited":z.If(spent,lock,0), "balances.key":key,
          **{"balances."+k:v for k,v in fields.items()}},
         {"balances."+k:post[k] for k in fields}, None, z.And(success,key>=0,key<2**256),
@@ -258,12 +264,12 @@ def main(lean, project, out):
     lines = [""] + [s.strip() for s in source.splitlines()]
     purse(lines)
     margin_bounds(lines)
-    buffer_step, close_contract = operation(lines, project)
+    buffer_step, interest, close_contract = operation(lines, project)
     refresh_digest, refresh_contract = refresh(project, inventory, build)
     conservation()
     report = dict(reference=REFERENCE, reviewed=reviewed, compiler=build["compiler"],
                   elf_sha256=build["elf_sha256"], source_sha256={"10":refresh_digest,"12":digest}, selectors=[10,12],
-                  buffer_step=buffer_step,contracts={"10":refresh_contract,"12":close_contract},
+                  buffer_step=buffer_step,interest=interest,contracts={"10":refresh_contract,"12":close_contract},
                   status="conditional", formal_equivalence=False, scope=__doc__,
                   assumptions=["Correct ordered visits, clock and record layout",
                                "Refresh callbacks as in source_walk, including the lock fills",

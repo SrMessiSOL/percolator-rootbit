@@ -1,0 +1,14 @@
+# Maintenance margin for an uncut, nonempty position.
+program headline_price_full
+input units:u64 minimum:u64 share:u64
+account balances mut owned margin:u64
+
+ensures balances.margin >= minimum
+ensures balances.margin >= share
+
+require units > 0
+balances.margin = share
+if share <= minimum
+    balances.margin = minimum
+end
+accept
