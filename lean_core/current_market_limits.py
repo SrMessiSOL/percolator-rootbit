@@ -195,9 +195,9 @@ def trade_side(project,tag,lines,short):
     # complete close takes h even when no whole contract remains.
     body = chunk(lines,221+n,46)
     plus = f"u128(calc{220+n}) * u128({basis}) / u128({count})"
-    minus = f"(u128(calc{217+n}) * u128({basis}) + u128({count} - 1)) / u128({count})"
+    minus = f"(u128(calc{217+n+short}) * u128({basis}) + u128({count} - 1)) / u128({count})"
     body = occurrence(occurrence(body,plus,"u128(issue)"),minus,"u128(take)")
-    p = scalar(body,{count:c,basis:u,held_key:k,had_key:h,217+n:r,220+n:a,
+    p = scalar(body,{count:c,basis:u,held_key:k,had_key:h,217+n+short:r,220+n:a,
                      "issue":issue,"take":take})
     # These linear consequences of exact divisions are proved in
     # arithmetic(). The cross-product rule there handles ShareKept.

@@ -1,4 +1,9 @@
 {
+  "affords.root": [
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp11.TradingWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
   "always_can_close.root": [
     "Exit.AlwaysCanClose"
   ],
@@ -534,6 +539,10 @@
   ],
   "takeover_move.root": [
     "TakeoverText.OnlyThisPositionMoves"
+  ],
+  "taker_ready.root": [
+    "TakeoverText.Works",
+    "TakeoverText.TakerCanCarryIt"
   ],
   "tallied.root": [
     "NoRugText.LockStays",

@@ -173,14 +173,22 @@ def contracts(lines):
 def request(project,lines):
     # The preceding two lemmas supply the side and held word on every
     # visit. Prove the full request record parametrically in those words.
-    buys,status,slot,last,age,side,held,number,qty,mark,im,mm,limit = z.Ints(
-        "direction status slot last age direction_maker held id qty mark im mm limit")
-    marker,pad,front = z.Ints("marker pad front")
-    packed = marker+status*2**32+pad*2**40+front*2**48
-    domain = z.And(words(buys,status,slot,last,age,side,held,number,qty,mark,im,mm,limit),
-                   buys<256,status<256,side<=2,qty>0,0<=marker,marker<2**32,
-                   0<=pad,pad<256,0<=front,front<65536)
-    prove(ASK+" status byte",domain,z.And(packed<=MAX,(packed/2**32)%256==status))
+    buys,slot,last,age,side,held,number,qty,mark,im,mm,limit = z.Ints(
+        "direction slot last age direction_maker held id qty mark im mm limit")
+    # Decode status directly from an arbitrary loaded word. Split
+    # the byte extraction into the two Euclidean decompositions to
+    # avoid solving one large modular equation over the whole record.
+    packed = z.Int("market_word")
+    high = packed/2**32
+    low = packed%2**32
+    status = high%256
+    prove(ASK+" market word lanes",words(packed),
+          z.And(0<=high,high<2**32,packed==high*2**32+low,0<=low,low<2**32))
+    lane = z.Int("market_high")
+    prove(ASK+" status byte",z.And(0<=lane,lane<2**32),z.And(
+          lane==lane/256*256+lane%256,0<=lane%256,lane%256<256))
+    domain = z.And(words(buys,packed,slot,last,age,side,held,number,qty,mark,im,mm,limit),
+                   buys<256,side<=2,qty>0)
     # Only the zero-vs-positive tests on the two side operands remain.
     p = fragment([lines[779],*[s.replace("request_calc","calc") for s in lines[828:896]]],
                  dict(leg_limit=limit,read_14=im,read_15=mm,read_17=packed,st_slot=slot,
