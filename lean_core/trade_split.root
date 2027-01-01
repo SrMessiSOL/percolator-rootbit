@@ -1,0 +1,25 @@
+# TradeWords.Fill.adds. The transferred or newly opened portion is charged.
+program trade_split
+input quantity:u64 buyer_short:u64 seller_long:u64
+account balances mut owned buyer_charge:u64 seller_charge:u64
+
+ensures balances.buyer_charge <= quantity
+ensures balances.seller_charge <= quantity
+require quantity > 0
+if quantity > buyer_short
+    prove safe(quantity - buyer_short) == 1
+    balances.buyer_charge = quantity - buyer_short
+    prove balances.buyer_charge + buyer_short == quantity
+else
+    balances.buyer_charge = 0
+    prove balances.buyer_charge == 0
+end
+if quantity > seller_long
+    prove safe(quantity - seller_long) == 1
+    balances.seller_charge = quantity - seller_long
+    prove balances.seller_charge + seller_long == quantity
+else
+    balances.seller_charge = 0
+    prove balances.seller_charge == 0
+end
+accept

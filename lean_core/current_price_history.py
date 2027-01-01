@@ -67,6 +67,7 @@ def frame(source,tag):
     require(program.checked_integers, "checked source")
     roles = {**program.accounts, **program.group}
     writes, hits, close, calls, vaults = set(),set(),[],0,[]
+    dex, portfolio = set(),set()
     for line,row in program.body:
         op = row[0]
         if op in ("let","var","require","if","else","end","for","done","break","accept",
@@ -106,9 +107,14 @@ def frame(source,tag):
         if "prefix" in role.flags:
             require(required_before_writes(source,"require data_len("+role.name+") == 904 else 32"),
                     (tag,role.name,"unresolved prefix"))
+            portfolio.add((role.name,start,904 if end is None else end))
             continue
         require(role.size is not None and "grow" not in role.flags and end is not None
                 and end <= role.size, (tag,role.name,"unresolved data size"))
+        if role.size == 80:
+            dex.add((role.name,start,end))
+        elif role.size == 904:
+            portfolio.add((role.name,start,end))
         if role.size != 472:
             continue
         writes.add((role.name,start,end))
@@ -127,6 +133,7 @@ def frame(source,tag):
     else:
         require(not hits, (tag,"unexpected price write",hits))
     return dict(market_write_ranges=sorted(writes), protected_fields=sorted(hits),
+                dex_write_ranges=sorted(dex), portfolio_write_ranges=sorted(portfolio),
                 closed=close, created_token_vaults=vaults, external_calls=calls)
 
 

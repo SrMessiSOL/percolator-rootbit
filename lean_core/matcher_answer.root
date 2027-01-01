@@ -1,0 +1,18 @@
+# TradeOp23.OnlyGoodAnswers. The answer must echo the next UInt64.
+program matcher_answer
+input previous:u64
+account balances mut owned header:u64 echo:u64
+
+ensures balances.header == 1413829197
+ensures balances.echo != previous
+require balances.header == 1413829197
+if previous == 18446744073709551615
+    require balances.echo == 0
+    prove balances.echo == 0
+else
+    prove safe(previous + 1) == 1
+    let next_number:u64 = previous + 1
+    require balances.echo == next_number
+    prove balances.echo == previous + 1
+end
+accept

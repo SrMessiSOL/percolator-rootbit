@@ -63,6 +63,8 @@ def collect(project, lean):
         programs.add(name)
         entry = index.setdefault(key, dict(source=path.name, source_sha256=digest, projections=[]))
         page, *declarations = TARGETS[7 if module == "current_exit" else int(key)]
+        if module == "current_trading" and key == "23":
+            declarations.append("OnlyGoodAnswers")
         audit = "Percolator/Core/Audit/"+page+".lean"
         lines = (lean/audit).read_text().splitlines()
         require(all(any(line.startswith("def "+decl+" ") for line in lines)
@@ -102,7 +104,49 @@ def collect(project, lean):
     programs.add(contract["file"])
     cross = dict(target=history["target"], contract=contract["file"], sha256=contract["sha256"],
                  fields=contract["fields"], report="current-price-history.json", history_proved=False)
+    from current_lifetime import verify as lifetime
+    from current_signers import verify as vault_signers
+    steps, failures = [cross], []
+
+    def record(name, result, contracts):
+        refs = []
+        for spec in contracts:
+            file = spec["file"]
+            require(sha256((project/file).read_bytes()).hexdigest() == spec["sha256"] ==
+                    sha256(Path(__file__).with_name(file).read_bytes()).hexdigest() and
+                    spec["verification"]["status"] == "proved" and
+                    spec["verification"]["accepting_paths"], "invalid "+name+" contract")
+            programs.add(file)
+            refs.append(dict(contract=file, label=spec["label"], fields=spec["fields"], sha256=spec["sha256"]))
+        require(refs and result["formal_equivalence"] is False, "missing "+name+" proofs")
+        path = project/("current-"+name+".json")
+        path.write_text(json.dumps(result,indent=2)+"\n")
+        steps.append(dict(report=path.name, projections=refs, history_proved=False))
+        print("Rootbit obligations",name,len(refs),flush=True)
+
+    try:
+        lifetime_result = lifetime(project,lean,history)
+        record("lifetime",lifetime_result,lifetime_result["contracts"])
+    except Exception as error:
+        failures.append(error)
+    try:
+        signers = vault_signers(project)
+        record("signers",signers,[signers["selectors"][k]["contract"] for k in ("7","9","21","25")])
+    except Exception as error:
+        failures.append(error)
+    try:
+        from current_trading import verify as trades
+        trading = trades(project)
+        for key in ("11","23"):
+            item = trading["selectors"][key]
+            for spec in item["contracts"]:
+                add(key,"current_trading",item["source_sha256"],spec)
+        record("trading",trading,[s for item in trading["selectors"].values() for s in item["contracts"]])
+    except Exception as error:
+        failures.append(error)
+    if failures:
+        raise ExceptionGroup("Core proof checks",failures)
     report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=build["elf_sha256"],
-                  scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs), local_steps=[cross])
+                  scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs), local_steps=steps)
     (project/"current-contracts.json").write_text(json.dumps(report,indent=2)+"\n")
     print("Rootbit field projections", len(programs), "contracts on", len(index), "selectors", sorted(programs))

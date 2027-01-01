@@ -134,6 +134,16 @@ def verify(project: Path):
                 require(sum(not z.is_int_value(v) for v in term.children()) <= 1, term)
             pending.extend(term.children())
         prove("CreateMarket " + name, domain, linear)
+    # A newly numbered market starts active and names the DEX
+    # in the creation call. Never 2 uses only these consequences.
+    creation = z.And(domain, z.substitute(accepts, (product,y), (square,x)))
+    serial = p.before["dex",72,8]
+    prove("Never new market identifies an existing DEX", creation, z.And(
+        p.before["dex",0,4] == int.from_bytes(b"PDEX","little"),
+        p.before["market",0,4] == 0, p.after["market",0,4] == int.from_bytes(b"MKTP","little"),
+        p.after["market",16,32] == p.meta["dex"]["key"],
+        p.after["market",4,1] == 0, p.after["market",8,8] == serial,
+        serial > 0, serial < MAX, p.after["dex",72,8] == serial + 1))
     example(p, z.And(accepts, audit, state, margin))
     from rootbit_observations import observations
     fields = {"next_market": ("dex",72,8), "market_id": ("market",8,8),
@@ -142,7 +152,7 @@ def verify(project: Path):
         {"slot": p.clock, "balances.key": p.meta["dex"]["key"], "market.key": p.meta["market"]["key"],
          **{"balances."+k: p.before[loc] for k,loc in fields.items()}},
         {"balances."+k: p.after[loc] for k,loc in fields.items()}, "market",
-        z.And(domain, z.substitute(accepts, (product,y), (square,x))), "CreateMarket")
+        creation, "CreateMarket")
     return dict(selector=2, contract=contract, source_sha256=digest, audit="Percolator.Core.Audit.CreateMarket",
                 scope=__doc__, formal_equivalence=False,
                 checked=["Works", "ExactlyAsAsked", "MarginCoversFiveMoves",

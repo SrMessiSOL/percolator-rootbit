@@ -132,6 +132,10 @@ def operation(lines, project):
           post["legs"] == legs - z.If(goes, 1, 0), post["raw"] == z.If(goes, raw, own),
           post["own"] == z.If(goes, z.If(live, kept, left), had),
           post["other"] == z.If(z.And(goes, live), kept, opposite)))
+    # The only liquidation transition affecting Never 2d/2e is active
+    # to winding at this slot. Include the no-close and resolved cases.
+    from current_lifetime import transition
+    transition(12, success, status, since, now, post["status"], post["wind_down_slot"])
     survivor = z.And(success, status == 0, young, side != 0, post["clear"] == 0)
     prove("12 local CloseThin survivor alternative", survivor, z.Or(
           post["unpaid"] > 0, z.And(post["lock"] > 0, post["lock"] >= limit),
