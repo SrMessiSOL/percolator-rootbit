@@ -251,10 +251,11 @@ class Leg(CheckedSource):
         cushion=z.If(basis<=oi,0,-((-units)/2_000_000))
         def margin(part):
             return z.If(raw==0,0,z.If(part+cushion>=m[256],part+cushion,m[256]))
+        self.required_im=margin(self.im)
         self.allowed=z.Implies(self.active,z.And(self.passed,self.meta["found"]["lamports"]>0,
             m[0]==int.from_bytes(b"MKTP","little"),l[56]==index,
             z.Or(m[4]!=0,z.And(m[280]>0,clock<=m[288]+m[264])),self.value<=MAX,
-            l[72]==margin(self.mm),l[80]==margin(self.im),l[88]>=l[72]))
+            l[72]==margin(self.mm),l[80]==self.required_im,l[88]>=l[72]))
 
 
 def parse(source,current,withdraw_all=False):

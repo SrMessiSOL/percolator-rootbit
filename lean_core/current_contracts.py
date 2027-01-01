@@ -122,6 +122,7 @@ def collect(project, lean):
     import current_keeper, current_dex, current_premium, current_equity
     import current_takeover, current_lending
     import current_withdraw, current_growth
+    import current_count_trade, current_covered, current_vault, current_counts
     steps, failures = [cross], []
 
     def record(name, result, contracts):
@@ -152,6 +153,8 @@ def collect(project, lean):
     checks_to_run = [
         (current_lifetime,(project,lean,history)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
+        (current_vault,(project,history)), (current_count_trade,(project,history)),
+        (current_covered,(project,)), (current_counts,(project,history)),
         (current_withdraw,(project,)), (current_growth,(project,history)),
         (current_takeover,(project,)), (current_lending,(project,history)),
         (current_funding,(project,)), (current_keeper,(project,lean)),

@@ -1,0 +1,26 @@
+# Exact.Counted. An active row can still be flat.
+program count_trade_leg
+input long_units:u64 short_units:u64
+account balances mut owned side:u64 basis:u64 counted:u64
+
+ensures balances.basis == long_units + short_units
+ensures balances.counted <= 1
+if long_units != 0
+    require short_units == 0
+    balances.side = 1
+    balances.basis = long_units
+    balances.counted = 1
+    prove balances.side == 1
+else
+    balances.basis = short_units
+    if short_units != 0
+        balances.side = 2
+        balances.counted = 1
+        prove balances.side == 2
+    else
+        balances.side = 0
+        balances.counted = 0
+        prove balances.side == 0
+    end
+end
+accept

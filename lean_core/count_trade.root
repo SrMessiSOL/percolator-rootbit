@@ -1,0 +1,33 @@
+# Exact.Counted. The contributions of all untouched portfolios stay fixed.
+program count_trade
+input next_long:u64 next_short:u64 next_count:u64
+account balances mut owned market_long:u64 market_short:u64 market_count:u64 pair_long:u64 pair_short:u64 pair_count:u64
+
+ensures balances.market_long + old(balances.pair_long) == old(balances.market_long) + balances.pair_long
+ensures balances.market_short + old(balances.pair_short) == old(balances.market_short) + balances.pair_short
+ensures balances.market_count + old(balances.pair_count) == old(balances.market_count) + balances.pair_count
+
+require balances.market_long >= balances.pair_long
+prove safe(balances.market_long - balances.pair_long) == 1
+let remaining_long:u64 = balances.market_long - balances.pair_long
+require remaining_long <= 18446744073709551615 - next_long
+prove safe(remaining_long + next_long) == 1
+balances.market_long = remaining_long + next_long
+balances.pair_long = next_long
+
+require balances.market_short >= balances.pair_short
+prove safe(balances.market_short - balances.pair_short) == 1
+let remaining_short:u64 = balances.market_short - balances.pair_short
+require remaining_short <= 18446744073709551615 - next_short
+prove safe(remaining_short + next_short) == 1
+balances.market_short = remaining_short + next_short
+balances.pair_short = next_short
+
+require balances.market_count >= balances.pair_count
+prove safe(balances.market_count - balances.pair_count) == 1
+let remaining_count:u64 = balances.market_count - balances.pair_count
+require remaining_count <= 18446744073709551615 - next_count
+prove safe(remaining_count + next_count) == 1
+balances.market_count = remaining_count + next_count
+balances.pair_count = next_count
+accept

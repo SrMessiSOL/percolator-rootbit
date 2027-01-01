@@ -4,8 +4,8 @@ Read all eight positions from the same 904-byte portfolio used for the
 debit. Each slot has its own lookup result and arithmetic cuts. Assume the
 lookup primitive, fixed ABI and loader, the checked quotient contracts of
 source_lookup and a funded classic SPL payment. Stored initial and locked
-totals are observed here. The equality to the margins in a reachable chain
-is a separate obligation. Wrapped SOL account semantics remain external.
+totals are observed here. The step from cached sums to current margins
+uses the SumsExact clause of Sane as a premise. Wrapped SOL account semantics remain external.
 """
 import json
 
@@ -30,7 +30,8 @@ def instantiate(p, leg, slot):
     def at(expr):
         return z.substitute(expr,*replacements)
     # No substitution for the clock. All eight rows see the same slot.
-    return tuple(at(v) for v in (z.And(*leg.domain),leg.ok,leg.allowed,leg.active))
+    return tuple(at(v) for v in (z.And(*leg.domain),leg.ok,leg.allowed,leg.active,
+                                z.If(leg.active,leg.required_im,0),leg.row[80]))
 
 
 def verify(project):
@@ -42,9 +43,18 @@ def verify(project):
     p, leg = parse(source,current=True,withdraw_all=True)
     domain = z.And(*p.domain)
     prove("Withdraw fixed guards",domain,p.ok==p.allowed)
-    domains,oks,allowed,active = zip(*(instantiate(p,leg,i) for i in range(8)))
+    domains,oks,allowed,active,margins,cached = zip(*(instantiate(p,leg,i) for i in range(8)))
     for i,(bounds,ok,spec) in enumerate(zip(domains,oks,allowed,strict=True)):
         prove("Withdraw bound row "+str(i),bounds,ok==spec)
+        # SumsExact requires a zero cached margin at an inactive or flat slot.
+        empty = z.Implies(z.Not(active[i]),cached[i]==0)
+        prove("Withdraw current margin "+str(i),z.And(bounds,ok,empty),margins[i]==cached[i])
+    # Instantiate the eight equalities just proved. A successful read-only
+    # scan leaves every position and market unchanged. The header sum is
+    # supplied by SumsExact on the incoming portfolio.
+    sums = z.And(p.initial==z.Sum(cached),*(a==b for a,b in zip(margins,cached)))
+    prove("Withdraw LeavesTheInitialMargin with SumsExact",z.And(domain,p.ok,sums),
+          z.Sum(margins)<=p.after["portfolio",104,8]+p.after["portfolio",112,8])
     full = z.And(domain,*domains)
     success = z.And(p.ok,*oks)
     # Use the proved per-row equalities as lemmas on their common domain.

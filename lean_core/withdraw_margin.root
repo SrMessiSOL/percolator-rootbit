@@ -1,7 +1,8 @@
 # Core Withdraw. The totals here are stored on the portfolio.
+# The u32 bankruptcy marker is observed as a zero-extended u64.
 program withdraw_margin
 input request:u64
-account balances mut owned capital:u64 locked:u64 initial:u64 bankrupt:u32 vault:u64 received:u64
+account balances mut owned capital:u64 locked:u64 initial:u64 bankrupt:u64 vault:u64 received:u64
 account authority signer
 
 ensures signed(authority) == 1
