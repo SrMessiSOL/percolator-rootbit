@@ -68,6 +68,11 @@ def collect(project, lean):
         if module == "current_trading" and key == "23":
             declarations.append("OnlyGoodAnswers")
         audit = "Percolator/Core/Audit/"+page+".lean"
+        if module == "current_equity":
+            audit = "Percolator/Core/Audit/Trade.lean"
+            declarations = ["ExactCost","BothGainsOrNone","NoHiddenLoss","MoreNeedsAll"]
+        if module == "current_premium":
+            audit, declarations = "Percolator/Core/Audit/Trade.lean", ["PremiumMoves"]
         if module == "current_keeper":
             audit, declarations = "Percolator/Audit/Keepers.lean", ["OnePriceInASlot"]
         lines = (lean/audit).read_text().splitlines()
@@ -99,7 +104,6 @@ def collect(project, lean):
     for contract in claims["contracts"]:
         add(str(claims["selector"]),"current_claims",claims["source_sha256"],contract)
     require(sorted(map(int,index)) == TAGS, "missing Core contract projections")
-    ordered = {str(k):index[str(k)] for k in TAGS}
     from current_price_history import verify as price_steps
     history = price_steps(project,lean)
     contract, second = history["contracts"]
@@ -108,8 +112,8 @@ def collect(project, lean):
     programs.add(contract["file"])
     cross = dict(target=history["target"], contract=contract["file"], sha256=contract["sha256"],
                  fields=contract["fields"], report="current-price-history.json", history_proved=False)
-    from current_lifetime import verify as lifetime
-    from current_signers import verify as vault_signers
+    import current_lifetime, current_signers, current_trading, current_funding, current_consent
+    import current_keeper, current_dex, current_premium, current_equity
     steps, failures = [cross], []
 
     def record(name, result, contracts):
@@ -125,53 +129,50 @@ def collect(project, lean):
         require(refs and result["formal_equivalence"] is False, "missing "+name+" proofs")
         path = project/("current-"+name+".json")
         path.write_text(json.dumps(result,indent=2)+"\n")
-        steps.append(dict(report=path.name, projections=refs, history_proved=False))
+        steps.append(dict(report=path.name, projections=refs, scope=result["scope"],
+                          targets=result.get("targets",[result["target"]] if "target" in result else []),
+                          history_proved=False))
         print("Rootbit obligations",name,len(refs),flush=True)
 
+    signers = None
     try:
-        lifetime_result = lifetime(project,lean,history)
-        record("lifetime",lifetime_result,lifetime_result["contracts"])
-    except Exception as error:
-        failures.append(error)
-    try:
-        signers = vault_signers(project)
+        signers = current_signers.verify(project)
         record("signers",signers,[signers["selectors"][k]["contract"] for k in ("7","9","21","25")])
     except Exception as error:
         failures.append(error)
-    try:
-        from current_trading import verify as trades
-        trading = trades(project)
-        for key in ("11","23"):
-            item = trading["selectors"][key]
-            for spec in item["contracts"]:
-                add(key,"current_trading",item["source_sha256"],spec)
-        record("trading",trading,[s for item in trading["selectors"].values() for s in item["contracts"]])
-    except Exception as error:
-        failures.append(error)
-    try:
-        from current_funding import verify as funding_checks
-        funding = funding_checks(project)
-        for spec in funding["contracts"]:
-            add("4","current_funding",funding["source_sha256"],spec)
-        record("funding",funding,funding["contracts"])
-    except Exception as error:
-        failures.append(error)
-    try:
-        from current_consent import verify as owner_checks
-        owners = owner_checks(project,history,signers)
-        record("consent",owners,owners["contracts"])
-    except Exception as error:
-        failures.append(error)
-    try:
-        from current_keeper import verify as keeper_checks
-        keeper = keeper_checks(project,lean)
-        for spec in keeper["contracts"]:
-            add("4","current_keeper",keeper["source_sha256"],spec)
-        record("keeper",keeper,keeper["contracts"])
-    except Exception as error:
-        failures.append(error)
+
+    checks_to_run = [
+        (current_lifetime,(project,lean,history)),
+        (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
+        (current_funding,(project,)), (current_keeper,(project,lean)),
+    ]
+    if signers is not None:
+        checks_to_run.extend([(current_consent,(project,history,signers)),
+                              (current_dex,(project,history,signers))])
+    for module,args in checks_to_run:
+        label = module.__name__
+        try:
+            item = module.verify(*args)
+            if module in (current_trading,current_equity,current_premium):
+                require(set(item["selectors"]) == {"11","23"}, "both trade paths required")
+                contracts = []
+                for key,source in item["selectors"].items():
+                    require(source["contracts"],"empty trade check")
+                    for spec in source["contracts"]:
+                        add(key,label,source["source_sha256"],spec)
+                        contracts.append(spec)
+            else:
+                contracts = item["contracts"]
+                if "selector" in item:
+                    for spec in contracts:
+                        add(str(item["selector"]),label,item["source_sha256"],spec)
+            record(label.removeprefix("current_"),item,contracts)
+        except Exception as error:
+            error.add_note(label)
+            failures.append(error)
     if failures:
         raise ExceptionGroup("Core proof checks",failures)
+    ordered = {str(k):index[str(k)] for k in TAGS}
     report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=build["elf_sha256"],
                   scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs), local_steps=steps)
     (project/"current-contracts.json").write_text(json.dumps(report,indent=2)+"\n")

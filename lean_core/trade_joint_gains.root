@@ -1,0 +1,35 @@
+# Trade.BothGainsOrNone. The market has already booked both losses.
+program trade_joint_gains
+input active:u8 funds:u64
+account balances mut owned left_cash:u64 right_cash:u64 left_gain:u64 right_gain:u64 owed:u64
+
+ensures balances.left_cash + balances.left_gain == old(balances.left_cash) + old(balances.left_gain)
+ensures balances.right_cash + balances.right_gain == old(balances.right_cash) + old(balances.right_gain)
+ensures balances.owed + old(balances.left_gain) + old(balances.right_gain) == old(balances.owed) + balances.left_gain + balances.right_gain
+if active != 0
+    if balances.owed <= funds
+        require balances.left_cash <= 18446744073709551615 - balances.left_gain
+        require balances.right_cash <= 18446744073709551615 - balances.right_gain
+        require balances.owed >= balances.left_gain
+        prove safe(balances.owed - balances.left_gain) == 1
+        balances.owed = balances.owed - balances.left_gain
+        require balances.owed >= balances.right_gain
+        prove safe(balances.owed - balances.right_gain) == 1
+        balances.owed = balances.owed - balances.right_gain
+        prove safe(balances.left_cash + balances.left_gain) == 1
+        balances.left_cash = balances.left_cash + balances.left_gain
+        prove safe(balances.right_cash + balances.right_gain) == 1
+        balances.right_cash = balances.right_cash + balances.right_gain
+        balances.left_gain = 0
+        balances.right_gain = 0
+        prove balances.left_gain == 0
+        prove balances.right_gain == 0
+    else
+        prove balances.left_gain == old(balances.left_gain)
+        prove balances.right_gain == old(balances.right_gain)
+    end
+else
+    prove balances.left_gain == old(balances.left_gain)
+    prove balances.right_gain == old(balances.right_gain)
+end
+accept

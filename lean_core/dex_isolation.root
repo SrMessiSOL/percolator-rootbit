@@ -1,0 +1,19 @@
+# Never 4. A committed data change in a DEX must leave every byte
+# of a different DEX alone. Its vault can still receive tokens.
+program dex_isolation
+input changed:pubkey writer:pubkey replacement:u8 incoming:u64 debit:u64
+account balances mut owned exchange:pubkey datum:u8 vault:u64
+
+ensures balances.datum == old(balances.datum)
+ensures balances.vault >= old(balances.vault)
+require changed != balances.exchange
+require writer == changed
+if writer == balances.exchange
+    balances.datum = replacement
+    require balances.vault >= debit
+    balances.vault = balances.vault - debit
+end
+require balances.vault <= 18446744073709551615 - incoming
+prove safe(balances.vault + incoming) == 1
+balances.vault = balances.vault + incoming
+accept

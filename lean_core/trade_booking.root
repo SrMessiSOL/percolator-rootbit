@@ -1,0 +1,28 @@
+# A booked loss uses the gain first, then this position's own lock.
+program trade_booking
+input won:u64 lost:u64
+account balances mut owned locked:u64 unpaid:u64 debt:u64
+
+ensures balances.locked + balances.unpaid + lost == old(balances.locked) + old(balances.unpaid) + won + balances.debt
+ensures balances.locked <= old(balances.locked)
+require balances.unpaid <= 18446744073709551615 - won
+prove safe(balances.unpaid + won) == 1
+let available:u64 = balances.unpaid + won
+balances.debt = 0
+if lost <= available
+    prove safe(available - lost) == 1
+    balances.unpaid = available - lost
+else
+    balances.unpaid = 0
+    prove safe(lost - available) == 1
+    let remaining:u64 = lost - available
+    if remaining <= balances.locked
+        prove safe(balances.locked - remaining) == 1
+        balances.locked = balances.locked - remaining
+    else
+        prove safe(remaining - balances.locked) == 1
+        balances.debt = remaining - balances.locked
+        balances.locked = 0
+    end
+end
+accept
