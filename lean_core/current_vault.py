@@ -80,7 +80,8 @@ def payment(project, source, tag, effects):
 
     if tag in (8,24):
         prove("CrossMarginBufferStays credit "+str(tag),success,
-              p.after[role,368,8]>=p.before[role,368,8])
+              z.And(p.after[role,368,8]>=p.before[role,368,8],
+                    *(p.after[role,i,8]==p.before[role,i,8] for i in (360,376,384))))
     if tag==9:
         signer = p.meta["authority"]["key"]
         prove("CrossMarginBufferStays only its key",success,

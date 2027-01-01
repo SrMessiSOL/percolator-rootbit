@@ -79,6 +79,8 @@ def collect(project, lean):
             declarations.append(label+"Works")
             if page!="Cranks":
                 declarations.append(label+"OnlyIf")
+        if module == "current_price_call":
+            declarations = ["Price.Works","Price.Effect"]
         if module == "current_funding":
             declarations += ["Price.DownAndUpCancel", "Price.UpdatesAddUp"]
         if module == "current_trading" and key == "23":
@@ -139,7 +141,7 @@ def collect(project, lean):
                  fields=contract["fields"], report="current-price-history.json", history_proved=False)
     import current_lifetime, current_signers, current_trading, current_funding, current_consent
     import current_keeper, current_dex, current_premium, current_equity
-    import current_takeover, current_lending
+    import current_takeover, current_lending, current_price_call
     import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
     import current_walk_cash, current_trade_cash, current_internal
@@ -181,6 +183,7 @@ def collect(project, lean):
         (current_covered,(project,)), (current_counts,(project,history)),
         (current_withdraw,(project,)), (current_growth,(project,history)),
         (current_takeover,(project,)), (current_lending,(project,history)),
+        (current_price_call,(project,history)),
         (current_funding,(project,)), (current_keeper,(project,lean)),
     ]
     if signers is not None:
@@ -198,6 +201,12 @@ def collect(project, lean):
                     for spec in source["contracts"]:
                         add(key,label,source["source_sha256"],spec)
                         contracts.append(spec)
+            elif module is current_price_call:
+                require(set(item["selectors"])=={"4"},"wrong price selector")
+                row = item["selectors"]["4"]
+                contracts = row["contracts"]
+                require(len(contracts)==1 and contracts[0]["admission_checked"],"missing Price.Works")
+                add("4",label,row["source_sha256"],contracts[0])
             elif module is current_growth:
                 require(sorted(map(int,item["selectors"])) == TAGS, "missing growth selector")
                 contracts = []
@@ -227,7 +236,7 @@ def collect(project, lean):
     require(internal==current_vault.INTERNAL,"missing internal transfer proof")
     admission = sorted(int(k) for k,v in index.items()
                        if any(p["admission_checked"] for p in v["projections"]))
-    require(admission==[0,2,5,6,7,8,9,13,14,16,17,19,21,22,24,25,26,27] and
+    require(admission==[0,2,4,5,6,7,8,9,13,14,16,17,19,21,22,24,25,26,27] and
             {p["contract"] for p in index["7"]["projections"] if p["admission_checked"]}==
             {"withdraw_margin.root","withdraw_position.root"},"missing bidirectional admission")
     print("Rootbit modeled admission",admission)

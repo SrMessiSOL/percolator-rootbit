@@ -118,6 +118,8 @@ def visit(project,tag,raw):
     label = "Never.LendsOnlyUpToTheLimit "+str(tag)
     prove(label+" visit",dom,z.And(p[base]==least(a+b,MAX),
         p[i]+p[j]==a+b,z.Implies(p[j]>b,p[j]<=cap)))
+    from current_backed import payment
+    backed = payment(project,tag,p,dom,pool,a,b,cap,total,claim)
     # Compose any repayments on either side of this section. They
     # preserve the base used for the ceiling on the final state.
     before,after,key = z.Ints("repaid_first repaid_last market_key")
@@ -136,7 +138,7 @@ def visit(project,tag,raw):
              "repaid":z.If(old_lent>lent,old_lent-lent,0)},
             {"balances.cash":cash,"balances.lent":lent},None,total,
             "Headline.CrossMarginBufferFallsOnlyByItsKey "+str(tag))
-    return cross, observations(project,"lending_limit",3,
+    return backed, cross, observations(project,"lending_limit",3,
             {"balances.key":key,"balances.cash":old_cash,"balances.lent":old_lent,
              "ceiling":cap,"increase":lent-old_lent},
             {"balances.cash":cash,"balances.lent":lent},None,active,label)
@@ -170,6 +172,8 @@ def verify(project,history):
     writers = {int(k) for k,row in selectors.items()
                if any(lo<392 and hi>384 for _,lo,hi in row["market_write_ranges"])}
     require(writers=={2,10,11,12,15,16,23},"loan writer set")
+    from current_backed import verify as gain_history
+    backed = gain_history(project,history)
     contracts = []
     for tag in sorted(writers):
         k = str(tag)
@@ -187,7 +191,9 @@ def verify(project,history):
             require(all(lo>=8 or hi<=6 for _,lo,hi in selectors[k]["market_write_ranges"]),
                     "rate preserved")
             contracts.extend(visit(project,tag,raw))
-    return dict(scope=__doc__,targets=["Never.LendsOnlyUpToTheLimit","Headline.CrossMarginBufferFallsOnlyByItsKey"],
+    return dict(scope=__doc__+"\n"+backed["scope"],gain_history=backed,
+                targets=["Never.LendsOnlyUpToTheLimit","Headline.CrossMarginBufferFallsOnlyByItsKey",
+                         backed["target"]],
                 writers=sorted(writers),contracts=contracts,
                 assumptions=["Successful ordered non-aliasing market visits and stable identities",
                              "Valid prior markets have nonzero magic, matcher preserves markets",

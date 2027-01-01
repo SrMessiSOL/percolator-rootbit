@@ -49,6 +49,11 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   carries the vault and each recipient's remaining capacity. Recipients can
   recur. An occupied flat leg is preserved. A zero balance skips the call
   and leaves the bankruptcy flag alone.
+* [Backing of gains](current_backed.py) uses the [payment contract](gain_funds.root)
+  on the common lending sections of 10, 11, 12, 15 and 23. It checks
+  whether a payout leaves enough for the remaining gains and checks
+  the protected withdrawal on 9. The induction over an arbitrary subset
+  uses exact outstanding gains and the stated continuous market premises.
 * [Bankruptcy buffer](current_tallied.py) classifies the writers of bytes
   392 through 399. The [step contract](buffer_floor.root) uses the actual
   active leg count and the drop of the balance. The induction allows
@@ -115,6 +120,7 @@ output check remains conditional on success.
 | Selectors | Boundary of the acceptance check |
 |---|---|
 | 0, 2 | DEX initialization and market creation, including account metadata. PDA and rent primitives or wide product terms come from the source models. |
+| 4 | [Price.Works](current_price_call.py) threads the funding update and both index writes through one decoded price call. Products, Euclidean divisions and the premium sum use the named arithmetic premises. |
 | 5, 14, 19, 22, 26, 27 | Fixed account roles, typed records and the declared signer policy. |
 | 6, 8, 24 | Payment setup, deferred write permissions and the external SPL response. |
 | 7 | Fixed account checks, ALL and payment capacity, composed with [the guard for each position](withdraw_position.root). Lookup and wide arithmetic use the source contracts. |
@@ -122,7 +128,7 @@ output check remains conditional on success.
 | 13 | The selected row after first-match lookup. The source separately checks missing and duplicate IDs. |
 | 16, 17 | Resolution and the selected claim. The source model handles the wide payoff and row erasure. |
 
-The remaining selectors 4, 10, 11, 12, 15 and 23 have individual
+The remaining selectors 10, 11, 12, 15 and 23 have individual
 effect or prefix checks. This index gives no credit for a complete
 admission proof on those paths.
 

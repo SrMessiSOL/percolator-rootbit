@@ -1,0 +1,20 @@
+# Funds and totalPosPnl at an individual payment of a booked gain.
+program gain_funds
+input paid:u64
+account balances mut owned funds:u64 outstanding:u64
+
+ensures balances.funds == old(balances.funds) - paid
+ensures balances.outstanding == old(balances.outstanding) - paid
+
+if paid > 0
+    require balances.outstanding <= balances.funds
+end
+require paid <= balances.outstanding
+prove safe(balances.outstanding - paid) == 1
+balances.outstanding = balances.outstanding - paid
+prove safe(balances.funds - paid) == 1
+balances.funds = balances.funds - paid
+if paid > 0
+    prove balances.outstanding <= balances.funds
+end
+accept
