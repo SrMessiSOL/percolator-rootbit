@@ -15,7 +15,7 @@ and regression controls. The reference for current behavior is always be20f92.
 | Input | Identity |
 |---|---|
 | [Core program, audit and examples](https://github.com/aeyakovenko/percolator-lean/tree/be20f92b596b5ed8779714cc9aa4f4eb62838234) | `be20f92b596b5ed8779714cc9aa4f4eb62838234` |
-| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/622b52d2bbdd006122147a3ba65a490a21227080) | `622b52d2bbdd006122147a3ba65a490a21227080` |
+| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/5f36905c1d73f0e8f4de95160a5c8c77516b5a53) | `5f36905c1d73f0e8f4de95160a5c8c77516b5a53` |
 | Lean 4.36.0, lean-svm | `7f545795dafe1424c436162726da5c09634775c0` |
 | Lean Core from the upstream manifest, SHA-256 | `1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca` |
 | Rootbit Core, SHA-256 | `2c58ea740002116d91e34e57f17c52fb7e25d2eaeaa775974c60fc9397b6a6dc` |

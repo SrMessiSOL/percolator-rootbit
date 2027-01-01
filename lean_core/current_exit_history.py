@@ -406,7 +406,8 @@ def walk(native):
         earlier>=0,later>=0,old>=0,initial==old+g+later)
     b = native("walk_call_book",p,dict(rise=rise,fall=fall),
         dict(gain=g,owed=owed,lock=lock,due=0,used=0))
-    loss = excess(fall,g)
+    credit = least(rise,MAX-owed)
+    loss = excess(fall,g+credit)
     prove("Exit holder replaces exactly one contribution even on cap",prefix,z.And(
         b.admit,b.owed==earlier+b.gain+later,b.used+b.due==loss,
         b.lock+b.used==lock,b.gain<=b.owed,initial==old+g+later))

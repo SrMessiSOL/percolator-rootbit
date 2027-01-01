@@ -252,6 +252,64 @@ class Edges:
             require(assignments,"unassigned "+name)
             self.merged(old,[(e.path,e.value) for e in assignments],actual,name,enabled)
 
+    def ordered(self):
+        # Tie selected places to the digit popped at the corresponding
+        # finish visit. A filtered-out row updates none of these words.
+        streams = ["weight","touched0","touched1"]
+        if self.tag==23:
+            streams.append("consumed")
+        prev = {k:self.one("var",k).value for k in streams}
+        for k,v in prev.items():
+            same(v,z.IntVal(int(k=="weight")),"empty traversal "+k)
+        for i in range(16):
+            row = (i,)
+            request = self.one("let","arg0",row).value
+            gate = z.And(i<self.trace.length,request!=ZERO)
+            same(gate,self.one("let","step_tail_0",row).path,"positive order gate")
+            weight = prev["weight"]
+            if self.tag==23:
+                quote = self.one("let","quote_at",row)
+                same(quote.value,z.IntVal(16)+prev["consumed"]*16,"current answer index")
+            for k in streams:
+                e = self.one("set",k,row)
+                same(e.path,gate,"conditional update "+k)
+                same(e.before,prev[k],"visit input "+k)
+                if k=="consumed":
+                    rhs = prev[k]+1
+                elif k=="weight":
+                    rhs = weight*16
+                else:
+                    coord = self.one("let","step_tail_"+k[-1],row).value
+                    place = coord.arg(0)
+                    same(coord,place*96,"position stride")
+                    rhs = prev[k]+weight*(place+1)
+                same(e.value,rhs,"visit expression "+k)
+                after = self.one("set",k,(i+1,)).before if i<15 else self.trace.env[k]
+                self.merged(prev[k],[(e.path,e.value)],after,k)
+                prev[k] = after
+        for i,role in enumerate(roles(self.tag)):
+            prefix = f"finish{i}"
+            bits = self.one("var",prefix+"bits").value
+            same(bits,prev["touched"+str(i)],"finish sees exact touched digits")
+            for j in range(8):
+                digit = self.one("let",prefix+"index1",(j,))
+                same(digit.value,bits%16,"next touched digit")
+                pos = self.one("let",prefix+"pos",(j,))
+                same(pos.path,digit.value!=ZERO,"active touched digit")
+                same(pos.value,(digit.value-1)*96,"touched address")
+                pop = self.one("set",prefix+"bits",(j,))
+                same(pop.value,bits/16,"digit pop")
+                bits = pop.value
+                if self.tag!=15:
+                    update = self.writes[role][16*12+13*j]
+                    same(update.path,pos.path,"same top up branch")
+                    same(update.offset,pos.value+88,"touched lock")
+                    self.local((j,),18+16*i,update.value,pos.path,"finishcalc")
+                    cash = self.one("set","finishstate"+str(1+5*i),(j,))
+                    same(cash.path,pos.path,"paired cash branch")
+                    self.local((j,),16+16*i,cash.value,pos.path,"finishcalc")
+            same(bits,self.trace.env[prefix+"bits"],"all touch visits")
+
     def tails(self):
         for role in roles(self.tag):
             events = self.writes[role]
@@ -388,6 +446,7 @@ class Edges:
     def check(self):
         self.carries()
         self.records()
+        self.ordered()
         self.tails()
         self.publish()
         return dict(targets=list(LABELS[self.tag]),joins=self.cut_count,

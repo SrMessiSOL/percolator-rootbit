@@ -55,7 +55,20 @@ def handler(tag,project,meta,inventory):
                 owner_reply=policy,formal_equivalence=False)
     print("Native bounded",tag,info["events"],info["writes"],"writes",flush=True)
     from current_offer_state import check_trace
-    info["state"] = check_trace(tag,t)
+    from current_bounded_cases import unroll
+    errors = []
+    try:
+        info["state"] = check_trace(tag,t)
+    except Exception as e:
+        errors.append(e)
+    info["examples"] = []
+    for reduce in ((False,True) if tag==11 else (False,)):
+        try:
+            info["examples"].append(unroll(tag,t,reduce))
+        except Exception as e:
+            errors.append(e)
+    if errors:
+        raise ExceptionGroup("selector "+str(tag),errors)
     return info
 
 
@@ -65,7 +78,14 @@ def main(project):
     inventory = json.loads((project/"inventory.json").read_text())
     verify_image(meta,(project/"program.elf").read_bytes())
     require(meta["reference"]==UPSTREAM and meta["compiler"]==CURRENT_COMPILER,"incorrect pin")
-    reports = [handler(tag,project,meta,inventory) for tag in (11,15,23)]
+    reports,errors = [],[]
+    for tag in (11,15,23):
+        try:
+            reports.append(handler(tag,project,meta,inventory))
+        except Exception as e:
+            errors.append(e)
+    if errors:
+        raise ExceptionGroup("bounded proofs",errors)
     (project/"bounded.json").write_text(json.dumps(reports,indent=2)+"\n")
 
 
