@@ -11,12 +11,14 @@
   "claim_settle.root": [
     "Resolve.ClaimCall.Effect",
     "Resolve.ClaimCall.OnlyIf",
-    "Resolve.ClaimCall.Works"
+    "Resolve.ClaimCall.Works",
+    "Resolve.Examples"
   ],
   "clear_lock.root": [
     "ClearPosition.ClosesOnePosition",
     "ClearPosition.OnlyIf",
-    "ClearPosition.ItWorks"
+    "ClearPosition.ItWorks",
+    "ClearPosition.Examples"
   ],
   "close_emptied_rent.root": [
     "CloseEmptiedText.Effect",
@@ -29,12 +31,14 @@
   "close_market_rent.root": [
     "OwnerOps.CloseMkt.Effect",
     "OwnerOps.CloseMkt.Works",
-    "OwnerOps.CloseMkt.OnlyIf"
+    "OwnerOps.CloseMkt.OnlyIf",
+    "OwnerOps.Examples"
   ],
   "close_rent.root": [
     "OwnerOps.ClosePfl.Effect",
     "OwnerOps.ClosePfl.Works",
-    "OwnerOps.ClosePfl.OnlyIf"
+    "OwnerOps.ClosePfl.OnlyIf",
+    "OwnerOps.Examples"
   ],
   "count_market.root": [
     "Never.CountsAreExact"
@@ -63,7 +67,8 @@
   "dex_creation.root": [
     "InitDex.ExactlyAnEmptyVault",
     "InitDex.ExactlyThisDex",
-    "InitDex.Works"
+    "InitDex.Works",
+    "InitDex.Example"
   ],
   "dex_isolation.root": [
     "Never.DexesAreApart"
@@ -181,7 +186,8 @@
     "CreateMarket.ExactlyAsAsked",
     "CreateMarket.NothingElseChanges",
     "CreateMarket.Works",
-    "CreateMarket.MarginCoversFiveMoves"
+    "CreateMarket.MarginCoversFiveMoves",
+    "CreateMarket.Example"
   ],
   "market_outflow.root": [
     "Headline.PaysOnlyItsOwn"
@@ -193,7 +199,8 @@
   "matcher_choice.root": [
     "OwnerOps.Matcher.Effect",
     "OwnerOps.Matcher.Works",
-    "OwnerOps.Matcher.OnlyIf"
+    "OwnerOps.Matcher.OnlyIf",
+    "OwnerOps.Examples"
   ],
   "matcher_quote.root": [
     "TradeOp23.OnlyGoodAnswers",
@@ -359,7 +366,8 @@
   ],
   "open_portfolio.root": [
     "Cranks.NewPfl.Effect",
-    "Cranks.NewPfl.Works"
+    "Cranks.NewPfl.Works",
+    "Cranks.NewPfl.Example"
   ],
   "oracle_mark.root": [
     "Cranks.Price.Effect"
@@ -407,6 +415,9 @@
     "Cranks.Price.Works",
     "Cranks.Price.Effect"
   ],
+  "price_example.root": [
+    "Cranks.Price.Examples"
+  ],
   "price_risk.root": [
     "Headline.BankruptcyBufferPaysOnlyPriceRisk"
   ],
@@ -438,7 +449,8 @@
   "resolve_ratio.root": [
     "Resolve.ResolveCall.Effect",
     "Resolve.ResolveCall.OnlyIf",
-    "Resolve.ResolveCall.Works"
+    "Resolve.ResolveCall.Works",
+    "Resolve.Examples"
   ],
   "sane_holdings.root": [
     "Headline.KeepsSane",
@@ -595,7 +607,8 @@
   ],
   "wind_down.root": [
     "Cranks.WindDown.Effect",
-    "Cranks.WindDown.Works"
+    "Cranks.WindDown.Works",
+    "Cranks.WindDown.Example"
   ],
   "withdraw_margin.root": [
     "Withdraw.YourFreeMoneyPays",

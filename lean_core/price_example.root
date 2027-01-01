@@ -1,0 +1,19 @@
+# One price tick on an uneven long side, then the opposite tick.
+# 5 contracts and 13 units, initial remainder zero, no funding.
+program price_example
+input amount:u64
+account balances mut owned index:u64 residue:u64 peak:u64 carry:u64
+ensures balances.index == old(balances.index)
+ensures balances.residue == old(balances.residue)
+ensures balances.carry != old(balances.residue)
+ensures balances.peak == old(balances.index) + 3846
+require balances.residue == 0
+require amount == 50000
+require balances.index <= 18446744073709551615 - 3846
+prove safe(balances.index + 3846) == 1
+balances.peak = balances.index + 3846
+balances.carry = amount - 3846 * 13
+prove balances.carry < 13
+balances.index = balances.peak - 3846
+balances.residue = balances.carry + 3846 * 13 - amount
+accept

@@ -180,15 +180,15 @@ def trade_collections(tag,lines):
     # gain. Keep each input independent of the corresponding other fill.
     total,credit,cancel,loss = z.Ints("owed credit cancel loss")
     for d,prior in ((0,"r8"),(52,114)):
-        if tag in (11,23):
-            # First bind the two fill cuts to actual booked credits
-            # and cancellations, using the prior gain of that trader.
-            key = ("r28" if d==0 else "r35") if tag==11 else ("prior81" if d==0 else "prior88")
-            rise,fall,old = z.Ints("rise fall old")
-            b = Fragment(section(lines,103+d,112+d),{prior:total,key:old,85+d:rise,101+d:fall})
-            domain = z.And(words(total,old,rise,fall),old<=total,z.Or(rise==0,fall==0))
-            prove("Lent fill net result "+str((tag,d)),domain,z.And(
-                  b.ok,b[106+d]==least(rise,MAX-total),b[109+d]+b[110+d]==fall))
+        # The role permutation precedes the shared section. Its SSA
+        # numbers retain their original numbering under rename().
+        key = {11:("r28","r35"),15:("prior190","prior197"),
+               23:("prior52","prior59")}[tag][int(d!=0)]
+        rise,fall,old = z.Ints("rise fall old")
+        b = Fragment(section(lines,103+d,112+d),{prior:total,key:old,85+d:rise,101+d:fall})
+        domain = z.And(words(total,old,rise,fall),old<=total,z.Or(rise==0,fall==0))
+        prove("Lent fill net result "+str((tag,d)),domain,z.And(
+              b.ok,b[106+d]==least(rise,MAX-total),b[109+d]+b[110+d]==fall))
         env = {prior:total,106+d:credit,109+d:cancel,110+d:loss,112+d:used}
         p = Fragment(section(lines,113+d,116+d)+section(lines,123+d,125+d),env)
         proof = z.And(words(*env.values()),used<=loss,credit<=MAX-total,p.ok)

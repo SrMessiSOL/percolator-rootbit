@@ -114,6 +114,12 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   checks the deferred first payment. The general arithmetic argument
   assumes the participant sets, RoomForGains, refresh semantics, stable
   account frame and both paid endpoints.
+* [Examples](current_examples.py) asks the solver for successful
+  account, market and position records on the actual generated source,
+  including three distinct clear outcomes and a positive claim. The
+  price reversal passes the seven stored fields to the second update.
+  The assignments in `current-examples.json` are model witnesses,
+  conditional on the decoded setup, Sane and external effects.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.
