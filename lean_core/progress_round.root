@@ -1,0 +1,13 @@
+# One trader in one market. Book the result, pay the available part
+# and keep the exact residual for the next round.
+program progress_round
+input previous:u64 booked:u64 amount:u64
+account balances mut owned owed:u64 waiting:u64 paid:u64
+
+ensures balances.owed + previous + balances.paid == old(balances.owed) + booked
+ensures balances.waiting + balances.paid == booked
+balances.owed = balances.owed - previous + booked
+balances.paid = amount
+balances.owed = balances.owed - amount
+balances.waiting = booked - amount
+accept

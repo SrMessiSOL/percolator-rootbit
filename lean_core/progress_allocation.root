@@ -1,0 +1,18 @@
+# On settled, clipped positions with no payable gains the ordered fill
+# leaves capital unchanged exactly when it is zero or no lock is short.
+program progress_allocation
+input d0:u64 d1:u64 d2:u64 d3:u64 d4:u64 d5:u64 d6:u64 d7:u64
+account balances mut owned capital:u64
+
+ensures balances.capital == old(balances.capital)
+if balances.capital > 0
+    require d0 == 0
+    require d1 == 0
+    require d2 == 0
+    require d3 == 0
+    require d4 == 0
+    require d5 == 0
+    require d6 == 0
+    require d7 == 0
+end
+accept

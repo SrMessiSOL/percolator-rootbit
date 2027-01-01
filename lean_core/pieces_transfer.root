@@ -1,0 +1,40 @@
+# Transfer between two holders of one side. Fees are the lesser
+# of the market rate and the share of the original lock.
+program pieces_transfer
+input removed:u64 added:u64 value_fee:u64 lock_share:u64 next_margin:u64
+account balances mut owned raw:u64 origin:u64 recipient:u64 legs:u64 locked:u64 capital:u64 taker_cash:u64 missing:u64
+ensures balances.origin + balances.recipient + old(balances.raw) == balances.raw + old(balances.origin) + old(balances.recipient)
+ensures balances.raw <= old(balances.raw)
+ensures balances.locked + balances.capital + balances.taker_cash == old(balances.locked) + old(balances.capital) + old(balances.taker_cash)
+ensures balances.locked + balances.missing == next_margin
+ensures balances.missing < old(balances.missing)
+
+require removed >= added
+require removed > 0
+require added > 0
+balances.raw = balances.raw - removed + added
+if balances.recipient == 0
+    balances.legs = balances.legs + 1
+end
+balances.recipient = balances.recipient + added
+balances.origin = balances.origin - removed
+if balances.origin == 0
+    balances.legs = balances.legs - 1
+end
+var fee:u64 = value_fee
+if lock_share < value_fee
+    fee = lock_share
+end
+# A local sufficient inequality for a strict reduction. The source
+# comparison discharges it using each measured margin and paid fee.
+require balances.missing > 0
+require next_margin + fee < balances.locked + balances.missing
+balances.taker_cash = balances.taker_cash + fee
+let rest:u64 = balances.capital + balances.locked - fee
+balances.locked = rest
+if next_margin < rest
+    balances.locked = next_margin
+end
+balances.capital = rest - balances.locked
+balances.missing = next_margin - balances.locked
+accept

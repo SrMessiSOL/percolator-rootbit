@@ -1,0 +1,26 @@
+# TradeText.share on the untraded third market. Pool 400 plus half
+# of the unlent 600, for 2000 owed. Check the two floor quotients.
+program credit_witness_trade
+input gain_a:u64 gain_b:u64 share_a:u64 share_b:u64
+account balances mut owned paid_a:u64 paid_b:u64 credit_a:u64 credit_b:u64
+ensures balances.credit_a + balances.credit_b <= 700
+ensures balances.paid_a + balances.credit_a >= 2000
+ensures balances.paid_b + balances.credit_b >= 2000
+
+require gain_a + gain_b <= 2000
+require share_a * 2000 <= gain_a * 700
+require gain_a * 700 < (share_a + 1) * 2000
+require share_b * 2000 <= gain_b * 700
+require gain_b * 700 < (share_b + 1) * 2000
+balances.credit_a = share_a
+balances.credit_b = share_b
+
+# Only the opening at 1050000 costs anything. The buyer pays a
+# difference of 500. Both pay 100. Paid amounts include locked cash.
+balances.paid_a = balances.paid_a - 500 - 100
+balances.paid_b = balances.paid_b + 500 - 100
+require balances.paid_a >= 1000
+require balances.paid_b >= 1000
+require balances.paid_a + balances.credit_a >= 2000
+require balances.paid_b + balances.credit_b >= 2000
+accept

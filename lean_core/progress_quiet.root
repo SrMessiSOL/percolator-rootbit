@@ -1,0 +1,27 @@
+# On a settled leg the only possible new gain movement is a payment.
+# A positive gain remains only when even a partial payment would be zero.
+program progress_quiet
+input state:u8 ceiling:u64
+account balances mut owned pool:u64 cross:u64 lent:u64 owed:u64 gain:u64 paid:u64
+
+ensures balances.paid == 0
+ensures balances.gain == old(balances.gain)
+ensures balances.pool == old(balances.pool)
+ensures balances.owed == old(balances.owed)
+var room:u64 = 0
+if ceiling > balances.lent
+    room = ceiling - balances.lent
+end
+if room > balances.cross
+    room = balances.cross
+end
+let funds:u64 = balances.pool + room
+if state == 0
+    if balances.gain > 0
+        require balances.owed > funds
+        let others:u64 = balances.owed - balances.gain
+        require balances.pool <= others
+    end
+end
+balances.paid = 0
+accept

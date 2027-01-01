@@ -87,6 +87,21 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   takeover counter must indicate exactly one nonzero request. A fresh
   vault has itself as token authority and no delegate. The empty coverage
   argument assumes no earlier market or portfolio of this DEX.
+* [Successive takeovers](current_pieces.py) feed the results of one
+  generated call to the next for cut long, cut short and uncut long
+  cases. They check both fee caps, partial progress, too-small requests,
+  and the units of an arbitrary uninvolved holder on those markets.
+* [Gain progress](current_gains_progress.py) checks the refresh fixed
+  point, local protections on 10, 12 and 15 and the payment arithmetic
+  for repeated passes. [Thin positions](current_thin.py) checks when
+  to use 12 alone, 10 alone or 10 followed by 12, and the covered-lock
+  conditions that exclude the corresponding closure and takeover.
+  These use the specified balance and entry assumptions. They do not
+  derive every reachable state or construct the unsigned chain.
+* [Credit and retained locks](current_credit_witness.py) checks a
+  three-market trade with a symbolic division of unpaid gains and
+  proportional lock floors on the successive takeover cases above.
+  The latter cases have no newly booked loss.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

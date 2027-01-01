@@ -108,8 +108,8 @@ def frame(project,tag,source,row):
     slots = ROLES[tag]
     if tag in (10,12,15):
         require(not actual["primitives"] and set(direct)==set(slots),"data only")
-        require(all(a>=104 or (tag==12 and (a,b)==(4,8))
-                    for _,a,b in row["portfolio_write_ranges"]),"OnlySums")
+        header = {(a,b) for _,a,b in row["portfolio_write_ranges"] if a<104}
+        require(header==({(i,i+1) for i in range(4,8)} if tag==12 else set()),"OnlySums")
         require(all(a>=48 or (tag==12 and (a,b)==(4,5))
                     for _,a,b in row["market_write_ranges"]),"MarketOf")
         if tag==15:

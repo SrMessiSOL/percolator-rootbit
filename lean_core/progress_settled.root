@@ -1,0 +1,16 @@
+# In a balanced market with all results booked the pool suffices.
+# A second pass consumes one claim and keeps all others covered.
+program progress_settled
+input claim:u64
+account balances mut owned owed:u64 pool:u64 lent:u64 paid:u64
+
+ensures balances.pool + balances.paid == old(balances.pool)
+ensures balances.owed + balances.paid == old(balances.owed)
+ensures balances.owed <= balances.pool
+ensures balances.lent == 0
+require balances.owed <= balances.pool
+require balances.lent == 0
+balances.paid = claim
+balances.pool = balances.pool - claim
+balances.owed = balances.owed - claim
+accept

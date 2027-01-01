@@ -45,8 +45,17 @@
   "count_trade_leg.root": [
     "Never.CountsAreExact"
   ],
+  "covered_position.root": [
+    "Headline.NobodyTakesWhatIsCovered"
+  ],
   "covered_ratio.root": [
     "Never.CountsAreExact"
+  ],
+  "credit_witness_lock.root": [
+    "Headline.LockStaysWithUnits"
+  ],
+  "credit_witness_trade.root": [
+    "TradeText.CreditIsThere"
   ],
   "cross_total.root": [
     "Headline.CrossMarginBufferFallsOnlyByItsKey"
@@ -345,6 +354,22 @@
     "PayIn.OnlyIf",
     "PayIn.Works"
   ],
+  "pieces_amount.root": [
+    "TakeoverText.TakesWhatIsNeeded",
+    "TakeoverText.NoTinyPieces",
+    "TakeoverText.EveryPieceHelps"
+  ],
+  "pieces_other.root": [
+    "TakeoverText.OthersKeepTheirs"
+  ],
+  "pieces_pair.root": [
+    "TakeoverText.PiecesCostNoMore",
+    "TakeoverText.EveryPieceHelps"
+  ],
+  "pieces_transfer.root": [
+    "TakeoverText.TheFee",
+    "TakeoverText.MarketStays"
+  ],
   "pot_payout.root": [
     "PotPayout.OnlyThisPotPays",
     "PotPayout.TokensArrive",
@@ -368,6 +393,25 @@
   ],
   "price_risk.root": [
     "Headline.BankruptcyBufferPaysOnlyPriceRisk"
+  ],
+  "progress_allocation.root": [
+    "PortfolioText.UpToDateMeansNothingToDo"
+  ],
+  "progress_covered.root": [
+    "Headline.CoveredByGains"
+  ],
+  "progress_quiet.root": [
+    "PortfolioText.UpToDateMeansNothingToDo"
+  ],
+  "progress_round.root": [
+    "Headline.EveryGainBecomesCash"
+  ],
+  "progress_settled.root": [
+    "Headline.AllUpToDateOwesNoGain",
+    "Headline.EveryGainBecomesCash"
+  ],
+  "progress_takeover.root": [
+    "Headline.CoveredByGains"
   ],
   "real_dex.root": [
     "Never.EveryRecordNamesARealDex"
@@ -411,6 +455,9 @@
   ],
   "takeover_move.root": [
     "TakeoverText.OnlyThisPositionMoves"
+  ],
+  "thin_calls.root": [
+    "CloseThinText.NoFreeRide"
   ],
   "trade_booking.root": [
     "TradeOp11.WhatItDoes",

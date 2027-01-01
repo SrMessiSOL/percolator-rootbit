@@ -1,0 +1,35 @@
+# Unchanged holder, 10000 contracts. Check both floor quotients
+# by products on each of the side transitions reached in the examples.
+program pieces_other
+input amount:u64 units_before:u64 units_after:u64 prior:u64 later:u64
+account balances mut owned former:u64 current:u64
+
+ensures balances.former <= balances.current
+ensures balances.current <= balances.former + 2
+ensures balances.current <= amount
+
+require amount <= units_after
+if units_before == 10000
+    require units_after == 10000
+    require prior == amount
+    require later == amount
+else
+    let value:u64 = amount * 10000
+    if units_before == 15001
+        require units_after == 15000
+        require prior * 15001 <= value
+        require value < (prior + 1) * 15001
+        require later * 15000 <= value
+        require value < (later + 1) * 15000
+    else
+        require units_before == 15000
+        require units_after == 14999
+        require prior * 15000 <= value
+        require value < (prior + 1) * 15000
+        require later * 14999 <= value
+        require value < (later + 1) * 14999
+    end
+end
+balances.former = prior
+balances.current = later
+accept

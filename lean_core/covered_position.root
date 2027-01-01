@@ -1,0 +1,15 @@
+# NobodyTakesWhatIsCovered. A full, live lock with paid gains
+# on the zero-spare liquidation branch cannot be closed as thin.
+program covered_position
+input margin:u64 threshold:u64
+account balances mut owned units:u64 locked:u64
+ensures balances.units == old(balances.units)
+ensures balances.locked == margin
+require balances.units > 0
+require margin > 0
+require threshold <= margin
+require balances.locked == margin
+if balances.locked < threshold
+    balances.units = 0
+end
+accept

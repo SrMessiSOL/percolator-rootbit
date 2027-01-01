@@ -1,0 +1,20 @@
+# Consecutive calls with the same loser and the same market.
+# The market cap below is scaled by 100 since one unit is worth
+# one unit of cash and the rate is one percent.
+program pieces_pair
+input first:u64 second:u64 paid_first:u64 paid_second:u64 lost_first:u64 lost_second:u64 final_lock:u64 final_free:u64
+account balances mut owned basis:u64 initial_lock:u64 spent:u64 cost_scaled:u64 quantity:u64 weighted_fee:u64 weighted_lock:u64
+ensures balances.spent + final_free + final_lock == old(balances.initial_lock)
+ensures balances.cost_scaled == balances.spent * 100
+ensures balances.quantity == first + second
+ensures balances.cost_scaled <= balances.quantity
+
+balances.spent = balances.initial_lock - final_free - final_lock
+require balances.spent == paid_first + paid_second
+require paid_first * 100 <= first
+require paid_second * 100 <= second
+balances.cost_scaled = balances.spent * 100
+balances.quantity = first + second
+balances.weighted_fee = balances.spent * balances.basis
+balances.weighted_lock = balances.initial_lock * (lost_first + lost_second)
+accept

@@ -1,0 +1,25 @@
+# Headline.LockStaysWithUnits for settled positions with no booked
+# loss. Certify the proportional floor by its two bounding products.
+program credit_witness_lock
+input units:u64 remaining:u64 margin:u64 incoming:u64 outgoing:u64 quotient:u64
+account balances mut owned locked:u64 free:u64 minimum:u64
+ensures balances.minimum <= margin
+ensures balances.minimum <= quotient
+ensures balances.locked + balances.free + outgoing == old(balances.locked) + old(balances.free) + incoming
+
+require units > 0
+require remaining > 0
+let weighted:u64 = balances.locked * remaining
+require quotient * units <= weighted
+require weighted < (quotient + 1) * units
+balances.minimum = quotient
+if margin < quotient
+    balances.minimum = margin
+end
+let paid:u64 = balances.locked + balances.free + incoming - outgoing
+balances.locked = margin
+if paid < margin
+    balances.locked = paid
+end
+balances.free = paid - balances.locked
+accept

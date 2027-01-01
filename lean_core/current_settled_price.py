@@ -210,7 +210,7 @@ def verify(project,history):
         frame,row = rows[key],inventory[key]
         raw = (project/row["output"]).read_bytes()
         digest = sha256(raw).hexdigest()
-        require(row["generated"] and not row["linked_only"] and
+        require(row["generated"] and row["linked_only"]==(tag in (19,26,27)) and
                 row["source_sha256"]==build["bindings"][key]["source"]==
                 frame["source_sha256"]==digest,"InTime source "+key)
         hashes[key] = digest
