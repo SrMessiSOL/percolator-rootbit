@@ -47,6 +47,36 @@ jobs:
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
       - name: Generate every operation directly from the reviewed inputs
         run: python -I port/lean_core/current_core.py base previous upstream "$RUNNER_TEMP/project"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 98027cd7f126e0b5679b0c55be0d78e8b8b9a086
+          path: reply-rootbit
+          persist-credentials: false
+      - name: Verify the scoped response policy against the default image
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/reply-rootbit
+        run: |
+          (cd reply-rootbit && python -m unittest discover -s tests -p test_owner_call.py)
+          python -I - "$RUNNER_TEMP/project" <<'PY'
+          from pathlib import Path
+          import sys, json
+          sys.path[:0] = [str(Path("port/lean_core").resolve()),str(Path("reply-rootbit").resolve())]
+          import current_core as core
+          import rb
+          assert Path("reply-rootbit").resolve() in Path(rb.__file__).resolve().parents
+          d = Path(sys.argv[1])
+          inv = json.loads((d/"inventory.json").read_bytes())
+          sources = {r["output"]:(d/r["output"]).read_text() for r in inv["selectors"].values()}
+          routes, options = core.plan(inv,sources)
+          options.update(core.register_options())
+          base, bm = core.build(inv,sources,routes,options)
+          core.verify_image(bm,base)
+          options["owner_replies"] = {sources[inv["selectors"]["23"]["output"]]:("matcher_program","context")}
+          image, meta = core.build(inv,sources,routes,options)
+          assert image != base
+          print("Core owner reply image",meta["elf_sha256"],flush=True)
+          PY
       - name: Read the emitted withdrawal, wind-down and close guards into Lean
         run: |
           python -I port/lean_core/reify_clock.py "$RUNNER_TEMP/project"
