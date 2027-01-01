@@ -107,6 +107,10 @@ def unroll(tag,t,reduce=False):
     label = "Offer "+str(tag)+(" reduction" if reduce else "")+" typed"
     accept = z.simplify(z.substitute(t.ok,*subs))
     effect = z.simplify(z.substitute(z.And(*after),*subs))
-    prove(label+" admission on witness family",domain,accept==possible)
-    prove(label+" both complete tables and markets",z.And(domain,possible),effect)
+    # Store/Select and K must use array theory even when simplification
+    # leaves a single symbolic byte address in a branch.
+    accept = z.simplify(accept,blast_select_store=True)
+    effect = z.simplify(effect,blast_select_store=True)
+    prove(label+" admission on witness family",domain,accept==possible,"QF_AUFLIA")
+    prove(label+" both complete tables and markets",z.And(domain,possible),effect,"QF_AUFLIA")
     return label

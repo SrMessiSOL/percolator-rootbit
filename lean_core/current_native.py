@@ -61,6 +61,12 @@ def handler(tag,project,meta,inventory):
         info["state"] = check_trace(tag,t)
     except Exception as e:
         errors.append(e)
+    import current_arithmetic, current_offer_bounds
+    for label,module in (("memory",current_offer_bounds),("arithmetic",current_arithmetic)):
+        try:
+            info[label] = module.verify(tag,t,source)
+        except Exception as e:
+            errors.append(e)
     info["examples"] = []
     for reduce in ((False,True) if tag==11 else (False,)):
         try:

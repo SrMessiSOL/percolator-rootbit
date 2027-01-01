@@ -1,7 +1,7 @@
 # One list cell. A zero balance contributes nothing to asking or paidTo.
 program exit_history_leave
 input same:u8
-account balances mut owned cash:u64 flag:u32 vault:u64 watched:u64 calls:u64
+account balances mut owned cash:u64 flag:u64 vault:u64 watched:u64 calls:u64
 
 ensures balances.cash == 0
 ensures balances.vault + old(balances.cash) == old(balances.vault)
