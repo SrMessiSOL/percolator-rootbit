@@ -1,0 +1,31 @@
+# Exit.EverybodyCanLeave. One member of asking, with totals for the tail.
+program leave_batch
+input amount:u64 tail_due:u64 same_due:u64
+account balances mut owned capital:u64 locked:u64 vault:u64 received:u64 bankrupt:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures balances.capital == 0
+ensures balances.bankrupt == 0
+ensures balances.locked == 0
+ensures balances.vault == old(balances.vault) - old(balances.capital)
+ensures balances.received == old(balances.received) + old(balances.capital)
+ensures balances.vault >= tail_due
+ensures balances.received <= 18446744073709551615 - same_due
+
+require amount == 18446744073709551615
+require balances.capital > 0
+require balances.locked == 0
+require same_due <= tail_due
+require balances.vault >= tail_due
+require balances.capital <= balances.vault - tail_due
+require balances.received <= 18446744073709551615 - same_due
+require balances.capital <= 18446744073709551615 - same_due - balances.received
+let paid:u64 = balances.capital
+prove safe(balances.vault - paid) == 1
+balances.vault = balances.vault - paid
+prove safe(balances.received + paid) == 1
+balances.received = balances.received + paid
+balances.capital = 0
+balances.bankrupt = 0
+accept

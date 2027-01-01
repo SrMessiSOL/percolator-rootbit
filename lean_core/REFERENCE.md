@@ -44,6 +44,16 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   records, funding, distinct account roles and token readiness from the
   original assumptions and reachable-state facts. The refund uses the close
   primitive's semantics. The proof does not establish reachability itself.
+* [Group withdrawal](current_leavers.py) checks the positive members of
+  `asking` with the [ALL contract](leave_batch.root). The prefix induction
+  carries the vault and each recipient's remaining capacity. Recipients can
+  recur. An occupied flat leg is preserved. A zero balance skips the call
+  and leaves the bankruptcy flag alone.
+* [Bankruptcy buffer](current_tallied.py) classifies the writers of bytes
+  392 through 399. The [step contract](buffer_floor.root) uses the actual
+  active leg count and the drop of the balance. The induction allows
+  arbitrary natural floors and cumulative payments. It assumes the stated
+  walk, settlement, isolation and continuity premises for a live market.
 * [Market creation](current_create.py) and [resolution](current_resolve.py)
   check the emitted Rootbit guards and data writes under the declared loader
   model, including examples from the corresponding audit pages.

@@ -2,6 +2,9 @@
   "always_can_close.root": [
     "Exit.AlwaysCanClose"
   ],
+  "buffer_floor.root": [
+    "NoRugText.BankruptcyBufferStays"
+  ],
   "claim_clear.root": [
     "Resolve.ClaimCall.Effect"
   ],
@@ -83,6 +86,9 @@
   ],
   "internal_takeover.root": [
     "Never.RecordsFollowTheVault"
+  ],
+  "leave_batch.root": [
+    "Exit.EverybodyCanLeave"
   ],
   "lending_limit.root": [
     "Never.LendsOnlyUpToTheLimit"

@@ -1,0 +1,27 @@
+# Tallied, with min(balance at entry, floor) recorded as protected.
+program buffer_floor
+input floor:u64 next_buffer:u64 next_legs:u64
+account balances mut owned buffer:u64 legs:u64 protected:u64 paid:u64
+
+ensures balances.buffer == next_buffer
+ensures balances.legs == next_legs
+ensures balances.buffer + balances.paid >= old(balances.protected)
+ensures balances.protected == old(balances.protected)
+
+if balances.buffer < floor
+    require balances.protected == balances.buffer
+else
+    require balances.protected == floor
+end
+balances.paid = 0
+if next_buffer < balances.buffer
+    if next_legs < balances.legs
+        prove safe(balances.buffer - next_buffer) == 1
+        balances.paid = balances.buffer - next_buffer
+    else
+        require next_buffer >= floor
+    end
+end
+balances.buffer = next_buffer
+balances.legs = next_legs
+accept

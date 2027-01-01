@@ -89,6 +89,8 @@ def collect(project, lean):
             declarations = ["ExactCost","BothGainsOrNone","NoHiddenLoss","MoreNeedsAll"]
         if module == "current_premium":
             audit, declarations = "Percolator/Core/Audit/Trade.lean", ["PremiumMoves"]
+        if module == "current_leavers":
+            declarations = ["EverybodyCanLeave"]
         if module == "current_withdraw":
             audit = "Percolator/Core/Audit/WithdrawCollateral.lean"
             declarations = ["OnlyIf","Works","WorksWithoutPositions","YourFreeMoneyPays",
@@ -138,7 +140,7 @@ def collect(project, lean):
     import current_lifetime, current_signers, current_trading, current_funding, current_consent
     import current_keeper, current_dex, current_premium, current_equity
     import current_takeover, current_lending
-    import current_withdraw, current_growth
+    import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
     import current_walk_cash, current_trade_cash, current_internal
     internal = set()
@@ -171,6 +173,7 @@ def collect(project, lean):
 
     checks_to_run = [
         (current_lifetime,(project,lean,history)),
+        (current_leavers,(project,)), (current_tallied,(project,history,walk)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
         (current_vault,(project,history)), (current_count_trade,(project,history)),
         (current_walk_cash,(project,history)), (current_trade_cash,(project,history)),
