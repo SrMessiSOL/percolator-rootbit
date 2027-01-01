@@ -1,0 +1,22 @@
+# On closing, a surrendered lock enters the bankruptcy buffer.
+# A payment from that buffer goes to the market's two other pots.
+program walk_cash_close
+input surrendered:u64 payment:u64 repaid:u64
+account balances mut owned pool:u64 cross:u64 buffer:u64 locked:u64
+
+ensures balances.locked <= old(balances.locked)
+ensures balances.pool + balances.cross + balances.buffer + balances.locked == old(balances.pool) + old(balances.cross) + old(balances.buffer) + old(balances.locked)
+
+require surrendered <= balances.locked
+require balances.buffer <= 18446744073709551615 - surrendered
+balances.locked = balances.locked - surrendered
+balances.buffer = balances.buffer + surrendered
+require payment <= balances.buffer
+require repaid <= payment
+let retained:u64 = payment - repaid
+require balances.cross <= 18446744073709551615 - repaid
+require balances.pool <= 18446744073709551615 - retained
+balances.buffer = balances.buffer - payment
+balances.pool = balances.pool + retained
+balances.cross = balances.cross + repaid
+accept

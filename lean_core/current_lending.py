@@ -1,4 +1,4 @@
-"""Never 7 on the market projection of successful generated visits.
+"""Never 7 and Headline 4e on the market projection of successful generated visits.
 
 Check each repayment and each advance on arbitrary intermediate words.
 Repayments preserve the sum of insurance and outstanding advances and
@@ -49,6 +49,9 @@ def wire(tag,lines):
         require([s for s in lines if s.startswith(prefix)]==[prefix+"calc"+str(n)],
                 "lending store "+name)
     if walk:
+        at = lines.index("var calc23:u64 = 0")
+        require(lines[at+1:at+4]==["if calc7 == 0","calc23 = 1","end"] and
+                lines.count("let calc7:u64 = u64(market.status)")==1,"walk active flag")
         reads = ["let calc22:u64 = u64(market.front)",
                  "let calc33:u64 = market.insurance","let calc35:u64 = market.lent"]
         repay(section(lines,79,85),33,35,(81,84),(76,32))
@@ -63,6 +66,10 @@ def wire(tag,lines):
                             ("calc282 = calc241","calc283 = calc244"),
                             ("calc299 = calc282","calc300 = calc283")],"close repayment joins")
     else:
+        at = lines.index("var calc4:u64 = 0")
+        require(lines[at-2:at+4]==["let calc2:u64 = r17 / 4294967296",
+                "let calc3:u64 = calc2 % 256","var calc4:u64 = 0",
+                "if calc3 == 0","calc4 = 1","end"],"trade active flag")
         reads = ["let r7:u64 = market.insurance","let r9:u64 = market.insFronted",
             "let r17:u64 = u64(market.marker) + u64(market.status) * 4294967296 + "
             "u64(market.pad) * 1099511627776 + u64(market.maxFrontBps) * 281474976710656",
@@ -119,7 +126,17 @@ def visit(project,tag,raw):
     active = z.And(dom,words(before,after,old_cash,old_lent,cash,lent),
                    lent>old_lent,key>=0,key<2**256)
     prove(label+" final ceiling base",active,p[base]==least(cash+lent,MAX))
-    return observations(project,"lending_limit",3,
+    total = z.And(dom,words(before,after,old_cash,old_lent,cash,lent),
+                  key>=0,key<2**256,live<=1)
+    prove("CrossMarginBufferStays "+str(tag),total,
+          z.And(cash+lent==old_cash+old_lent,z.Implies(live==0,cash>=old_cash)))
+    cross = observations(project,"cross_total",2,
+            {"balances.key":key,"balances.cash":old_cash,"balances.lent":old_lent,
+             "active":live,"advance":z.If(lent>old_lent,lent-old_lent,0),
+             "repaid":z.If(old_lent>lent,old_lent-lent,0)},
+            {"balances.cash":cash,"balances.lent":lent},None,total,
+            "Headline.CrossMarginBufferFallsOnlyByItsKey "+str(tag))
+    return cross, observations(project,"lending_limit",3,
             {"balances.key":key,"balances.cash":old_cash,"balances.lent":old_lent,
              "ceiling":cap,"increase":lent-old_lent},
             {"balances.cash":cash,"balances.lent":lent},None,active,label)
@@ -141,7 +158,7 @@ def verify(project,history):
     packed = marker+status*2**32+pad*2**40+bps*2**48
     prove("market rate extraction",z.And(marker>=0,marker<2**32,
           status>=0,status<256,pad>=0,pad<256,bps>=0,bps<65536),
-          z.And(words(packed),packed/2**48==bps))
+          z.And(words(packed),packed/2**48==bps,packed/2**32%256==status))
     writers = {int(k) for k,row in selectors.items()
                if any(lo<392 and hi>384 for _,lo,hi in row["market_write_ranges"])}
     require(writers=={2,10,11,12,15,16,23},"loan writer set")
@@ -161,8 +178,8 @@ def verify(project,history):
         else:
             require(all(lo>=8 or hi<=6 for _,lo,hi in selectors[k]["market_write_ranges"]),
                     "rate preserved")
-            contracts.append(visit(project,tag,raw))
-    return dict(scope=__doc__,target="Never.LendsOnlyUpToTheLimit",
+            contracts.extend(visit(project,tag,raw))
+    return dict(scope=__doc__,targets=["Never.LendsOnlyUpToTheLimit","Headline.CrossMarginBufferFallsOnlyByItsKey"],
                 writers=sorted(writers),contracts=contracts,
                 assumptions=["Successful ordered non-aliasing market visits and stable identities",
                              "Valid prior markets have nonzero magic, matcher preserves markets",

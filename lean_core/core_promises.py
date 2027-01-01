@@ -183,6 +183,22 @@ def main(root, output):
         require(n in core, f"missing {n}")
     require(not git(root, "status", "--porcelain", "--", "Percolator", "scripts", "AUDIT.md"),
             "reference changed during enumeration")
+    # Links are checked against elaborated Lean names. A link means a
+    # contract observes part of a proposition, even when other parts of
+    # that proposition (including reachability) remain unproved.
+    links = json.loads(Path(__file__).with_name("contract_targets.json").read_bytes())
+    for entry in core.values():
+        entry["related_rootbit_contracts"] = []
+    for file, labels in links.items():
+        require(Path(file).name == file and file.endswith(".root") and labels and
+                Path(__file__).with_name(file).is_file() and len(labels)==len(set(labels)),
+                "invalid Rootbit contract link "+file)
+        for label in labels:
+            name = label if label.startswith("Percolator.") else CORE+label
+            require(name in core, "outside the Core audit: "+name)
+            core[name]["related_rootbit_contracts"].append(file)
+    print("Core contract cross-references",len(links),"files,",
+          sum(bool(t["related_rootbit_contracts"]) for t in core.values()),"related audit entries")
     inputs = {path:digest(root/path) for path in ("scripts/AxiomAudit.lean", "scripts/check-kernel.sh",
               "AUDIT.md", "Percolator/Core/Program.lean", "Percolator/Layout.lean")}
     report = dict(reference=REFERENCE, lean_svm=SVM, inputs=inputs, extractor_sha256=tool,
@@ -192,7 +208,7 @@ def main(root, output):
                   cross_program_context=context, upstream_proofs_checked=False,
                   rootbit_proofs_checked=False, formal_equivalence=False,
                   scope="Upstream specification only. Counts include aggregate propositions and witnesses. "
-                        "Selectors link to audit pages. Conjunctions involving other programs are separate.")
+                        "Related contracts are partial projections. Cross-program conjunctions are separate.")
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x", encoding="utf8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False, sort_keys=True)

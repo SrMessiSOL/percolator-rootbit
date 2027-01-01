@@ -1,0 +1,25 @@
+# Never 5. Collect only the loss left after netting unpaid gains.
+program trade_cash_loss
+input loss:u64 repaid:u64
+account balances mut owned pool:u64 insurance:u64 locked:u64 debt:u64
+
+ensures balances.pool + balances.insurance + balances.locked == old(balances.pool) + old(balances.insurance) + old(balances.locked) + balances.debt
+require repaid <= loss
+prove safe(loss - repaid) == 1
+let remainder:u64 = loss - repaid
+require balances.pool <= 18446744073709551615 - remainder
+require balances.insurance <= 18446744073709551615 - repaid
+prove safe(balances.pool + remainder) == 1
+balances.pool = balances.pool + remainder
+prove safe(balances.insurance + repaid) == 1
+balances.insurance = balances.insurance + repaid
+if balances.locked >= loss
+    prove safe(balances.locked - loss) == 1
+    balances.locked = balances.locked - loss
+    balances.debt = 0
+else
+    prove safe(loss - balances.locked) == 1
+    balances.debt = loss - balances.locked
+    balances.locked = 0
+end
+accept

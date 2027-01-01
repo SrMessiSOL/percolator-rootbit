@@ -68,21 +68,32 @@ every modeled input in scope. Each proof requires a satisfiable domain.
 * [Order and position checks](current_offers.py) bind [the signing parties and
   preserved header fields](offer_parties.root) and [each market step](offer_order.root)
   for 11, 15 and 23. They assume successful callbacks and preservation by the
-  matcher. Fill amounts and the economics of each trade remain outside these
-  projections. For 13, [the selected position](clear_lock.root) releases
+  matcher. The fill checks below cover separate economic effects. For 13, [the selected position](clear_lock.root) releases
   capital and updates margin totals under the position scan model.
 * [Resolved claims](current_claims.py) bind 17 to [payment and redistribution](claim_settle.root)
   and [clearing twelve words of the selected position](claim_clear.root).
   The share calculation and other positions are checked in the source model.
 
-These 18 operation contracts observe selected fields across all 24 selectors.
-Each entry is a projection of a specific audit promise. In particular,
-the history assumptions of a single call still need justification at the
-level of reachable executions.
+* [General withdrawals](current_withdraw.py) check the literal amount and ALL,
+  including zero capital for ALL. Each of eight slot predicates reads from the
+  debited portfolio. The [contract](withdraw_margin.root) checks the owner,
+  remaining margin and payment. The source proof uses the incoming
+  `SumsExact` property to relate the stored total to current initial margins.
+* [Funding](current_funding.py) checks quotient operands and carry on both sides
+  of the market. [The keeper check](current_keeper.py) composes two oracle
+  updates and rules out a second accepted price at the same slot.
+* [Trade fills](current_trading.py) on 11 and 23 cover order checks, quoted
+  limits, price differences, charged units and fees. [Equity](current_equity.py)
+  covers loss booking, joint gains, lock top-ups, margin tests and final
+  header writes. [Premium](current_premium.py) checks the fill adjustment and
+  debt at the observed slot. [Takeover](current_takeover.py) covers quantity,
+  position transfer and the fee on 15. The models require the stated position
+  conversions, successful traversal and callback premises. Executing the
+  external matcher remains outside these contracts.
 
-### A price change in one step
+### Record and history checks
 
-The nineteenth [Rootbit contract](price_authority.root) checks both alternatives of
+The [price contract](price_authority.root) checks both alternatives of
 [Never 8](https://github.com/aeyakovenko/percolator-lean/blob/be20f92b596b5ed8779714cc9aa4f4eb62838234/Percolator/Core/Audit/Never.lean).
 For a market that exists before and after a step, the price, its slot and
 both indices stay unchanged, or the active market's price key signs Op 4.
@@ -97,12 +108,46 @@ This is a local result under the loader, storage, disjointness, rollback,
 close and external program assumptions in `current-price-history.json`.
 It does not construct the full `EntryStep` relation or prove reachability.
 
+The remaining [Never](https://github.com/aeyakovenko/percolator-lean/blob/be20f92b596b5ed8779714cc9aa4f4eb62838234/Percolator/Core/Audit/Never.lean)
+entries have local checks as well. The numbering below follows that page.
+
+| Entry | Source checks | Main boundary |
+|---|---|---|
+| 1, 3 | [Vault signatures](current_signers.py), [unsigned portfolio steps](current_consent.py) | Account ownership, signer checks and external token behavior |
+| 2a–2e | [DEX and market identity](current_lifetime.py), reuse of an address and a strictly later resolution slot | Induction on the record model under the stated lifetime and clock assumptions |
+| 4, 10 | [DEX isolation and record membership](current_dex.py) | Requires the active position's market to belong to the same DEX in 13 |
+| 5 | [Record and vault changes](current_vault.py) for all seven transfers, account creation, closure and resolution | Internal redistribution is checked separately under the visit and account assumptions |
+| 6 | [Consent](current_growth.py) for position growth, including the named matcher and the losing side of a takeover | Valid position encoding, callback isolation and conversion bounds |
+| 7 | [Lending limit](current_lending.py) for positive net advances after repayments | Ordered distinct visits and checked wide arithmetic |
+| 9 | [Portfolio counts](current_counts.py), [trade counts](current_count_trade.py) and [resolved coverage](current_covered.py) | Incoming exact counts and sane positions, fixed unvisited rows and checked share division |
+
+For 5 the [two portfolio visits](current_walk_cash.py), [trade ledger](current_trade_cash.py)
+and [clearing, takeover and claim](current_internal.py) check redistribution
+separately. The checks require correct visitation, account frames and the
+stated settlement and conversion premises. On 23 the matcher must leave the
+vault and unrelated records intact.
+
+[The cross-margin contract](cross_total.root) checks the part of Headline 4e
+that moves funds between the market and its loans. The visit checks include
+repayment and zero change. The source checks also cover deposits, the signature
+on 9 and the keyed buffer on resolution and claims. These checks still require
+the reachability premises on market status and closures.
+
+For 9 the quantities are long and short raw units and the active position
+count. The coverage check uses the pre-distribution pool on resolution and
+the floor of the fixed-ratio payment on a claim. A complete history proof
+still needs a list containing every relevant portfolio exactly once and
+preservation of the state assumptions by every permitted transition.
+
 ### Evidence
 
 The generated project artifact includes the contracts and a [per-selector
 index](current_contracts.py) in `current-contracts.json`. It lists the upstream
 audit file and declaration names, observed fields, signers, hashes and checked
-postconditions. The audit labels identify the intended scope. The full
+postconditions. [The cross-reference](contract_targets.json) links each
+contract to entries in the elaborated audit inventory. Generation checks
+the set of contract files. Enumeration checks every target name. A related
+entry may have additional clauses or witnesses outside the contract. The full
 declarations are not proved by checking the labels. See `current-source.json`,
 `current-payout.json` and `current-walk.json` for details of the models and
 verifier results. These source checks give no additional Lean theorem counts.
@@ -113,7 +158,8 @@ verifier results. These source checks give no additional Lean theorem counts.
   At this revision there are 168 Core entries. The operation pages have 119,
   history pages have 43, and six concern dispatch, input checks, keepers and
   shared definitions. The list includes named conjunctions and examples.
-  Three cross-program conjunctions are separate. These counts describe the
+  Each entry lists its related Rootbit contracts. An empty list means that no
+  native contract is indexed there. Three cross-program conjunctions are separate. These counts describe the
   specification and give no proof credit.
 * `CoreListed.lean` proves the success restriction on the generated dispatch table
   with arbitrary handlers. The generator separately checks how the linked prefix

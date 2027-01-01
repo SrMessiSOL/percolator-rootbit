@@ -36,6 +36,11 @@ def bind(project,tag,p,role,key,gain,pay,accepted,read):
     fields = {"pool":360, "gains":376, "numerator":408, "denominator":416}
     def view(record):
         return {"balances."+name:read(record[role,at,8]) for name,at in fields.items()}
+    # Headline 4e. The old authority is four little-endian words.
+    has_key = z.Or(*(p.before[role,at,8]!=0 for at in range(112,144,8)))
+    cross = (role,368,8)
+    prove("CrossMarginBufferStays resolved "+str(tag),z.And(accepted,has_key),
+          read(p.after[cross])>=p.before[cross])
     old,new = view(p.before),view(p.after)
     pool,gains,n,d = (old["balances."+k] for k in fields)
     if tag==16:
@@ -81,5 +86,6 @@ def verify(project):
     accepted = z.And(*c.domain,0<=wide,wide<=MAX**2,0<=q,q<=MAX**2,read(c.ok))
     prove("Covered uses generated quotient",accepted,read(c.env["pay"])==paid)
     last = bind(project,17,c,CLAIM,c.meta[CLAIM]["key"],gain,paid,accepted,read)
-    return dict(scope=__doc__,target="Never.CountsAreExact",source_sha256=digests,
+    return dict(scope=__doc__,targets=["Never.CountsAreExact","Headline.CrossMarginBufferFallsOnlyByItsKey"],
+                source_sha256=digests,
                 contracts=[first,last],formal_equivalence=False)

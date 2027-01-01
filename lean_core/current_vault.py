@@ -5,7 +5,7 @@ TransferChecked payload. Choose mine = [the credited or debited record].
 The DEX under consideration is arbitrary. A payment of another DEX can
 increase its vault without increasing any of its records. The other cases
 are classified separately; see record_conservation_premises for handlers
-whose internal redistribution still needs a separate argument.
+whose internal redistribution is checked in separate reports.
 
 Assume the declared ABI, disjoint roles, ownership and record sizes, the
 usual source and storage semantics, isolation of Core data, OnlyItSigns,
@@ -77,6 +77,14 @@ def payment(project, source, tag, effects):
         allowed, *claims.values(), p.ix[0, 1] == tag, fits(qty, 8),
         vault_field == vault, src != dst, p.before[marker] == magic, p.after[marker] == magic,
         p.before[link] == dex, p.after[link] == dex))
+
+    if tag in (8,24):
+        prove("CrossMarginBufferStays credit "+str(tag),success,
+              p.after[role,368,8]>=p.before[role,368,8])
+    if tag==9:
+        signer = p.meta["authority"]["key"]
+        prove("CrossMarginBufferStays only its key",success,
+              z.And(p.signed,signer!=0,signer==p.before[role,112,32]))
 
     # Evaluate both sides of MarketOf/PortfolioOf for the watched DEX.
     # The two sizes are exclusive and ownership is supplied by the ABI.
@@ -153,7 +161,7 @@ def no_payment(source, tag, item, effects):
     portfolios = item["portfolio_write_ranges"]
     writes = effects["direct_data_writes"]
     if tag in INTERNAL:
-        return "premise: conservation and outside frame for internal record redistribution"
+        return "see redistribution proof and frame premises in the internal transfer reports"
     require(item["external_calls"] == 0, "unexpected external call " + str(tag))
     if tag == 0:
         fresh_vault(source)
@@ -203,6 +211,12 @@ def verify(project, history):
     require(build["compiler"] == CURRENT_COMPILER and build["reference"] == UPSTREAM and
             build["generated"] == TAGS and not build["manual"] and
             PAYMENTS == set(TARGET) | DEBITS, "unexpected Core project or payment set")
+    # Changes to cash and loans on the group paths are checked again in
+    # current_lending. Resolution and claim are checked in current_covered.
+    writers = {int(key) for key,item in history["selectors"].items()
+               if any((lo<376 and hi>368) or (lo<392 and hi>384)
+                      for _,lo,hi in item["market_write_ranges"])}
+    require(writers=={2,8,9,10,11,12,15,16,17,23,24},"cross buffer writers")
     contracts, selectors = [], {}
     for tag in TAGS:
         key = str(tag)
@@ -222,7 +236,7 @@ def verify(project, history):
         else:
             case = no_payment(source, tag, item, effects)
         selectors[key] = dict(source_sha256=digest, case=case)
-    return dict(target="Never.RecordsFollowTheVault", scope=__doc__, selectors=selectors,
+    return dict(targets=["Never.RecordsFollowTheVault","Headline.CrossMarginBufferFallsOnlyByItsKey"], scope=__doc__, selectors=selectors,
                 contracts=contracts, payment_selectors=sorted(PAYMENTS),
                 record_conservation_premises=sorted(INTERNAL), history_proved=False,
                 formal_equivalence=False)

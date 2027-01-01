@@ -123,6 +123,8 @@ def collect(project, lean):
     import current_takeover, current_lending
     import current_withdraw, current_growth
     import current_count_trade, current_covered, current_vault, current_counts
+    import current_walk_cash, current_trade_cash, current_internal
+    internal = set()
     steps, failures = [cross], []
 
     def record(name, result, contracts):
@@ -154,6 +156,8 @@ def collect(project, lean):
         (current_lifetime,(project,lean,history)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),
         (current_vault,(project,history)), (current_count_trade,(project,history)),
+        (current_walk_cash,(project,history)), (current_trade_cash,(project,history)),
+        (current_internal,(project,history)),
         (current_covered,(project,)), (current_counts,(project,history)),
         (current_withdraw,(project,)), (current_growth,(project,history)),
         (current_takeover,(project,)), (current_lending,(project,history)),
@@ -186,14 +190,26 @@ def collect(project, lean):
                 if "selector" in item:
                     for spec in contracts:
                         add(str(item["selector"]),label,item["source_sha256"],spec)
+            if module in (current_walk_cash,current_trade_cash,current_internal):
+                refs = item.get("source_sha256")
+                if refs is None:
+                    refs = {k:s["source_sha256"] for k,s in item["selectors"].items()}
+                for key,digest in refs.items():
+                    require(index[key]["source_sha256"]==digest and int(key) not in internal,
+                            "unbound or duplicate redistribution "+key)
+                    internal.add(int(key))
             record(label.removeprefix("current_"),item,contracts)
         except Exception as error:
             error.add_note(label)
             failures.append(error)
     if failures:
         raise ExceptionGroup("Core proof checks",failures)
+    require(internal==current_vault.INTERNAL,"missing internal transfer proof")
+    links = json.loads(Path(__file__).with_name("contract_targets.json").read_bytes())
+    require(programs == set(links), "unexpected or missing audit links "+str(programs ^ set(links)))
     ordered = {str(k):index[str(k)] for k in TAGS}
     report = dict(reference=UPSTREAM, compiler=CURRENT_COMPILER, elf_sha256=build["elf_sha256"],
-                  scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs), local_steps=steps)
+                  scope=__doc__, formal_equivalence=False, selectors=ordered, contracts=sorted(programs),
+                  related_audit_entries=links, local_steps=steps)
     (project/"current-contracts.json").write_text(json.dumps(report,indent=2)+"\n")
     print("Rootbit field projections", len(programs), "contracts on", len(index), "selectors", sorted(programs))

@@ -1,0 +1,17 @@
+# Never 5 at Takeover. Both portfolio locks include their other positions.
+program internal_takeover
+input fee:u64 releaseL:u64 releaseT:u64 topL:u64 topT:u64
+account balances mut owned capL:u64 lockL:u64 capT:u64 lockT:u64 pool:u64 cross:u64 rewards:u64 buffer:u64 vault:u64
+
+ensures balances.capL + balances.lockL + balances.capT + balances.lockT + balances.pool + balances.cross + balances.rewards + balances.buffer == old(balances.capL) + old(balances.lockL) + old(balances.capT) + old(balances.lockT) + old(balances.pool) + old(balances.cross) + old(balances.rewards) + old(balances.buffer)
+ensures balances.vault == old(balances.vault)
+
+balances.lockL = balances.lockL - fee - releaseL
+balances.capL = balances.capL + releaseL
+balances.capL = balances.capL - topL
+balances.lockL = balances.lockL + topL
+balances.lockT = balances.lockT - releaseT
+balances.capT = balances.capT + releaseT + fee
+balances.capT = balances.capT - topT
+balances.lockT = balances.lockT + topT
+accept

@@ -1,0 +1,28 @@
+# Never 5, Op 10/12. Locked collateral first repays a prior loan.
+# Gains leave the pool and may also use the cross-margin buffer.
+program walk_cash_release
+input used:u64 repaid:u64 paid:u64 advance:u64 unlocked:u64
+account balances mut owned pool:u64 cross:u64 locked:u64
+
+ensures balances.locked <= old(balances.locked)
+ensures balances.pool + balances.cross + balances.locked + paid + unlocked == old(balances.pool) + old(balances.cross) + old(balances.locked)
+
+require used <= balances.locked
+require repaid <= used
+balances.locked = balances.locked - used
+let retained:u64 = used - repaid
+require balances.pool <= 18446744073709551615 - retained
+require balances.cross <= 18446744073709551615 - repaid
+balances.pool = balances.pool + retained
+balances.cross = balances.cross + repaid
+prove balances.pool + balances.cross == old(balances.pool) + old(balances.cross) + used
+require advance <= paid
+let from_pool:u64 = paid - advance
+require from_pool <= balances.pool
+require advance <= balances.cross
+balances.pool = balances.pool - from_pool
+balances.cross = balances.cross - advance
+require unlocked <= balances.locked
+balances.locked = balances.locked - unlocked
+prove balances.locked + used + unlocked == old(balances.locked)
+accept

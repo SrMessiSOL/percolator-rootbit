@@ -1,0 +1,228 @@
+{
+  "always_can_close.root": [
+    "Exit.AlwaysCanClose"
+  ],
+  "claim_clear.root": [
+    "Resolve.ClaimCall.Effect"
+  ],
+  "claim_settle.root": [
+    "Resolve.ClaimCall.Effect"
+  ],
+  "clear_lock.root": [
+    "ClearPosition.ClosesOnePosition"
+  ],
+  "close_rent.root": [
+    "OwnerOps.ClosePfl.Effect",
+    "OwnerOps.CloseMkt.Effect",
+    "CloseEmptiedText.Effect"
+  ],
+  "count_market.root": [
+    "Never.CountsAreExact"
+  ],
+  "count_trade.root": [
+    "Never.CountsAreExact"
+  ],
+  "count_trade_leg.root": [
+    "Never.CountsAreExact"
+  ],
+  "covered_ratio.root": [
+    "Never.CountsAreExact"
+  ],
+  "cross_total.root": [
+    "Headline.CrossMarginBufferFallsOnlyByItsKey"
+  ],
+  "dex_creation.root": [
+    "InitDex.ExactlyAnEmptyVault",
+    "InitDex.ExactlyThisDex"
+  ],
+  "dex_isolation.root": [
+    "Never.DexesAreApart"
+  ],
+  "dex_stays.root": [
+    "Never.ADexStays",
+    "Never.NumbersAreNew"
+  ],
+  "direct_fill.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp11.WhatItDoes"
+  ],
+  "funding_left.root": [
+    "Cranks.Price.Effect"
+  ],
+  "growth_frame.root": [
+    "Never.PositionsGrowOnlyWithConsent"
+  ],
+  "growth_loser.root": [
+    "Never.PositionsGrowOnlyWithConsent"
+  ],
+  "growth_matcher.root": [
+    "Never.PositionsGrowOnlyWithConsent"
+  ],
+  "index_carry.root": [
+    "Cranks.Price.Effect",
+    "Cranks.Price.UpdatesAddUp",
+    "Cranks.Price.DownAndUpCancel"
+  ],
+  "internal_settle.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "internal_takeover.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "lending_limit.root": [
+    "Never.LendsOnlyUpToTheLimit"
+  ],
+  "market_clock.root": [
+    "Never.AMarketDoesNotEndInAMoment"
+  ],
+  "market_end.root": [
+    "Never.AMarketStaysUntilItHasEnded"
+  ],
+  "market_identity.root": [
+    "Never.RulesNeverChange",
+    "Never.NumbersAreNew",
+    "Never.AMarketStaysUntilItHasEnded"
+  ],
+  "market_money.root": [
+    "PortfolioText.MarketMoney"
+  ],
+  "market_number.root": [
+    "CreateMarket.ExactlyAsAsked",
+    "CreateMarket.NothingElseChanges"
+  ],
+  "matcher_answer.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.WhatItDoes"
+  ],
+  "matcher_choice.root": [
+    "OwnerOps.Matcher.Effect"
+  ],
+  "matcher_quote.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.WhatItDoes"
+  ],
+  "offer_order.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_parties.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "one_price.root": [
+    "Percolator.Audit.Keepers.OnePriceInASlot"
+  ],
+  "open_portfolio.root": [
+    "Cranks.NewPfl.Effect"
+  ],
+  "oracle_mark.root": [
+    "Cranks.Price.Effect"
+  ],
+  "payin.root": [
+    "PayIn.GoalGetsIt",
+    "PayIn.TokensArrive"
+  ],
+  "pot_payout.root": [
+    "PotPayout.OnlyThisPotPays",
+    "PotPayout.TokensArrive"
+  ],
+  "premium_debt.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "premium_fill.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "price_authority.root": [
+    "Never.PricesMoveOnlyInAPriceUpdate"
+  ],
+  "real_dex.root": [
+    "Never.EveryRecordNamesARealDex"
+  ],
+  "refresh_capital.root": [
+    "PortfolioText.LocksAreSeparate"
+  ],
+  "resolve_ratio.root": [
+    "Resolve.ResolveCall.Effect"
+  ],
+  "takeover_amount.root": [
+    "TakeoverText.TakesWhatIsNeeded",
+    "TakeoverText.NoTinyPieces"
+  ],
+  "takeover_fee.root": [
+    "TakeoverText.TheFee"
+  ],
+  "takeover_move.root": [
+    "TakeoverText.OnlyThisPositionMoves"
+  ],
+  "trade_booking.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_cash_gains.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "trade_cash_loss.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "trade_cost.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_equity.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_joint_gains.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_margin.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_split.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_top_up.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "unsigned_close.root": [
+    "Never.OnlyMeTakesOutAndNamesAMatcher"
+  ],
+  "unsigned_portfolio.root": [
+    "Never.OnlyMeTakesOutAndNamesAMatcher"
+  ],
+  "vault_record.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "vault_signers.root": [
+    "Never.VaultFallsOnlyForSigners"
+  ],
+  "walk_cash_close.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "walk_cash_payment.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "walk_cash_portfolio.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "walk_cash_release.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "wind_down.root": [
+    "Cranks.WindDown.Effect"
+  ],
+  "withdraw_margin.root": [
+    "Withdraw.YourFreeMoneyPays",
+    "Withdraw.LeavesTheInitialMargin",
+    "Withdraw.TokensArrive",
+    "Withdraw.WorksWithoutPositions"
+  ]
+}
