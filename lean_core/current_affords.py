@@ -7,8 +7,10 @@ for both roles. No successful finish, final cash or margin decision is
 assumed. Use the decoded account model and the earlier per-fill proofs,
 including distinct market selection, the checked conversion and margin
 bounds, the credit scan, stable nontraded positions and packed flags.
-For 23 this is after a matching answer. For 15 use the empty incoming
-taker slot and the margin bound on the transferred size. This does not
+For 23 this is after a matching answer. For 15 the sufficient case uses
+an empty slot. The necessary margin check allows an existing row and
+credit. It assumes current cached margins, matching position and market
+fields, exact funds and rounded gain shares at the credit cuts. This does not
 establish all earlier guards, CPI semantics or every history premise.
 """
 from hashlib import sha256
@@ -124,6 +126,82 @@ def trade(project,tag,lines,i):
     return spec
 
 
+def taker_credit(lines):
+    # share = gain * min(funds,owed) / owed. At both cuts use
+    # the exact high word and floor. The saturation branch for
+    # the quotient is unreachable for a real positive denominator.
+    from current_market_limits import occurrence
+    gain,part,total,q = z.Reals("gain part total quotient")
+    prove("Takeover credit product and exact division",
+        z.And(gain>=0,gain<=MAX,part>=0,part<=total,total>=1,total<=MAX,
+              q>=0,q*total<=gain*part),
+        z.And(gain*part<(MAX+1)*total,gain*part<(MAX+1)**2,q<=gain),"QF_NRA")
+    amount,owed,funds,off,upper,share,acc,asked = z.Ints(
+        "gain owed funds inactive high_word floor_share prior_credit asked")
+    before = z.And(words(amount,owed,funds,off,upper,share,acc,asked),off<=1,
+                   z.Implies(owed>0,z.And(upper<owed,share<=amount)))
+    for hit in (False,True):
+        # Same credit function. In pass one skip the hit. In pass two
+        # add that position with the market and gain after the fill.
+        if hit:
+            block = lines[3455:3501]
+            args = {354:off,362:owed,735:funds,651:amount,"st_other":acc}
+            num,den,cap,out = "calc651","calc362",740,750
+        else:
+            block = [s.replace("fn2_calc","calc") for s in lines[699:751]]
+            args = {113:off,"read_11":owed,112:funds,"read_23":amount,"arg3":acc,"arg0":asked}
+            num,den,cap,out = "read_23","read_11",154,166
+        product = f"u128({num}) * u128(calc{cap})"
+        block = occurrence(block,f"u64({product} / 18446744073709551616)","upper")
+        block = occurrence(block,f"{product} / u128({den})","u128(quotient)")
+        p = fragment(block,{**args,"upper":upper,"quotient":share})
+        eligible = z.And(off==0,owed!=0,z.BoolVal(True) if hit else asked==0)
+        add = z.If(eligible,share,0)
+        prove("Takeover credit "+("hit" if hit else "other"),before,z.And(
+              p.ok,z.Implies(z.And(off==0,owed!=0),p[cap]==least(funds,owed)),
+              p[out]==least(MAX,acc+add)))
+    prior,item = z.Ints("prior item")
+    prove("Takeover audit credit sum with saturation",z.And(prior>=0,words(item)),
+          least(MAX,least(MAX,prior)+item)==least(MAX,prior+item))
+    require(lines[36]=="var st_other:u64 = 0" and lines[88]=="let arg3:u64 = st_other"
+            and lines[782]=="st_other = fn2_calc166" and
+            lines[3580]=="let step_carry_other:u64 = st_other" and
+            lines[3619]=="st_other = step_carry_other","taker credit carry")
+
+
+def taker_totals(project,lines):
+    # TakerCanCarryIt is a necessary condition, not TakerIsReady.
+    # Incoming SumsExact splits the three old headers into the row
+    # being replaced (possibly absent) and the other seven positions.
+    # The final successful SumsExact reduction bounds the replacement.
+    from current_equity import sums
+    sums(lines,0,"taker")
+    base,mm,im,old_lock,old_mm,old_im = z.Ints(
+        "other_locks other_mm other_im prior_lock prior_mm prior_im")
+    kept,top,need,initial,cash,credit = z.Ints(
+        "kept added new_maintenance new_initial final_cash credit")
+    terms = (base,mm,im,old_lock,old_mm,old_im,kept,top,need,initial,cash,credit)
+    inputs = {"st_lockT":base+old_lock,"st_mmT":mm+old_mm,"st_imT":im+old_im,
+              "step_read_34":old_lock,"step_read_32":old_mm,"step_read_33":old_im,
+              652:need,653:initial,654:kept,720:top}
+    p = fragment(lines[3309:3333]+lines[3402:3414],inputs)
+    before = z.And(words(*terms,*inputs.values()),kept+top<=need)
+    successful = z.And(before,p.ok,base+p[723]<=MAX,mm+need<=MAX,im+initial<=MAX)
+    prove("Takeover shifted lock and both margin totals",successful,z.And(
+          p[723]==kept+top,p[722]==base+p[723],p[699]==mm+need,p[701]==im+initial))
+    target,locked,bill = mm+need,base+p[723],im+initial
+    guard = fragment(lines[3501:3517],
+                     {721:cash,722:p[722],699:p[699],701:p[701],750:credit})
+    accepted = z.And(successful,guard.ok)
+    prove("Takeover.TakerCanCarryIt using updated totals",accepted,
+          z.And(locked==target,bill<=cash+locked+credit))
+    prove("Takeover preexisting row requires credit",
+          z.And(accepted,old_lock>0,kept>0,cash+locked<bill),credit>0)
+    return observe(project,"offer_call_credit",2,dict(target=target,credit=credit),
+        dict(capital=cash,locked=locked,initial=bill),dict(capital=cash,locked=locked,initial=bill),
+        accepted,"Takeover.TakerCanCarryIt from the replaced row and seven unchanged rows")
+
+
 def takeover(project,lines):
     # TakerIsReady. The prior taker leg is absent and each existing
     # maintenance requirement is funded. For either side the transferred
@@ -175,7 +253,8 @@ def verify(project,history):
         shape(tag,source)
         lines = [s.strip().replace("step_fn2_calc","calc") for s in source.splitlines()]
         if tag==15:
-            proofs.append(takeover(project,lines))
+            taker_credit(lines)
+            proofs.extend([taker_totals(project,lines),takeover(project,lines)])
         else:
             handoff(tag,lines)
             proofs.extend(trade(project,tag,lines,i) for i in (0,1))

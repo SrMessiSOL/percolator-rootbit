@@ -464,6 +464,12 @@
     "PotPayout.OnlyIf",
     "PotPayout.Works"
   ],
+  "premium_bound.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane",
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
   "premium_debt.root": [
     "TradeOp11.WhatItDoes",
     "TradeOp23.WhatItDoes"

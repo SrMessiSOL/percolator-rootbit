@@ -1,0 +1,34 @@
+# The accumulated charge cannot exceed the old allowance plus
+# the permitted premium for the newly counted slots.
+program premium_bound
+input fee:u64 moved:u64 old_rate:u64 area:u64 extension:u64 raw_long:u64 raw_short:u64
+account balances mut owned owed:u64 bound:u64
+
+ensures balances.bound <= 216000000000000000
+ensures balances.owed <= 4611686018427387904 + balances.bound
+ensures balances.owed + balances.bound >= 4611686018427387904
+
+require extension <= 108000000000000000
+require balances.bound <= 216000000000000000 - extension
+require balances.owed <= 4611686018427387904 + balances.bound
+require balances.owed >= 4611686018427387904 - balances.bound
+require area <= extension
+if fee != 0
+    if moved != 0
+        balances.bound = balances.bound + extension
+        var occupied:u64 = raw_long
+        if occupied == 0
+            occupied = raw_short
+        end
+        if occupied == 0
+            balances.owed = 4611686018427387904
+        else
+            if old_rate >= 4611686018427387904
+                balances.owed = balances.owed + area
+            else
+                balances.owed = balances.owed - area
+            end
+        end
+    end
+end
+accept

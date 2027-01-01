@@ -159,6 +159,7 @@ def trade_header(tag,lines):
     change = opened-closed
     prove("Limits both net OI changes "+str(tag),ok,z.And(
           part[217+n]<=long,part[238+n]<=short,
+          high(part[220+n],part[240+n])==part[52+shift]+opened,
           z.Implies(part[220+n]>0,part[238+n]==short),
           z.Implies(part[240+n]>0,part[217+n]==long),
           part[220+n]-part[217+n]==change,part[240+n]-part[238+n]==change,
@@ -209,7 +210,7 @@ def trade_side(project,tag,lines,short):
     out,raw,t,d = p[233+n],p[235+n],p[231+n],p[227+n]
     prove(label+" emitted move",dom,z.And(
           t==z.If(r==k,h,take),d==z.If(z.Or(a==0,c==u),a,issue),
-          t<=h,z.Implies(r==k,t==h),z.Implies(d>0,a>0),
+          a<=out,t<=h,z.Implies(r==k,t==h),z.Implies(d>0,a>0),
           t<=u,t+c<=u+r,a<=d,out==c-r+a,raw==u-t+d,out<=raw,raw<=RAW,
           z.Implies(c==0,shared(out,raw))))
     return observe(project,"market_limits_fill",4,

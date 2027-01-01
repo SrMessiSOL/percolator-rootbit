@@ -171,7 +171,7 @@ def progression(fill):
     initial = z.If(elapsed>amplitude,0,amplitude-elapsed)
     used = z.If(speed==0,span,least(count,span))
     prove("PremiumMoves elapsed fade and positive slots",dom,z.And(
-        p[379]==initial,p[385]==used,
+        p[379]==initial,p[379]<=amplitude,p[385]==used,p[385]<=span,
         z.Implies(speed!=0,p.at["calc381 / calc13"]["calc381"]==initial+speed-1),
         p.at[disc]["calc387"]==scaled,p.at[disc]["calc388"]==z.If(used==0,MAX,used-1)))
     # A positive slot n has speed*(n-1) <= initial. Thus twice the
@@ -180,7 +180,7 @@ def progression(fill):
     bounds = z.And(dom,box<=LIMIT,scaled<=LIMIT,discount<=box,discount%2==0,
                    z.Implies(used==0,z.And(scaled==0,box==0)))
     prove("PremiumMoves carried premium-slots",bounds,z.And(
-        p.ok,2*p[391]==2*box-discount,p[391]<=LIMIT))
+        p.ok,2*p[391]==2*box-discount,p[391]<=box,p[391]<=LIMIT))
 
 
 def branch(fill, fee, moved, prior, slot, since, rate, long_raw, short_raw, area, debt):
@@ -199,6 +199,50 @@ def branch(fill, fee, moved, prior, slot, since, rate, long_raw, short_raw, area
           p[416]==z.If(active,rate,prior),p[417]==z.If(active,slot,since),
           p[418]==z.If(active,owed,debt)))
     return p,domain
+
+
+def accrued_limit(project,fill):
+    """Preserve the time-dependent limit, including an unchanged stamp."""
+    since,last,slot = z.Ints("since last slot")
+    delta = Scalar(fill.block(361,379),{"r23":since,"r22":last,"st_slot":slot})
+    def clipped(t):
+        return least(z.If(t>=last,t-last,0),WINDOW)
+    start,stop = clipped(since),clipped(slot)
+    ordered = z.And(words(since,last,slot),since<=slot)
+    prove("Limits incremental premium slots",ordered,z.And(delta.ok,
+          0<=start,start<=stop,stop<=WINDOW,delta[373]==stop-start))
+    # In progression(), the rectangle has amplitude left after skip
+    # times min(positive terms, delta). The discount is nonnegative.
+    # All cuts here are real relaxations of the same unsigned products.
+    top,base,span,amp,terms,box,area = z.Reals(
+        "top start span amplitude used rectangle charged_area")
+    bound = top*(WINDOW+base)
+    ext = top*span
+    data = z.And(0<=top,top<=TOP,0<=base,0<=span,base+span<=WINDOW,
+                 0<=amp,amp<=top,0<=terms,terms<=span,box==amp*terms,0<=area,area<=box)
+    prove("Limits exact premium projection",data,z.And(
+          0<=bound,box<=ext,area<=ext,0<=ext,ext<=LIMIT,
+          bound+ext==top*(WINDOW+base+span),bound+ext<=2*LIMIT),"QF_NRA")
+
+    fee,moved,prior,rate,l,s,bill,debt,before,extra = z.Ints(
+        "fee moved prior rate raw_long raw_short area debt limit_before extension")
+    p,domain = branch(fill,fee,moved,prior,slot,since,rate,l,s,bill,debt)
+    active = z.And(fee!=0,moved!=0)
+    projected = z.And(ordered,words(fee,moved,prior,rate,l,s,bill,debt,before,extra),
+                      before+extra<=2*LIMIT,extra<=LIMIT,bill<=extra,
+                      CENTER-before<=debt,debt<=CENTER+before)
+    # The first equation identifies which window the new allowance
+    # belongs to even when the last oracle slot is ahead of this slot.
+    after = z.If(active,before+extra,before)
+    prove("Limits stamp and funding debt "+str(fill.tag),projected,z.And(
+        domain,p.ok,p[417]<=slot,clipped(p[417])==z.If(active,stop,start),
+        after<=2*LIMIT,CENTER-after<=p[418],p[418]<=CENTER+after))
+    return observations(project,"premium_bound",3,
+        {"balances.key":z.IntVal(0),"fee":fee,"moved":moved,"old_rate":prior,
+         "area":bill,"extension":extra,"raw_long":l,"raw_short":s,
+         "balances.owed":debt,"balances.bound":before},
+        {"balances.owed":p[418],"balances.bound":after},None,projected,
+        "Positions.Limits fundingOwed and premiumSlot "+str(fill.tag))
 
 
 def weight_bounds():
@@ -273,7 +317,7 @@ def check(project,tag,source):
          "faded":old,"target":own,"weighted":product,"shift":product/SCALE},
         {"balances.premium":premium,"balances.since":step[417]},None,
         z.And(now,dom,words(slot,since),prior>=CENTER-TOP,prior<=CENTER+TOP),label+" premium")
-    return [fill_proof,debt_proof]
+    return [fill_proof,debt_proof,accrued_limit(project,fill)]
 
 
 def verify(project):
@@ -298,8 +342,8 @@ def verify(project):
         selectors[key] = dict(source_sha256=digest,contracts=contracts)
     return dict(scope=__doc__,selectors=selectors,target="TradeText.PremiumMoves",
                 assumptions=["Converted capacities and resulting open interests from the fill",
-                             "MAX_PRICE, movement <= MAX_OI, nonzero mark and Positions.Limits bounds",
+                             "MAX_PRICE, post-fill open interest, nonzero mark and incoming Positions.Limits",
                              "Exact relative price, share, decay and weighted gap at arithmetic cuts",
-                             "Funding.owedAt unsigned interval sum up to top * 720000",
+                             "Exact rectangle, fade and triangular discount at the progression cuts",
                              "Correct ordered visits and preserved markets on matcher return"],
                 formal_equivalence=False)
