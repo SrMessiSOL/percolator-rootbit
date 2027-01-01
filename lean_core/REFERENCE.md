@@ -142,6 +142,7 @@ every modeled input in scope. Each proof requires a satisfiable domain.
 * [Sane](current_reached.py) checks position shapes at the source writes, shared choices for the four heldIn sums, distinct subsets for vault coverage and record survival. It uses the stated frame, arithmetic and external effects. Operation 13 uses sanity across DEXes. Vault protection uses OnlyItSigns.
 * [Exit](current_exit_path.py) links a survivor or a cleared row to the next action at the same market and slot. The withdrawal argument uses the resolved amount, including the full-balance request.
 * [NoRug](current_booked.py) binds the booked amount to the position and carries the unbounded natural tally for the lock and backing clauses across record steps.
+* [Places through finish](current_route.py) checks the first available slot, both reservations, the positive order rank and the matcher response cursor on the two ordered passes. On a takeover only the taker needs an empty slot.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

@@ -433,6 +433,12 @@
     "TradeOp23.OnlyIf",
     "TakeoverText.OnlyIf"
   ],
+  "offer_route.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork",
+    "TakeoverText.Works"
+  ],
   "offer_witness_close.root": [
     "TradeOp11.ReducingAtTheMarkWorks"
   ],

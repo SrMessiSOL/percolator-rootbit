@@ -97,8 +97,16 @@ def retired(project,sources):
     prove("Sane 13 all physical fields",dom,z.And(
           z.Implies(live,z.And(*(row[k]==f[k] for k in (8,16,24,32,40)),row[64]>0)),
           z.Implies(z.Not(live),z.And(*(v==0 for v in row.values())))))
-    clear = certify(project,"Sane cleared row",dom,mid,c["status"],other,
-                    bit(live),row[8],row[0]/256%256,row[48],row[64],row[72],row[80],row[88])
+    # Cut the concrete low-byte extraction out of the Rootbit path
+    # disjunction. Discharge that cut on the actual post-write words.
+    status,gain = c["status"],f[64]
+    prove("Sane 13 flat or erased interface",dom,z.And(
+        live==(gain>0),row[8]==z.If(gain>0,mid,0),row[0]/256%256==0,
+        row[48]==0,row[64]==gain,row[72]==0,row[80]==0,row[88]==0,
+        fits(status,1),words(gain)))
+    bound = z.And(words(mid,other,gain),mid>0,other!=mid,fits(status,1))
+    clear = certify(project,"Sane cleared row",bound,mid,status,other,
+                    bit(gain>0),z.If(gain>0,mid,0),Z,Z,gain,Z,Z,Z)
     p,read,_,_,_ = claim_state(sources[17])
     domain = z.And(*p.domain,read(p.ok))
     require(set(dict(p.clear))==set(range(0,96,8)),"claim row size")
@@ -230,19 +238,22 @@ def frames(project,refs):
     # For 13, the position's *own* DEX must be sane. Equality of
     # loaded market key and the key of that row then determines its
     # DEX even when we started from a different, watched DEX.
-    port,market,lookup,watch,row = z.Ints("p_dex k_dex lookup_dex watched_dex row_dex")
-    prove("KeepsSane 13 no write across DEXes",z.And(
-        *(fits(v,32) for v in (port,market,lookup,watch,row)),
-        row==port,lookup==row,market==lookup),(port==watch)==(market==watch))
+    # The selected key and its four words have already been checked
+    # in current_dex.cleared. Read the native frame on a foreign DEX.
+    i,j,isolated = relation(project,"dex_isolation",refs)
+    prove("KeepsSane 13 foreign data and vault",isolated,z.And(
+          i["writer"]!=j["exchange"],j["datum"]==i["balances.datum"],
+          j["vault"]>=i["balances.vault"]))
     # Record membership is preserved under a clock change, rollback,
     # third-party credit or a freeze/thaw. A fresh DEX has no linked
     # records, by the prior record provenance invariant.
     now,later,premium = z.Ints("now later premium")
     prove("StaysSane premium at or before a later slot",
           z.And(words(now,later,premium),premium<=now,later>=now),premium<=later)
-    existed,names = z.Bools("dex_existed named_record")
-    prove("StaysSane no pre-existing linked record",
-          z.And(z.Not(existed),z.Implies(names,existed)),z.Not(names))
+    a,b,event = relation(project,"real_dex",refs)
+    prove("StaysSane no pre-existing linked record",z.And(event,a["event"]==1),z.And(
+          a["balances.dex_exists"]==0,a["balances.names_dex"]==0,b["names_dex"]==0,
+          b["dex_exists"]==1))
 
 
 def verify(project,history):

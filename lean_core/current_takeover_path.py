@@ -425,7 +425,15 @@ def carry(project, lines):
     # existing maintenance. The old loser's IM already fits before fees.
     free, locked, initial, lost, ml, il, lock, mm, im, nominal, share, t, i, l, j, credit = z.Ints(
         "free locked initial lost mmL imL lock mm im nominal share newMm newIm leftMm leftIm credit")
+    # SumsExact and UpToDate bound the seven remaining rows of
+    # each portfolio. margins() bounds both replacements separately.
+    parts = z.IntVector("margin_part",7)
+    prove("15 SumsExact room for one replacement",
+          z.And(*(z.And(0<=v,v<=CAP) for v in parts),0<=mm,mm<=CAP),
+          z.And(z.Sum(parts)+mm<=8*CAP,8*CAP<MAX))
     pre = z.And(words(free,locked,initial,lost,ml,il,lock,mm,im,nominal,share,t,i,l,j,credit),
+        locked<=7*CAP, initial<=7*CAP, ml-mm<=7*CAP, il-im<=7*CAP,
+        l<=mm, t<=mm,
         lock<mm, mm<=im, im<=CAP, lock<=lost, mm<=ml, im<=il, share<=lock,
         locked<=initial, initial+im<=free+locked, free+locked+lost<=MAX,
         t<=i, i<=im, l<=j, j<=im)

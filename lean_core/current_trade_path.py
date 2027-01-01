@@ -130,7 +130,6 @@ def scan_flags(tag,lines,second):
     args = {"read_17":packed_market,"read_13":price,"read_18":last,"read_19":age,
             "arg0":qty,"arg1":clock,"arg2":packed(0,0,left,right),
             "fn0_calc5":x,"fn0_calc8":y,"fn1_calc5":a,"fn1_calc8":b}
-    p = fragment(lines[t:t+78]+lines[f:f+3],args)
     base = z.And(words(marker,status,pad,rate,*args.values(),left,right),marker<2**32,
                  status<256,pad<256,rate<=10000,left<=1,right<=1)
     packed_fields = ("u64(market.marker) + u64(market.status) * 4294967296 + "
@@ -144,9 +143,27 @@ def scan_flags(tag,lines,second):
     old = z.And(status==0,z.Or(price==0,clock>last+age))
     def stale(prev,units):
         return bit(z.Or(prev!=0,z.And(old,units+qty!=0)))
+    # Prove the four consecutive blocks at the actual assignments.
+    # Split the packed header from the clock and occupancy comparisons.
+    hdr = fragment(lines[t:t+2]+lines[f:f+3],args)
+    prove(f"Trade {tag} unpack header",base,z.And(hdr.ok,*hdr.flags,
+          hdr[2+n]==status,hdr[156]==rate,hdr[158]==status))
+    age_test = fragment(lines[t+2:t+38],{2+n:status,**args})
+    prove(f"Trade {tag} active price",base,z.And(age_test.ok,*age_test.flags,
+          age_test[12+n]==bit(old)))
+    holds = fragment(lines[t+38:t+66],args)
+    prove(f"Trade {tag} traded or held",base,z.And(holds.ok,*holds.flags,
+          holds[24+n]==bit(x+y+qty!=0),holds[36+n]==bit(a+b+qty!=0)))
+    from itertools import product
+    for bits in product(range(2),repeat=5):
+        prior_t,prior_m,expired,used_t,used_m = map(z.IntVal,bits)
+        flags = fragment(lines[t+66:t+78],{
+            12+n:expired,24+n:used_t,36+n:used_m,"arg2":packed(0,0,prior_t,prior_m)})
+        lhs,rhs,e,h,k = bits
+        expected = packed(0,0,int(lhs or (e and h)),int(rhs or (e and k)))
+        require(z.is_true(z.simplify(z.And(flags.ok,*flags.flags,flags[54+n]==expected))),
+                "stale update "+str((tag,bits)))
     after = (stale(left,x+y),stale(right,a+b))
-    prove(f"Trade {tag} active price and stale scan",base,z.And(
-          p.ok,*p.flags,p[156]==rate,p[158]==status,p[54+n]==packed(0,0,*after)))
     # Fits: a traded row in an old active market must be a full mutual
     # reduction. Hence both parties already have a position there.
     fits = z.Implies(z.And(old,qty!=0),z.And(x+y>0,a+b>0))

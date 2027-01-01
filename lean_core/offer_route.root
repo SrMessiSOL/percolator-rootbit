@@ -1,0 +1,39 @@
+# One positive wire entry. A missed slot stays reserved through finish.
+program offer_route
+input hit_t:u64 hit_m:u64 spare_t:u64 spare_m:u64
+account balances mut owned used_t:u64 used_m:u64 pending_t:u64 pending_m:u64 rank:u64 count:u64 place_t:u64 place_m:u64
+
+ensures balances.used_t + balances.pending_t == old(balances.used_t) + old(balances.pending_t)
+ensures balances.used_m + balances.pending_m == old(balances.used_m) + old(balances.pending_m)
+ensures balances.used_t + balances.pending_t <= 8
+ensures balances.used_m + balances.pending_m <= 8
+ensures balances.rank <= balances.count
+ensures balances.place_t < 8
+ensures balances.place_m < 8
+
+require balances.count <= 8
+require balances.rank < balances.count
+require balances.used_t <= 8
+require balances.pending_t <= 8 - balances.used_t
+require balances.used_m <= 8
+require balances.pending_m <= 8 - balances.used_m
+balances.rank = balances.rank + 1
+if hit_t < 8
+    balances.place_t = hit_t
+else
+    require spare_t < 8
+    require balances.pending_t != 0
+    balances.place_t = spare_t
+    balances.used_t = balances.used_t + 1
+    balances.pending_t = balances.pending_t - 1
+end
+if hit_m < 8
+    balances.place_m = hit_m
+else
+    require spare_m < 8
+    require balances.pending_m != 0
+    balances.place_m = spare_m
+    balances.used_m = balances.used_m + 1
+    balances.pending_m = balances.pending_m - 1
+end
+accept

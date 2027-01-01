@@ -24,7 +24,7 @@ from types import SimpleNamespace
 import z3 as z
 from rb import compiler, ir, owner_call
 from rb.language import Program
-from backing_invariants import MAX, prove, require, words
+from backing_invariants import MAX, WIDE, prove, require, words
 from current_answers import (ASK, GOOD, ZERO, Resume, contracts, control, encoding,
                              maker_lookup, scalar, traversal)
 from current_core import CURRENT_COMPILER, UPSTREAM, verify_image
@@ -210,6 +210,15 @@ def positions(lines):
     taker = scalar(lines[1183:1193],{22:x,20:c,21:d})
     require(z.eq(maker[18],taker[26]) and z.eq(maker.ok,taker.ok),
             "different maker and taker conversion")
+    # The real-arithmetic width lemma in contracts supplies these bounds
+    # at x*c and floor(x*c/d) on the cut branch. Discharge every actual
+    # source guard, including the checked multiplication and downcast.
+    product,quotient = z.Ints("wide_units conversion_floor")
+    product_expr = z.simplify(x*c)
+    require(z.eq(maker[16],z.simplify(product_expr/d)),"unexpected conversion floor")
+    guards = z.substitute(maker.ok,(maker[16],quotient),(product_expr,product))
+    prove(WORKS+" conversion guards at the bounded product and floor",
+          z.And(words(x,c,d,quotient),0<=product,product<=WIDE),guards)
     buys,header,units = z.Ints("fill_buys taker_header taker_units")
     side = (header/256)%256
     sane = z.And(words(header,units,buys),buys<256,side<=2,(side==0)==(units==0))
@@ -334,7 +343,7 @@ def compose(ctx,step):
     count = z.Int("wire_positive_count")
     response = [ctx.header,ctx.echo,*z.IntVector("response_data",16)]
     domain = [ctx.typed,words(count,*response),count<=8]
-    admits,good,fits,outputs = [],[],[],[]
+    admits,good,fits,outputs,orders = [],[],[],[],[]
     for i in range(8):
         market,buys,only,qty,limit,mark,status,opposite = z.IntVector("order"+str(i),8)
         price,size = response[2+2*i:4+2*i]
@@ -342,7 +351,8 @@ def compose(ctx,step):
         inputs = (z.IntVal(i),count,market,buys,only,qty,limit,mark,status,price,size,opposite)
         replacements = tuple(zip(step.variables,inputs,strict=True))
         domain.append(z.Implies(active,z.And(words(*inputs[3:]),0<=market,market<2**256,
-                      qty>0,limit>0,mark>0,status<=1,buys<256,only<256)))
+                      qty>0,buys<256,only<256)))
+        orders.append(z.Implies(active,z.And(limit>0,mark>0,status<=1)))
         admits.append(z.Implies(active,z.substitute(step.gate,*replacements)))
         good.append(z.Implies(active,z.substitute(step.good,*replacements)))
         fits.append(z.Implies(active,z.substitute(step.fits,*replacements)))
@@ -356,7 +366,7 @@ def compose(ctx,step):
     # For any result of the sole CPI satisfying the matcher promise,
     # CanTrade on these exact fills entails Fits on their reduction flags.
     # No constraints on market cash or margins enter this protocol claim.
-    answers = z.And(*domain,ctx.answer,*good,*fits)
+    answers = z.And(*domain,*orders,ctx.answer,*good,*fits)
     prove(WORKS+" resume and all quote guards for arbitrary AfterCall",
           answers,z.And(success,delivered,ctx.strict==ctx.same))
     for n in range(9):
