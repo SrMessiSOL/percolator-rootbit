@@ -1,0 +1,20 @@
+# Test whether a stored position is a fixed point of the zero-margin rule.
+# Occupied non-flat positions are left unrestricted.
+program flat_columns
+input occupied:u8 side:u8
+account balances mut owned mm:u64 im:u64 locked:u64
+
+ensures balances.mm <= old(balances.mm)
+ensures balances.im <= old(balances.im)
+ensures balances.locked <= old(balances.locked)
+if occupied == 0
+    balances.mm = 0
+    balances.im = 0
+    balances.locked = 0
+end
+if side == 0
+    balances.mm = 0
+    balances.im = 0
+    balances.locked = 0
+end
+accept

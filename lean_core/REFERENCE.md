@@ -40,7 +40,7 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   funded SPL payment. Only 21 permits a zero request to select the full pot.
 * [Owner exit](current_exit.py) substitutes the portfolio after 7 into 19,
   including all eight active flags. The free balance is arbitrary at execution.
-  The local proof takes the empty position list, zero margin totals, valid
+  The local proof takes the empty position list, SumsExact, valid
   records, funding, distinct account roles and token readiness from the
   original assumptions and reachable-state facts. The refund uses the close
   primitive's semantics. The proof does not establish reachability itself.
@@ -123,6 +123,7 @@ every modeled input in scope. Each proof requires a satisfiable domain.
 * [Dispatch and field bounds](current_inside.py) binds the selector set and image digest to the generated table. It checks input and account data fields on the 24 typed operations after the loader checks. This projection of ChecksInside excludes dynamic walks, calls and matcher returns.
 * [Transfer witnesses](current_transfer_examples.py), [portfolio witnesses](current_portfolio_examples.py) and [trade witnesses](current_trade_examples.py) connect the named examples to generated operations. These include paired refusals, the two portfolio passes, one-way credit, three distinct fills away from the mark and a three-market takeover. Witnesses establish the particular cases only.
 * The [inventory](core_promises.py) records the conjuncts of the eight operation bundles and NoRug from the pinned Lean definitions. A component link identifies related work only. It gives no extra proof credit to a bundle or to its components.
+* [Inactive and flat rows](current_flat.py) checks the three zero fields of SumsExact at each kind of position write, using the incoming side and basis invariant, decoded disjoint records and the declared frame assumptions. [Group exit](current_leavers.py) derives the three zero balances for NoOpenPosition from the same eight rows as the withdrawal, including an occupied flat position with a gain. [Owner exit](current_exit.py) uses the stronger empty list of positions and also checks all eight withdrawal guards.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

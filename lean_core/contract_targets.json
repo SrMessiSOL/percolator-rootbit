@@ -104,6 +104,10 @@
     "Exit.EverybodyLeavesADeadMarket",
     "Exit.EverybodyLeavesTheDex"
   ],
+  "flat_columns.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
   "funding_left.root": [
     "Cranks.Price.Effect"
   ],
