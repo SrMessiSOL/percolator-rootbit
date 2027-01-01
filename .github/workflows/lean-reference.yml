@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 98027cd7f126e0b5679b0c55be0d78e8b8b9a086
+          ref: 4b04e05303637a2022983064b459e2f7afeb2dd3
           path: rootbit
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

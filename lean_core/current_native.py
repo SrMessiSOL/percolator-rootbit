@@ -1,0 +1,71 @@
+"""Verify the bounded, typed Rootbit transitions for the three offer handlers."""
+from hashlib import sha256
+from pathlib import Path
+import json
+import os
+import sys
+
+import z3 as z
+
+HERE = Path(__file__).resolve().parent
+COMPILER = Path(os.environ["ROOTBIT_HOME"]).resolve()
+sys.path[:0] = [str(HERE), str(COMPILER)]
+from current_core import pin, CURRENT_COMPILER, UPSTREAM, verify_image, register_options
+from rb.bounded_paths import execute
+from port_cli import require
+
+
+def handler(tag,project,meta,inventory):
+    row = inventory["selectors"][str(tag)]
+    binding = meta["bindings"][str(tag)]
+    source = (project/row["output"]).read_text()
+    require(sha256(source.encode()).hexdigest()==binding["source"]==row["source_sha256"],
+            "unexpected handler")
+    flags = dict(register_options())
+    flags.update(compact_predicates=True,signed_word=True)
+    frontend = {k:flags[k] for k in ("compact_predicates","signed_word","byte_stores",
+                "skip_quotient_zeros","word_quotients","fused_borrow") if k in flags}
+    policy = tuple(meta["owner_reply"]["23"]) if tag==23 else None
+    t = execute(source,owner_reply=policy,frontend=frontend)
+    require(t.ir_sha256==binding["ir"],"different IR")
+    require(t.group_size==16 and len(t.calls)==int(tag==23),"unexpected group or CPI")
+    require(len(t.guard_sites)==len(t.conditions),"unbound safety test")
+    fixed = set(t.p.accounts)
+    changed = {e.name for e in t.events if e.op=="set" and "." in e.name}
+    tails = {e.name for e in t.events if e.op=="store64"}
+    require(tails==({"loser","taker"} if tag==15 else {"bid","ask"}),"unexpected portfolio roles")
+    for k,entry in t.initial.items():
+        role,_,field = k.partition(".")
+        if role=="context" and field!="key" and tag==23:
+            continue
+        if k in changed:
+            require(field not in ("key","size","owner","lamports","holder","exchange","matcher"),
+                    "frame violation "+k)
+        else:
+            require(z.eq(entry,t.env[k]),"unexpected scalar effect "+k)
+    for role in fixed-tails-({"context"} if tag==23 else set()):
+        require(z.eq(t.memory[role],t.entry_memory[role]),"unexpected byte effect")
+    if tag==23:
+        call, = t.calls
+        require((call["program"],call["writer"])==policy and len(call["words"])==48 and
+                len(call["fixed"])==2 and not z.eq(t.entry_memory["context"],t.memory["context"]),
+                "reply does not use returned bytes")
+    info = dict(selector=tag,binding=binding,events=len(t.events),conditions=len(t.conditions),
+                writes=sum(e.op=="store64" for e in t.events),changed=sorted(changed),
+                owner_reply=policy,formal_equivalence=False)
+    print("Native bounded",tag,info["events"],info["writes"],"writes",flush=True)
+    return info
+
+
+def main(project):
+    pin(COMPILER,CURRENT_COMPILER)
+    meta = json.loads((project/"build.json").read_text())
+    inventory = json.loads((project/"inventory.json").read_text())
+    verify_image(meta,(project/"program.elf").read_bytes())
+    require(meta["reference"]==UPSTREAM and meta["compiler"]==CURRENT_COMPILER,"incorrect pin")
+    reports = [handler(tag,project,meta,inventory) for tag in (11,15,23)]
+    (project/"bounded.json").write_text(json.dumps(reports,indent=2)+"\n")
+
+
+if __name__=="__main__":
+    main(Path(sys.argv[1]))

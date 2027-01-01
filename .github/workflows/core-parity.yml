@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 98027cd7f126e0b5679b0c55be0d78e8b8b9a086
+          ref: 4b04e05303637a2022983064b459e2f7afeb2dd3
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -50,6 +50,10 @@ jobs:
         run: python -m unittest discover -s tests -p test_owner_call.py
       - name: Generate every operation directly from the reviewed inputs
         run: python -I port/lean_core/current_core.py base previous upstream "$RUNNER_TEMP/project"
+      - name: Check bounded IR paths, counterexamples and typed Core transitions
+        run: |
+          (cd rootbit && python -m unittest discover -s tests -p test_bounded.py -v)
+          python -I port/lean_core/current_native.py "$RUNNER_TEMP/project"
       - name: Read the emitted withdrawal, wind-down and close guards into Lean
         run: |
           python -I port/lean_core/reify_clock.py "$RUNNER_TEMP/project"
