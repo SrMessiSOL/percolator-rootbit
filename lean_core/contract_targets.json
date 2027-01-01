@@ -99,10 +99,24 @@
     "Exit.EverybodyLeavesADeadMarket",
     "Exit.EverybodyLeavesTheDex"
   ],
+  "exit_floor.root": [
+    "Exit.EverybodyLeavesTheDex",
+    "Exit.EverybodyLeavesADeadMarket"
+  ],
+  "exit_pending.root": [
+    "Exit.EverybodyLeavesTheDex",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.NobodyStuckEver"
+  ],
   "exit_release.root": [
     "Exit.NobodyStuckEver",
     "Exit.EverybodyLeavesADeadMarket",
     "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_route.root": [
+    "Exit.EverybodyLeavesTheDex",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.NobodyStuckEver"
   ],
   "flat_columns.root": [
     "Headline.KeepsSane",

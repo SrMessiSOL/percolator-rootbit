@@ -38,7 +38,7 @@ def wind(source):
           z.Or(now<later,since<now)),since<later)
 
 
-def clear(project,source):
+def clear_state(source):
     p = Indexed(source)
     c = contract(p)
     # Supply a surviving directional row after refresh. The no-contract
@@ -57,6 +57,12 @@ def clear(project,source):
                 h(104)+h(112)<=MAX,h(112)>=row[88],h(120)>=row[72],h(128)>=row[80])
     step = z.And(p.ok,c["money"],c["market"],c["legs"],c["preserved"],
                  p.row[0]/256%256==0,p.row[88]==0,p.row[64]==row[64])
+    return p,c,dom,step
+
+
+def clear(project,source):
+    p,c,dom,step = clear_state(source)
+    f,row = p.before,p.original
     for status in (0,1):
         prove("Exit clears a settled leg at status "+str(status),z.And(dom,c["status"]==status),step)
     def fields(state,leg):
@@ -94,7 +100,7 @@ def resolve(project,source):
         fields(p.after),None,dom,"Exit.PaidOut ratio")
 
 
-def claim(project,source):
+def claim_state(source):
     # Covered gives enough pool before a claim, for any claiming order.
     pool,total,n,d,gain,pay = z.Reals("pool total num den gain pay")
     covered = z.And(pool>=0,total>=gain,gain>=0,n>=0,d>=n,total*n<=pool*d,
@@ -117,6 +123,13 @@ def claim(project,source):
                 f[P,104,8]+m(360)+m(368)+m(392)+m(400)<MAX,
                 wide>=0,wide<=MAX**2,q>=0,q<=MAX**2,share<=gain,share<=m(360))
     step = read(z.And(p.ok,effects["Effect"],effects["Frame"]))
+    return p,read,dom,step,share
+
+
+def claim(project,source):
+    p,read,dom,step,share = claim_state(source)
+    f,gain = p.before,p.leg[64,8]
+    m = lambda i: f[R,i,8]
     prove("Exit every covered claimant",dom,step)
     prove("Exit last covered claimant",z.And(dom,gain==m(376),gain>0),step)
     cleared = dict(p.clear)
