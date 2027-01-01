@@ -36,7 +36,7 @@ class Opening(CheckedSource):
         super().__init__(source.replace(header, explicit).replace("zero_tail(portfolio)",
             "for j in 0..104\n    store64(portfolio.body, j * 8, 0)\ndone"))
         require(self.regions["portfolio.body"] == (P,72,832), "unexpected zero_tail range")
-        self.domain.append(self.length >= 0)
+        self.domain.append(z.And(self.length >= 0,self.length <= MAX))
 
     def read(self, node):
         if isinstance(node, ast.Call) and ast.unparse(node) == "data_len(portfolio)":
@@ -60,8 +60,11 @@ def update(p, domain, allowed, expected, label):
 def projection(project, p, domain, program, count, fields, extra, signer=None, signed_record=False):
     def observed(data):
         return {"balances."+name: data[loc] for name,loc in fields.items()}
+    role = M if program=="wind_down" else P
+    extra.update({"record_marker":p.before[role,0,4],"record_rent":p.meta[role]["lamports"]})
     return observations(project, program, count, {**extra, **observed(p.before)}, observed(p.after),
-                        signer, z.And(domain,p.ok), program, signed_record=signed_record)
+                        signer, z.And(domain,p.ok), program, signed_record=signed_record,
+                        admission=(domain,p.ok))
 
 
 def create(project, source):
@@ -78,7 +81,8 @@ def create(project, source):
     return projection(project,p,domain,"open_portfolio",8,
         {"dex":(P,8,32),"trader":(P,40,32),"capital":(P,104,8),"locked":(P,112,8),
          "maintenance":(P,120,8),"initial":(P,128,8)},
-        {"exchange":p.meta["dex"]["key"],"balances.key":p.meta[P]["key"],
+        {"dex_marker":p.before["dex",0,4],"dex_rent":p.meta["dex"]["lamports"],
+         "record_length":p.length,"exchange":p.meta["dex"]["key"],"balances.key":p.meta[P]["key"],
          "beneficiary.key":p.meta["owner"]["key"]},"beneficiary",True)
 
 
@@ -128,9 +132,23 @@ def close(project, source, tag):
         tests.extend(p.bytes[P,136+96*i] == 0 for i in range(8))
     tests.extend(p.before[src,at,8] == 0 for at in empty)
     prove("Close "+str(tag)+" admission", domain, p.ok == z.And(*tests))
-    return observations(project,"close_rent",1,{"rent":rent,"balances.refund":old,
-                        "balances.key":p.meta[dst]["key"]},{"balances.refund":p.credit_after},
-                        None,z.And(domain,p.ok),"Close "+str(tag))
+    terms = {"rent":rent,"balances.refund":old,"balances.key":p.meta[dst]["key"],
+             "record_marker":p.before[src,0,4],"source_key":p.meta[src]["key"]}
+    names = ("legs","gains","pool","cross","buffer","rewards") if tag==26 else (
+             "capital","locked","maintenance","initial")
+    terms.update({n:p.before[src,at,8] for n,at in zip(names,empty,strict=True)})
+    if tag!=27:
+        terms["recipient"] = p.before[authority]
+    else:
+        terms["bankrupt"] = sum(p.before[P,4+i,1]*(256**i) for i in range(4))
+    if tag==26:
+        terms["status"] = p.before[M,4,1]
+    else:
+        terms.update({"active"+str(i):p.bytes[P,136+96*i] for i in range(8)})
+    name = {19:"close_rent",26:"close_market_rent",27:"close_emptied_rent"}[tag]
+    return observations(project,name,2 if tag==19 else 1,terms,{"balances.refund":p.credit_after},
+                        None,z.And(domain,p.ok),"Close "+str(tag),
+                        signed_record=tag==19,admission=(domain,p.ok))
 
 
 def verify(project):

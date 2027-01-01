@@ -55,7 +55,11 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   initial balances](open_portfolio.root), [expiry and slot](wind_down.root)
   and [the selected key](matcher_choice.root). The source checks also
   distinguish the three close policies on 19, 26 and 27 and bind the
-  [rent credit](close_rent.root) to the recipient chosen by each.
+  [owner refund](close_rent.root), [market rent](close_market_rent.root) or
+  [bankruptcy bounty](close_emptied_rent.root) to the designated recipient.
+  On all six operations the contract and the source must agree in both
+  directions about acceptance on typed inputs. This includes rejected
+  calls. The signature policy follows the original account declarations.
   They assume typed calls, disjoint account slices, loader permissions,
   a clock and the semantics of zero_tail and close.
 * [DEX and price](current_genesis.py) bind [the DEX record and rent](dex_creation.root)

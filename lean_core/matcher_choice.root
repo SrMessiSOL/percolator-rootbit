@@ -1,12 +1,14 @@
 # Audit.OwnerOps.Matcher. A zero key clears the previous selection.
 program matcher_choice
-input selected:pubkey
+input record_rent:u64 record_marker:u64 selected:pubkey
 account balances mut owned trader:pubkey matcher:pubkey
 account authority signer
 
 ensures signed(authority) == 1
 ensures balances.trader == old(balances.trader)
 ensures balances.matcher == selected
+require record_rent > 0
+require record_marker == 1330398800
 require balances.trader == authority.key
 balances.matcher = selected
 accept

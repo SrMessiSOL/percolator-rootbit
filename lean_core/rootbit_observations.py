@@ -16,7 +16,8 @@ from rb.verify import paths, verify
 from backing_invariants import prove, require
 
 
-def observations(project, name, count, before, after, signer, domain, label, *, signed_record=False):
+def observations(project, name, count, before, after, signer, domain, label, *, signed_record=False,
+                 admission=None):
     path = Path(__file__).with_name(name+".root")
     raw = path.read_bytes()
     program = Program(ir.encode(raw.decode("utf8")))
@@ -27,7 +28,7 @@ def observations(project, name, count, before, after, signer, domain, label, *, 
             and len(program.contracts) == count and set(program.accounts) == roles
             and {role for role in roles if "signer" in program.accounts[role].flags} == expected_signers,
             "expected verified Rootbit contract " + name)
-    alternatives = []
+    alternatives, admitted = [], []
     for state in paths(program):
         require(set(after) == {"balances."+field for field in program.accounts["balances"].fields},
                 "incomplete observation " + name)
@@ -41,10 +42,17 @@ def observations(project, name, count, before, after, signer, domain, label, *, 
         bounds = z.And(*(z.And(v >= 0, v < 2**256) for v in owners))
         accepts = z.substitute(z.And(*state.conditions), *bind)
         same = z.And(*(z.substitute(state.env[k], *bind) == value for k,value in after.items()))
+        admitted.append(accepts)
         alternatives.append(z.And(accepts, same))
     require(alternatives, "no observation paths")
+    if admission is not None:
+        # Separately compare acceptance, without assuming success or
+        # constraining any outputs. Typed signers come from the fixed ABI.
+        inputs, accepted = admission
+        prove(label+" Rootbit admission both ways",z.And(inputs,bounds),
+              z.Or(*admitted)==accepted)
     agrees = z.Or(*alternatives)
     prove(label+" Rootbit observations", z.And(domain, bounds), agrees)
     (project/path.name).write_bytes(raw)
     return dict(file=path.name, sha256=sha256(raw).hexdigest(), verification=report,
-                label=label, fields=sorted(after), signers=sorted(expected_signers))
+                label=label, admission_checked=admission is not None, fields=sorted(after), signers=sorted(expected_signers))

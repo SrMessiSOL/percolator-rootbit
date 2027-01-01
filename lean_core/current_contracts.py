@@ -63,6 +63,12 @@ def collect(project, lean):
         programs.add(name)
         entry = index.setdefault(key, dict(source=path.name, source_sha256=digest, projections=[]))
         page, *declarations = TARGETS[7 if module == "current_exit" else int(key)]
+        if module == "current_records":
+            require(contract.get("admission_checked"),"missing admission check "+key)
+            label = declarations[0].removesuffix("Effect")
+            declarations.append(label+"Works")
+            if page!="Cranks":
+                declarations.append(label+"OnlyIf")
         if module == "current_funding":
             declarations += ["Price.DownAndUpCancel", "Price.UpdatesAddUp"]
         if module == "current_trading" and key == "23":
@@ -87,6 +93,7 @@ def collect(project, lean):
         entry["projections"].append(dict(model=module, contract=name, sha256=contract["sha256"],
                                          label=contract["label"], fields=contract["fields"],
                                          signers=contract["signers"], audit=audit, declarations=declarations,
+                                         admission_checked=contract.get("admission_checked",False),
                                          properties=result["properties"]))
 
     for label in ("current_create","current_resolve"):

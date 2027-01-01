@@ -11,10 +11,20 @@
   "clear_lock.root": [
     "ClearPosition.ClosesOnePosition"
   ],
+  "close_emptied_rent.root": [
+    "CloseEmptiedText.Effect",
+    "CloseEmptiedText.Works",
+    "CloseEmptiedText.OnlyIf"
+  ],
+  "close_market_rent.root": [
+    "OwnerOps.CloseMkt.Effect",
+    "OwnerOps.CloseMkt.Works",
+    "OwnerOps.CloseMkt.OnlyIf"
+  ],
   "close_rent.root": [
     "OwnerOps.ClosePfl.Effect",
-    "OwnerOps.CloseMkt.Effect",
-    "CloseEmptiedText.Effect"
+    "OwnerOps.ClosePfl.Works",
+    "OwnerOps.ClosePfl.OnlyIf"
   ],
   "count_market.root": [
     "Never.CountsAreExact"
@@ -95,7 +105,9 @@
     "TradeOp23.WhatItDoes"
   ],
   "matcher_choice.root": [
-    "OwnerOps.Matcher.Effect"
+    "OwnerOps.Matcher.Effect",
+    "OwnerOps.Matcher.Works",
+    "OwnerOps.Matcher.OnlyIf"
   ],
   "matcher_quote.root": [
     "TradeOp23.OnlyGoodAnswers",
@@ -115,7 +127,8 @@
     "Percolator.Audit.Keepers.OnePriceInASlot"
   ],
   "open_portfolio.root": [
-    "Cranks.NewPfl.Effect"
+    "Cranks.NewPfl.Effect",
+    "Cranks.NewPfl.Works"
   ],
   "oracle_mark.root": [
     "Cranks.Price.Effect"
@@ -217,7 +230,8 @@
     "Never.RecordsFollowTheVault"
   ],
   "wind_down.root": [
-    "Cranks.WindDown.Effect"
+    "Cranks.WindDown.Effect",
+    "Cranks.WindDown.Works"
   ],
   "withdraw_margin.root": [
     "Withdraw.YourFreeMoneyPays",

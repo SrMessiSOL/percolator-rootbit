@@ -158,7 +158,15 @@ def verify(project,history):
     packed = marker+status*2**32+pad*2**40+bps*2**48
     prove("market rate extraction",z.And(marker>=0,marker<2**32,
           status>=0,status<256,pad>=0,pad<256,bps>=0,bps<65536),
-          z.And(words(packed),packed/2**48==bps,packed/2**32%256==status))
+          z.And(words(packed),packed/2**48==bps))
+    # Split the quotient and the byte extraction so the second proof
+    # needs no reasoning about the low four bytes of the marker.
+    high = z.Int("high_bytes")
+    bounds = z.And(marker>=0,marker<2**32,status>=0,status<256,high>=0)
+    word = marker + status*2**32 + high*2**40
+    prove("market status quotient",bounds,word/2**32==status+high*256)
+    prove("market status byte",bounds,(status+high*256)%256==status)
+    prove("market status decomposition",z.And(bounds,high==pad+256*bps),word==packed)
     writers = {int(k) for k,row in selectors.items()
                if any(lo<392 and hi>384 for _,lo,hi in row["market_write_ranges"])}
     require(writers=={2,10,11,12,15,16,23},"loan writer set")
