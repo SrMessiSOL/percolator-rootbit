@@ -136,6 +136,8 @@ def operation(lines, project):
     # to winding at this slot. Include the no-close and resolved cases.
     from current_lifetime import transition
     transition(12, success, status, since, now, post["status"], post["wind_down_slot"])
+    prove("12 surviving row retains its settled lock and index",success,
+          z.Implies(post["clear"]==0,z.And(post["lock"]==lock,post["index"]==index)))
     from current_tallied import observe
     buffer_step = observe(project,12,success,buffer,post["buffer"],legs,post["legs"])
     survivor = z.And(success, status == 0, young, side != 0, post["clear"] == 0)

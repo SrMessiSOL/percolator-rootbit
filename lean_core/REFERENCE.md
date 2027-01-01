@@ -60,12 +60,17 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   lock](lock_floor.root) at each booking. The proof connects walk settlement,
   both trade sides and the takeover recipient to the same step, then uses
   induction with the accumulated losses. The margin and booked index
-  calculations are premises of this proof.
+  calculations use the same rounded result words. [Price risk](price_risk.root)
+  follows the deficit after booking through the second visit and the
+  final buffer write on 12. For 16 and 17 a keyed buffer stays intact.
+  Withdrawal on 25 requires the designated key.
 * [Backing of gains](current_backed.py) uses the [payment contract](gain_funds.root)
   on the common lending sections of 10, 11, 12, 15 and 23. It checks
   the coverage of other portfolios on a partial payment and checks
   the protected withdrawal on 9. The induction over an arbitrary subset
   uses exact outstanding gains and the stated continuous market premises.
+  The check connects the stored unpaid gain to the settled index, and
+  treats payments to the chosen subset separately from payments to others.
 * [Bankruptcy buffer](current_tallied.py) classifies the writers of bytes
   392 through 399. The [step contract](buffer_floor.root) uses the actual
   active leg count and the drop of the balance. The induction allows

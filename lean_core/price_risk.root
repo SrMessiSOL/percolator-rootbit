@@ -1,0 +1,21 @@
+# Headline. Only the part of a booked loss beyond this lock is at risk.
+program price_risk
+input loss:u64 missing:u64 remaining:u64
+account balances mut owned locked:u64 buffer:u64
+
+ensures balances.locked == old(balances.locked)
+ensures balances.buffer == remaining
+
+var shortfall:u64 = 0
+if loss > balances.locked
+    shortfall = loss - balances.locked
+end
+require missing <= shortfall
+if remaining < balances.buffer
+    require balances.buffer - remaining <= missing
+end
+if remaining < balances.buffer
+    prove balances.buffer - remaining <= shortfall
+end
+balances.buffer = remaining
+accept

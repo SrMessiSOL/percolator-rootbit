@@ -70,6 +70,9 @@ def clear(project,source):
 
 def resolve(project,source):
     p = Resolve(source)
+    # Resolve has one role and never reads its public key. Quantify it
+    # separately, as in current_resolve.
+    key = p.symbol("market_key",32)
     f = p.before
     m = lambda i: f[M,i,8]
     start = z.Int("pool_when_dead")
@@ -87,7 +90,7 @@ def resolve(project,source):
                 **{"balances."+k:state[M,i,8] for k,i in
                    (("since",456),("pool",360),("gains",376),("numerator",408),("denominator",416))}}
     return observations(project,"exit_release",4,
-        {"balances.key":p.meta[M]["key"],"slot":p.clock,"starting_pool":start,**fields(f)},
+        {"balances.key":key,"slot":p.clock,"starting_pool":start,**fields(f)},
         fields(p.after),None,dom,"Exit.PaidOut ratio")
 
 

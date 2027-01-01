@@ -78,12 +78,20 @@ def verify(project,history,walk):
     resolved = Resolve(source(16))
     prove("Buffer resolution ends interval",z.And(*resolved.domain,resolved.ok),
           resolved.after["market",4,1]==2)
+    def has_key(state,role):
+        return z.Or(*(state[role,at,8]!=0 for at in range(144,176,8)))
+    prove("16 keeps a keyed bankruptcy buffer",z.And(*resolved.domain,resolved.ok,
+          has_key(resolved.before,"market")),
+          resolved.after["market",392,8]==resolved.before["market",392,8])
     claim = Claim(source(17))
     _,_,product,ratio = promises(claim)
     x,y = z.Ints("claim_product_bound claim_ratio_bound")
     ok = linear(z.simplify(z.substitute(claim.ok,(ratio,y),(product,x))))
     prove("Claim needs resolved market",z.And(*claim.domain,ok,x>=0,x<=MAX**2,y>=0,y<=MAX**2),
           claim.before[M,4,1]==2)
+    live_key = z.And(*claim.domain,ok,x>=0,x<=MAX**2,y>=0,y<=MAX**2,has_key(claim.before,M))
+    post = linear(z.simplify(z.substitute(claim.after[M,392,8],(ratio,y),(product,x))))
+    prove("17 keeps a keyed bankruptcy buffer",live_key,post==claim.before[M,392,8])
     require(cases["26"]["closed"]==["market"],"missing close")
     # For every other tag the footprint fixes the balance. Allow an
     # arbitrary change of activeLegs, including a decrease.
@@ -104,6 +112,9 @@ def verify(project,history,walk):
     unc = z.Or(z.And(m(320)==0,m(336)!=0),z.And(m(328)==0,m(344)!=0))
     ask = z.If(unc,m(392),-((-p.products[1][0])/10000))
     success = z.And(bounds,p.ok)
+    prove("25 requires the buffer authority",success,
+          z.And(p.signed,p.before["market",144,32]!=0,
+                p.meta["authority"]["key"]==p.before["market",144,32]))
     prove("25 honors the pre-withdrawal ask",success,
           z.And(allowed,ask<=p.after["market",392,8]))
     specs.append(observe(project,25,success,m(392),p.after["market",392,8],

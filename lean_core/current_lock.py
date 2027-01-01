@@ -8,7 +8,7 @@ loss. A closure, reduction or change of side ends the watched interval.
 Surviving positions have cached margin at least the chosen floor.
 Only the action on one position and the conditional induction are proved.
 """
-from backing_invariants import least, prove, require, words
+from backing_invariants import MAX, least, prove, require, words
 from rootbit_observations import observations
 import z3 as z
 
@@ -25,6 +25,25 @@ def clipped(project,label,domain,lock,loss,margin,post):
         None,domain,"NoRugText.LockStays "+label)
 
 
+def booked_by(prior,owed,rise,fall):
+    # On a surviving position the new settled index is the current
+    # index. If it already matched, both signed deltas are zero.
+    # Portfolio.resultOf clips positive gains at the aggregate headroom.
+    entry,index,raw = z.Ints("old_index market_index raw_result")
+    cap = MAX-z.If(owed>=prior,owed,prior)
+    value = z.If(raw < -MAX,-MAX,least(raw,cap))
+    booked = z.If(entry==index,prior,prior+value)
+    loss = z.If(booked<0,-booked,0)
+    bounds = z.And(words(entry,index,prior,owed),prior<=owed,
+                   z.Implies(entry==index,raw==0),
+                   rise==least(MAX,z.If(raw>0,raw,0)),
+                   fall==least(MAX,z.If(raw<0,-raw,0)))
+    prove("Lock bookedBy including an unchanged index",bounds,z.And(
+        words(rise,fall,loss),z.Or(rise==0,fall==0),
+        booked==prior+least(rise,cap)-fall,loss==z.If(fall>prior,fall-prior,0)))
+    return bounds,loss
+
+
 def trades(project,tag,shared,i):
     from current_trading import block,chunk
     held = ("step_read_31","step_read_38")[i] if tag==11 else (55,62)[i]
@@ -38,25 +57,55 @@ def trades(project,tag,shared,i):
     # proves the exact payment per leg. Allow any fraction of it here.
     money = b[121+d]+paid
     p = block(chunk(shared,455+off,18),{held:lock,211+i:money,443+off:mm})
-    domain = z.And(words(owed,prior,lock,won,lost,mm,paid,money),prior<=owed,
-                   z.Or(won==0,lost==0),paid<=b[122+d])
-    loss = z.If(lost>prior,lost-prior,0)
+    source,loss = booked_by(prior,owed,won,lost)
+    domain = z.And(source,words(lock,mm,paid,money),paid<=b[122+d])
     label = "trade "+str(tag)+" side "+str(i)
     prove("Lock net loss "+label,domain,z.And(b.ok,p.ok,
           z.Implies(loss>0,paid==0),b[121+d]+least(lock,loss)==lock))
-    return clipped(project,label,domain,lock,loss,mm,p[457+off])
+    kept = p[457+off]
+    # The stored clipped lock is the input of the final top-up.
+    return clipped(project,label,domain,lock,loss,mm,kept)
 
 
-def walk(project,lines,tag):
+def walk(project,lines,tag,contracts):
     from current_walk_cash import section
     from source_walk_close import Fragment
-    lock,lost,gain,mm = z.Ints("lock lost gain mm")
-    p = Fragment(section(lines,72,77)+section(lines,85,86)+section(lines,127,129),
-                 {5:lock,65:lost,71:gain,109:mm})
+    lost,rise,mm,lock,prior,owed = z.Ints("fall rise mm lock prior owed")
+    shifted = [""]+[line.replace("look_","") for line in lines]
+    p = Fragment(shifted[216:282]+shifted[308:332]+section(lines,127,129),
+                 {4:prior,5:lock,34:owed,49:rise,65:lost,109:mm})
     require(not p.stale and not p.flags,"unexpected loss guard")
-    loss = z.If(lost>gain,lost-gain,0)
-    domain = words(lock,lost,gain,mm)
-    prove("Lock walk booking "+str(tag),domain,z.And(p.ok,p[74]==loss,p[76]==least(loss,lock)))
+    source,loss = booked_by(prior,owed,rise,lost)
+    domain = z.And(source,words(lock,mm))
+    prove("Lock walk booking "+str(tag),domain,z.And(
+          p.ok,p[74]==loss,p[76]==least(loss,lock),p[128]<=mm))
+    free,spare,pool,cross,lent = z.Ints("free spare pool cross lent")
+    avail = spare if tag==10 else z.IntVal(0)
+    top = Fragment(section(lines,166,183),{88:p[88],128:p[128],109:mm,
+        154:cross,157:pool,158:lent,"free":free,"spare":avail})
+    funded = z.And(domain,words(free,spare,pool,cross,lent),top.ok)
+    prove("Lock second visit from same row "+str(tag),funded,z.And(
+          top[182]>=p[128],top[182]<=mm,least(lock,mm)<=top[182]+loss))
+    if tag==12:
+        from current_walk import writes
+        start,dest = writes(shifted)
+        # Carry the exact unpaid debt and post-payment pots straight
+        # into the liquidation body. Both closure choices are covered.
+        args = {i:z.Int("risk_"+str(i)) for i in
+                (1,2,7,11,12,13,18,25,28,31,37,39,40,41,126,159,215,248,"spare","walk_slot")}
+        args.update({23:z.If(args[7]==0,1,0),109:mm,
+                     **{i:top[i] for i in (170,172,173,174,175,182)}})
+        close = Fragment(shifted[1466:1609]+shifted[1623:start],args)
+        ok = z.And(funded,words(*args.values()),args[215]<=1,close.ok,*close.stale)
+        buffer,remaining = args[40],close[dest["buffer"]]
+        shortfall = z.If(loss>lock,loss-lock,0)
+        prove("12 price risk from booked loss to buffer store",ok,z.And(
+              p[88]==shortfall,top[175]<=shortfall,buffer-remaining<=top[175]))
+        contracts.append(observations(project,"price_risk",2,
+            {"balances.key":z.IntVal(0),"balances.locked":lock,"balances.buffer":buffer,
+             "loss":loss,"missing":top[175],"remaining":remaining},
+            {"balances.locked":lock,"balances.buffer":remaining},None,ok,
+            "Headline.BankruptcyBufferPaysOnlyPriceRisk"))
     return clipped(project,"walk "+str(tag),domain,lock,loss,mm,p[128])
 
 
@@ -93,7 +142,7 @@ def verify(project,history):
         require(refs[key]==history["selectors"][key]["source_sha256"],"Lock source "+key)
         lines = [s.strip() for s in raw.decode("ascii").splitlines()]
         if tag in (10,12):
-            contracts.append(walk(project,lines,tag))
+            contracts.append(walk(project,lines,tag,contracts))
         elif tag==15:
             clean = [re.sub(r" else (103|107|108)$"," else 34",s)
                      .replace("step_fn2_", "").replace("step_", "") for s in lines]
@@ -103,7 +152,7 @@ def verify(project,history):
         else:
             shared = common(tag,[s.replace("step_fn2_calc","calc") for s in lines])
             contracts.extend(trades(project,tag,shared,i) for i in (0,1))
-    require(len(contracts)==7,"missing lock proof")
+    require(len(contracts)==8,"missing lock proof")
     induction()
-    return dict(contracts=contracts,source_sha256=refs,target="NoRugText.LockStays",
+    return dict(contracts=contracts,source_sha256=refs,targets=["NoRugText.LockStays","Headline.BankruptcyBufferPaysOnlyPriceRisk"],
                 scope=__doc__,history_proved=False,formal_equivalence=False)

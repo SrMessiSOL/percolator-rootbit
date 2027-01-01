@@ -308,6 +308,9 @@
     "Cranks.Price.Works",
     "Cranks.Price.Effect"
   ],
+  "price_risk.root": [
+    "Headline.BankruptcyBufferPaysOnlyPriceRisk"
+  ],
   "real_dex.root": [
     "Never.EveryRecordNamesARealDex"
   ],
