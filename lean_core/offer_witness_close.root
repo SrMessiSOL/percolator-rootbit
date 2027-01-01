@@ -1,0 +1,20 @@
+# TradeOp11.ReducingAtTheMarkWorks. No free cash, no booked loss.
+# Both positions are closed completely. No opening fee or difference.
+program offer_witness_close
+input requested:u64
+account balances mut owned left_lock:u64 right_lock:u64 left_free:u64 right_free:u64
+ensures balances.left_free == old(balances.left_lock)
+ensures balances.right_free == old(balances.right_lock)
+ensures balances.left_lock == 0
+ensures balances.right_lock == 0
+
+require requested == 10000
+require balances.left_free == 0
+require balances.right_free == 0
+require balances.left_lock <= 1000
+require balances.right_lock <= 1000
+balances.left_free = balances.left_lock
+balances.right_free = balances.right_lock
+balances.left_lock = 0
+balances.right_lock = 0
+accept

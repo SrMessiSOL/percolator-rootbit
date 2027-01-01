@@ -52,6 +52,18 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   bounds and the two close guards exclude orphaned nonempty positions.
   This uses incoming Sane, distinct roles, stable identities, conversion
   and frame premises. The fold concerns the holdings clauses only.
+* [Trade witnesses](current_offer_witness.py) execute the generated
+  11, 15 and 23 bodies from loaded inputs. Independent Rootbit contracts
+  check admission and selected effects for two-market closes and openings,
+  stale reductions and whole takeovers. The witnesses vary balances, locks,
+  limits and matcher answers on specified books. They assume the stated
+  loader, setup and CPI model and do not quantify over all books.
+* [Slot identity](current_slots.py) uses all eight rows and checks both
+  first-hit and free placement. Each other row remains distinct under
+  the incoming identity and storage assumptions. [Lending](current_lending.py)
+  checks that loans and realized pool funds do not coexist after each
+  collection and payment, including the liquidation joins. A zero limit
+  cannot start an advance.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

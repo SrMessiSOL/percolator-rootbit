@@ -32,7 +32,8 @@ def finish(tag,lines,i,role):
     n = 1+9*i if tag==15 else 9+16*i
     pos = f"finish{i}pos"
     require(f"let {pos}:u64 = (finish{i}index1 - 1) * 96" in lines and
-            f"let finishcalc{n+2}:u64 = load64({role}, 184 + {pos})" in lines,
+            f"let finishcalc{n+2}:u64 = load64({role}, 184 + {pos})" in lines and
+            f"let finishcalc{n+3}:u64 = load64({role}, 200 + {pos})" in lines,
             "finish basis read")
     test = n+4 if tag==15 else n+10
     at = lines.index(f"var finishcalc{test}:u64 = 0")
@@ -84,7 +85,7 @@ def row(project,tag,lines,i,role,output):
               {output:long,output+1:short})
     domain = z.And(words(long,short),z.Or(long==0,short==0))
     after = p[5]/256%256
-    prove(f"Exact {tag} packed {role}",domain,z.And(p.ok,p[5]%256==1,
+    prove(f"Exact {tag} packed {role}",domain,z.And(p.ok,p[5]%256==1,after<=2,(after==0)==(p[6]==0),
           z.If(after==1,p[6],0)==long,z.If(after==2,p[6],0)==short,
           indicator(after)==indicator(long+short)))
     finish(tag,lines,i,role)

@@ -1,0 +1,26 @@
+# One visit can reuse the matching row or insert in a free slot.
+# The finish pass can then erase that row.
+program sane_slot
+input market_id:u64 other_id:u64 erased:u8
+account balances mut owned number:u64 used:u64
+
+ensures balances.used + erased == 1
+ensures balances.used <= balances.number
+
+require market_id > 0
+require market_id != other_id
+require erased <= 1
+if balances.used != 0
+    require balances.number == market_id
+else
+    require balances.number == 0
+end
+if erased == 0
+    balances.number = market_id
+    balances.used = 1
+    prove balances.number != other_id
+else
+    balances.number = 0
+    balances.used = 0
+end
+accept

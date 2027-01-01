@@ -285,6 +285,20 @@
     "TradeOp23.OnlyIf",
     "TakeoverText.OnlyIf"
   ],
+  "offer_witness_close.root": [
+    "TradeOp11.ReducingAtTheMarkWorks"
+  ],
+  "offer_witness_takeover.root": [
+    "TakeoverText.Works",
+    "TakeoverText.OnlyIf",
+    "TakeoverText.TakerCanCarryIt"
+  ],
+  "offer_witness_trade.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp23.AnsweredTradesWork",
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.AskedOnce"
+  ],
   "one_price.root": [
     "Percolator.Audit.Keepers.OnePriceInASlot"
   ],
@@ -337,6 +351,14 @@
     "Resolve.ResolveCall.Works"
   ],
   "sane_holdings.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "sane_lending.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "sane_slot.root": [
     "Headline.KeepsSane",
     "Headline.StaysSane"
   ],

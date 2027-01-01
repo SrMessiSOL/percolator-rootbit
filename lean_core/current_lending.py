@@ -33,6 +33,12 @@ def repay(lines, cash, lent, post, other):
     i,j = post
     prove("repayment "+str(post),z.And(words(*env.values()),p.ok),
           z.And(p[j]<=b,p[i]+p[j]==a+b))
+    # Every collection replenishes the advance before it can add to
+    # realizedPool. In each of these sections the pool result is j-1.
+    pool = env[other[-1] if i==170 else other[1]]
+    prove("Lending repayment "+str(post),
+          z.And(words(*env.values()),p.ok,z.Or(pool==0,b==0)),
+          z.And(z.Or(p[j-1]==0,p[j]==0),p[j-1]>=pool))
 
 
 def wire(tag,lines):
@@ -48,6 +54,10 @@ def wire(tag,lines):
         prefix = "market."+name+" = "
         require([s for s in lines if s.startswith(prefix)]==[prefix+"calc"+str(n)],
                 "lending store "+name)
+    name = "pool" if walk else "realizedPool"
+    target = {10:172,12:298}.get(tag,205)
+    require([s for s in lines if s.startswith("market."+name+" = ")]==
+            [f"market.{name} = calc{target}"],"realized pool store")
     if walk:
         at = lines.index("var calc23:u64 = 0")
         require(lines[at+1:at+4]==["if calc7 == 0","calc23 = 1","end"] and
@@ -59,12 +69,12 @@ def wire(tag,lines):
         if tag==12:
             repay(section(lines,239,245),170,173,(241,244),(237,172))
             # Project the paired writes in both nested conditionals.
-            pairs = [(s,lines[k+1]) for k,s in enumerate(lines)
+            pairs = [(lines[k-1],s,lines[k+1]) for k,s in enumerate(lines)
                      if s.startswith(("calc282 = ","calc299 = "))]
-            require(pairs==[("calc299 = calc170","calc300 = calc173"),
-                            ("calc282 = calc170","calc283 = calc173"),
-                            ("calc282 = calc241","calc283 = calc244"),
-                            ("calc299 = calc282","calc300 = calc283")],"close repayment joins")
+            require(pairs==[("calc298 = calc172","calc299 = calc170","calc300 = calc173"),
+                            ("calc281 = calc172","calc282 = calc170","calc283 = calc173"),
+                            ("calc281 = calc243","calc282 = calc241","calc283 = calc244"),
+                            ("calc298 = calc281","calc299 = calc282","calc300 = calc283")],"close repayment joins")
     else:
         at = lines.index("var calc4:u64 = 0")
         require(lines[at-2:at+4]==["let calc2:u64 = r17 / 4294967296",
@@ -118,6 +128,15 @@ def visit(project,tag,raw):
     label = "Never.LendsOnlyUpToTheLimit "+str(tag)
     prove(label+" visit",dom,z.And(p[base]==least(a+b,MAX),
         p[i]+p[j]==a+b,z.Implies(p[j]>b,p[j]<=cap)))
+    from current_trading import observe
+    paid = p[150 if tag in (10,12) else 198]
+    sane = z.And(dom,claim<=total,live<=1,z.Or(pool==0,b==0))
+    prove("Positions.Lending payout "+str(tag),sane,z.And(
+        z.Or(p[j-1]==0,p[j]==0),z.Implies(z.And(cap==0,b==0),p[j]==0),
+        z.Implies(live==0,p[j]==b)))
+    lending = observe(project,"sane_lending",2,dict(paid=paid,ceiling=cap),
+                      dict(pool=pool,lent=b),dict(pool=p[j-1],lent=p[j]),sane,
+                      "Sane payment before new advances "+str(tag))
     from current_backed import payment
     backed = payment(project,tag,p,dom,pool,a,b,cap,total,claim)
     # Compose any repayments on either side of this section. They
@@ -138,7 +157,7 @@ def visit(project,tag,raw):
              "repaid":z.If(old_lent>lent,old_lent-lent,0)},
             {"balances.cash":cash,"balances.lent":lent},None,total,
             "Headline.CrossMarginBufferFallsOnlyByItsKey "+str(tag))
-    return backed, cross, observations(project,"lending_limit",3,
+    return lending, backed, cross, observations(project,"lending_limit",3,
             {"balances.key":key,"balances.cash":old_cash,"balances.lent":old_lent,
              "ceiling":cap,"increase":lent-old_lent},
             {"balances.cash":cash,"balances.lent":lent},None,active,label)
@@ -172,6 +191,13 @@ def verify(project,history):
     writers = {int(k) for k,row in selectors.items()
                if any(lo<392 and hi>384 for _,lo,hi in row["market_write_ranges"])}
     require(writers=={2,10,11,12,15,16,23},"loan writer set")
+    for lo,hi,expected in ((360,368,writers|{17}),(408,424,{2,16})):
+        affected = {int(k) for k,row in selectors.items()
+                    if any(a<hi and b>lo for _,a,b in row["market_write_ranges"])}
+        require(affected==expected,"Lending writer "+str((lo,affected)))
+    # Resolution clears the loan and fixes the bounded payout fraction
+    # checked in current_covered. Claim runs only after resolution.
+    # Initialization zeroes all four words in the 16-word segment.
     from current_backed import verify as gain_history
     backed = gain_history(project,history)
     contracts = []
@@ -183,7 +209,8 @@ def verify(project,history):
                 build["bindings"][k]["source"]==selectors[k]["source_sha256"],
                 "loan source "+k)
         if tag==2:
-            require(b"market.magic == 0" in raw,"creation only")
+            require(b"market.magic == 0" in raw and b"for word in 0..16" in raw and
+                    b"store64(market.empty, word * 8, 0)" in raw,"creation only")
         elif tag==16:
             require([s.strip() for s in raw.splitlines() if s.strip().startswith(
                 b"market.fronted = ")]==[b"market.fronted = 0"],"loan reset")
@@ -193,7 +220,7 @@ def verify(project,history):
             contracts.extend(visit(project,tag,raw))
     return dict(scope=__doc__+"\n"+backed["scope"],gain_history=backed,
                 targets=["Never.LendsOnlyUpToTheLimit","Headline.CrossMarginBufferFallsOnlyByItsKey",
-                         backed["target"]],
+                         "Headline.KeepsSane","Headline.StaysSane",backed["target"]],
                 writers=sorted(writers),contracts=contracts,
                 assumptions=["Successful ordered non-aliasing market visits and stable identities",
                              "Valid prior markets have nonzero magic, matcher preserves markets",

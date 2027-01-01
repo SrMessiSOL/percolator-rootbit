@@ -1,0 +1,20 @@
+# TakeoverText.Works and OnlyIf. No unpaid gains. Uncut 10000.
+# At locks 0, 50 and 100, enough exceeds the entire position.
+# Also cover the full-lock refusal from PromisesNV.
+program offer_witness_takeover
+input age:u64
+account balances mut owned taker:u64 loser_lock:u64
+ensures balances.taker >= 1000
+ensures balances.loser_lock <= old(balances.loser_lock)
+require age <= 10
+require balances.loser_lock < 1000
+let charged:u64 = 10000 * 100 / 10000
+var fee:u64 = charged
+if balances.loser_lock < charged
+    fee = balances.loser_lock
+end
+let total:u64 = balances.taker + fee
+require total >= 2000
+balances.taker = total - 1000
+balances.loser_lock = balances.loser_lock - fee
+accept
