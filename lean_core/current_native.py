@@ -15,6 +15,47 @@ from rb.bounded_paths import execute
 from port_cli import require
 
 
+def cover(project,tag,t,info):
+    """Partition every instantiated guard of the typed execution.
+
+    The wide division and other arithmetic rules below are about definedness.
+    Economic preconditions are checked independently by the audit projections.
+    """
+    from collections import Counter
+    row = json.loads((project/"current-offer_call.json").read_bytes())["selectors"][str(tag)]
+    cert = row["composition"]
+    require(row["source_sha256"]==info["binding"]["source"] and row["composed_source_guards"]
+            and cert["guards"]==len(cert["ordered_guards"]),"unbound control certificate")
+    by_site = {(e.line,e.loops):e for e in t.events if e.op=="require"}
+    require(set(cert["ordered_guards"])=={str(k[0]) for k in by_site},"missing source predicates")
+    covered = {i for start,stop in info["memory"]["condition_ranges"] for i in range(start,stop)}
+    limits = info["memory"]["before_fill"]
+    require(limits==dict(weight=16**7,touched0=16**7-1,touched1=16**7-1),"cursor invariant")
+    arithmetic = set(info["arithmetic"]["lines"])
+    invocation = {e.line for e in t.events if e.op=="invoke"}
+    counts = Counter()
+    for i,(kind,site,pred) in enumerate(zip(t.guard_kinds,t.guard_sites,t.conditions,strict=True)):
+        line,loops = site
+        if i<t.setup:
+            require(kind=="setup" and not line,"unexpected prior condition")
+        elif kind=="require":
+            e = by_site.pop(site)
+            bound = e.value if z.is_true(e.path) else z.Implies(e.path,e.value)
+            require(z.eq(bound,pred),"detached predicate")
+        elif kind in ("read","write"):
+            require(i in covered,("unproved byte range",tag,line,loops))
+        elif kind=="arithmetic":
+            require(line in arithmetic or line in invocation,("unproved integer site",tag,line,loops))
+        else:
+            require(kind=="cpi" and tag==23 and line in invocation,"unmodeled guard "+kind)
+        counts[kind] += 1
+    require(not by_site and counts["setup"]==t.setup and counts["cpi"]==(6 if tag==23 else 0),
+            "guard coverage")
+    print("Guard partition",tag,dict(counts),flush=True)
+    return dict(instances=dict(counts),explicit_sites=cert["guards"],
+                control_sha256=cert["certificate_sha256"])
+
+
 def handler(tag,project,meta,inventory):
     row = inventory["selectors"][str(tag)]
     binding = meta["bindings"][str(tag)]
@@ -65,6 +106,11 @@ def handler(tag,project,meta,inventory):
     for label,module in (("memory",current_offer_bounds),("arithmetic",current_arithmetic)):
         try:
             info[label] = module.verify(tag,t,source)
+        except Exception as e:
+            errors.append(e)
+    if "arithmetic" in info and "memory" in info:
+        try:
+            info["partition"] = cover(project,tag,t,info)
         except Exception as e:
             errors.append(e)
     info["examples"] = []

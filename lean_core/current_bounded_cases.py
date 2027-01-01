@@ -67,6 +67,11 @@ def unroll(tag,t,reduce=False):
         subs.extend([(call["status"],code),(call["reported"],reported),
                      (t.env["context.lamports"],rent),(t.env["context.size"],z.IntVal(144)),
                      (t.env["context.owner"],owner),(t.memory["context"],reply)])
+        # Apply the store/load identity proved by current_offer_state.memory
+        # to the exact eight bytes of the returned number.
+        require(z.eq(t.env["context.nonce"],read_bytes(t.memory["context"],z.IntVal(-136),8)),
+                "reply nonce offset")
+        subs.append((t.env["context.nonce"],returned))
     scalars = {"@wire_length":size,"@clock":400 if reduce else 100,"@count":n,"@program":42}
     for idx,(role,account) in enumerate(t.roles.items()):
         src = "book"+str(int(role[7:-1])+1) if role.startswith("market[") else role
@@ -83,6 +88,14 @@ def unroll(tag,t,reduce=False):
                 raw = raw.arg(0)
             rows = [(i-136,8,state[role,i]) for i in range(136,904,8)] if role in portfolios else []
             subs.append((raw,data(rows)))
+            if role in portfolios:
+                # Read the exact entry word before any byte update. The
+                # remaining prefix fields occupy disjoint ranges.
+                require(t.layout[role]["cash"]==(104,"u64") and t.prefix[role]==136,
+                        "cash offset")
+                word = read_bytes(t.entry_memory[role],z.IntVal(104)-136,8)
+                cash = scalars[role+".cash"]
+                subs.append((word,z.IntVal(cash) if type(cash)==int else cash))
     for key,x in t.initial.items():
         if key=="tag":
             continue
@@ -109,8 +122,13 @@ def unroll(tag,t,reduce=False):
     effect = z.simplify(z.substitute(z.And(*after),*subs))
     # Store/Select and K must use array theory even when simplification
     # leaves a single symbolic byte address in a branch.
-    accept = z.simplify(accept,blast_select_store=True)
-    effect = z.simplify(effect,blast_select_store=True)
+    def reduce_arrays(term):
+        opts = {"blast_select_store":True,"expand_select_store":True,"expand_select_ite":True}
+        params = z.Tactic("simplify").param_descrs()
+        names = {params.get_name(i) for i in range(params.size())}
+        return z.simplify(term,**{k:v for k,v in opts.items() if k in names})
+    accept = reduce_arrays(accept)
+    effect = reduce_arrays(effect)
     prove(label+" admission on witness family",domain,accept==possible,"QF_AUFLIA")
     prove(label+" both complete tables and markets",z.And(domain,possible),effect,"QF_AUFLIA")
     return label

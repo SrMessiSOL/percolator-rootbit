@@ -19,6 +19,8 @@ from backing_invariants import require, MAX
 
 @lru_cache(None)
 def variables(node):
+    if isinstance(node,ast.Call) and node.func.id in ("u64","u128"):
+        return variables(node.args[0])
     if isinstance(node,ast.Attribute):
         return {ast.unparse(node)}
     if isinstance(node,ast.Name):
@@ -153,6 +155,8 @@ class Bounds:
             return
         k = field(c.left)
         y = c.comparators[0]
+        if isinstance(y,ast.Call) and y.func.id in ("u64","u128") and isinstance(y.args[0],ast.Constant):
+            y = y.args[0]
         if isinstance(y,ast.Constant):
             a = b = y.value
         elif isinstance(y,(ast.Name,ast.Attribute)):
@@ -198,7 +202,11 @@ class Bounds:
                 for i in range(self.limit if stop else limit):
                     local = dict(env)
                     local[idx] = i,i,MAX
+                    if stop:
+                        local.update((k,v) for k,v in self.entry.items() if k.startswith("market."))
                     dirty = self.block(body,local,guards)
+                    if stop:
+                        dirty = {k for k in dirty if not k.startswith("market.")}
                     for k in dirty:
                         env[k] = hull(env[k],local[k]) if stop else local[k]
                     guards = [(c,b) for c,b in guards if not (variables(c)&dirty)]

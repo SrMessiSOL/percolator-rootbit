@@ -15,7 +15,7 @@ and regression controls. The reference for current behavior is always be20f92.
 | Input | Identity |
 |---|---|
 | [Core program, audit and examples](https://github.com/aeyakovenko/percolator-lean/tree/be20f92b596b5ed8779714cc9aa4f4eb62838234) | `be20f92b596b5ed8779714cc9aa4f4eb62838234` |
-| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/5f36905c1d73f0e8f4de95160a5c8c77516b5a53) | `5f36905c1d73f0e8f4de95160a5c8c77516b5a53` |
+| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/9522e0781ffeea7a57062e217287f684d74baaf6) | `9522e0781ffeea7a57062e217287f684d74baaf6` |
 | Lean 4.36.0, lean-svm | `7f545795dafe1424c436162726da5c09634775c0` |
 | Lean Core from the upstream manifest, SHA-256 | `1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca` |
 | Rootbit Core, SHA-256 | `2c58ea740002116d91e34e57f17c52fb7e25d2eaeaa775974c60fc9397b6a6dc` |
@@ -148,12 +148,29 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   sources through the typed verifier. Their IR digests must match the linked
   handlers. [State checks](current_offer_state.py) follow the same operands,
   carries and byte arrays through both visits and the final header writes.
-  The proofs use the stated scalar cuts and the decoded account model.
+  [Cursor and byte proofs](current_offer_bounds.py) use the ordered positive
+  requests in both visits. [Checked arithmetic](current_arithmetic.py) uses
+  unsigned interval bounds and SMT implications on the dominating conditions.
+  The report in `bounded.json` separates account setup, explicit predicates,
+  memory, arithmetic and owner-call conditions. Each predicate in the
+  [control certificate](offer_call_execution.py) must occur in that execution.
+  [Witness families](current_bounded_cases.py) substitute entry states directly
+  in the transition and compare both resulting tables and the market fields.
+  Quantification over balances or replies in an example leaves its position
+  and order shapes fixed. General sufficient conditions still depend on the
+  economic projections at scalar cuts.
 * [History constructors](current_sane_history.py) check the local and external
   cases of Sane and the three NoRug tallies under the stated entry relations.
   [Exit witnesses](current_exit_history.py) construct decoded instructions and
   prove the prefix steps over arbitrary lists with repeated recipients.
+  [Row composition](current_sane_link.py) checks the eight position writers,
+  including unique visits and attributed margins. [Exit composition](current_exit_link.py)
+  connects the loss walk to remaining locks and common payout destinations.
   These checks use the accounting, lookup and primitive premises in each report.
+  An arbitrary list prefix represents an induction step over decoded records.
+  Transport from every reachable Core history still needs the entry relation
+  for all those projections on one state. No proof credit follows from a link
+  in the audit inventory, the traces alone or the signed replay.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

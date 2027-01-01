@@ -151,7 +151,7 @@ class Bounds(Edges):
             self.invoke = self.calls[0]
             size = t.env["context.size"]
             self.reply_size = next(i for i in self.sites[self.invoke.line,()]
-                if contains(t.conditions[i],size>=Z(144)))
+                if contains(t.conditions[i],size>=t.prefix['context']))
 
     def count(self):
         # Every active market visits the first scan exactly once. The

@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/rootbit
-          ref: 5f36905c1d73f0e8f4de95160a5c8c77516b5a53
+          ref: 9522e0781ffeea7a57062e217287f684d74baaf6
           path: rootbit
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -72,7 +72,9 @@ jobs:
       - name: Check bounded IR paths and counterexamples
         if: success() || failure()
         working-directory: rootbit
-        run: python -m unittest discover -s tests -p test_bounded.py -v
+        run: |
+          python -m unittest discover -s tests -p test_bounded.py -v
+          python -m unittest discover -s tests -p test_tail_ir.py -v
       - name: Verify the typed Core transitions
         if: success() || failure()
         run: python -I port/lean_core/current_native.py "$RUNNER_TEMP/project"
