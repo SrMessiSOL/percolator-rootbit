@@ -109,9 +109,10 @@ output check remains conditional on success.
 | 6, 8, 24 | Payment setup, deferred write permissions and the external SPL response. |
 | 7 | Fixed account checks, ALL and payment capacity, composed with [the guard for each position](withdraw_position.root). Lookup and wide arithmetic use the source contracts. |
 | 9, 21, 25 | Decoded guard and funded transfer. The backing terms use the checked quotient operands. |
+| 13 | The selected row after first-match lookup. The source separately checks missing and duplicate IDs. |
 | 16, 17 | Resolution and the selected claim. The source model handles the wide payoff and row erasure. |
 
-The remaining selectors 4, 10, 11, 12, 13, 15 and 23 have individual
+The remaining selectors 4, 10, 11, 12, 15 and 23 have individual
 effect or prefix checks. This index gives no credit for a complete
 admission proof on those paths.
 

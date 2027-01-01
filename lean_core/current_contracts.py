@@ -21,7 +21,7 @@ TARGETS = {
     6: PAY_IN, 7: ("Exit", "AlwaysCanClose"), 8: PAY_IN, 9: PAY_OUT,
     10: ("Portfolio", "LocksAreSeparate"),
     11: ("TradeOp11", "OnlyIf", "WhatItDoes"),
-    12: ("Portfolio", "MarketMoney"), 13: ("ClearPosition", "MyMoneyIsFree"),
+    12: ("Portfolio", "MarketMoney"), 13: ("ClearPosition", "MyMoneyIsFree", "OnlyIf", "ItWorks"),
     14: ("Cranks", "WindDown.Effect"), 15: ("Takeover", "OnlyIf", "OnlyTheseAccounts"),
     16: ("Resolve", "ResolveCall.Effect"), 17: ("Resolve", "ClaimCall.Effect"),
     19: ("OwnerOps", "ClosePfl.Effect"), 21: PAY_OUT, 22: ("OwnerOps", "Matcher.Effect"),
@@ -224,7 +224,7 @@ def collect(project, lean):
     require(internal==current_vault.INTERNAL,"missing internal transfer proof")
     admission = sorted(int(k) for k,v in index.items()
                        if any(p["admission_checked"] for p in v["projections"]))
-    require(admission==[0,2,5,6,7,8,9,14,16,17,19,21,22,24,25,26,27] and
+    require(admission==[0,2,5,6,7,8,9,13,14,16,17,19,21,22,24,25,26,27] and
             {p["contract"] for p in index["7"]["projections"] if p["admission_checked"]}==
             {"withdraw_margin.root","withdraw_position.root"},"missing bidirectional admission")
     print("Rootbit modeled admission",admission)

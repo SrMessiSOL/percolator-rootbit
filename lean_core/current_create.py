@@ -157,7 +157,7 @@ def verify(project: Path):
     args = {"tag":p.ix[0,1], "count":clipped(count), "size":clipped(length), "program_key":pid,
             "mint":p.meta["mint"]["key"], "oracle":p.meta["oracle"]["key"],
             "quote":p.before["dex",8,32], "market_sign":z.If(p.meta["market"]["sign"],1,0),
-            "square":clipped(x), "fee_times_swing":clipped(y),
+            "square":clipped(x), "adjustment":clipped((x+9999)/10000), "fee_times_swing":clipped(y),
             "cap":(p.ix[65,8]/2**32)%65536, "zero_key":z.IntVal(0),
             "reward":p.ix[81,32], "insurer":p.ix[113,32], "rent_key":p.ix[177,32],
             "buffer":p.ix[209,8]}

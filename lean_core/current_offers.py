@@ -34,10 +34,23 @@ def clear(project, source):
         return {**{"balances."+k: data["portfolio", at, 8] for k, at in fields.items()},
                 **{"balances."+k: leg[at] for k, at in selected.items()}}
 
+    # Account keys are little-endian in the selected row. Keep the
+    # quotient cut used by the source proof for the contracts held.
+    market = p.before
+    args = {"tag":p.ix[0,1],"market_rent":p.meta["market"]["lamports"],
+            "portfolio_rent":p.meta["portfolio"]["lamports"],"portfolio_size":p.length,
+            "portfolio_marker":market["portfolio",0,4],"market_marker":market["market",0,4],
+            "status":market["market",4,1],"side":p.side,"entry_index":p.original[56],
+            "market_key":p.meta["market"]["key"],"cut":p.quotient,
+            "selected_key":sum(p.original[16+8*i]*2**(64*i) for i in range(4))}
+    for i,name in enumerate(("long_index","short_index","long_oi","short_oi",
+                             "long_raw","short_raw","legs")):
+        args[name] = market["market",304+8*i,8]
     return observations(project, "clear_lock", 9,
-        {"balances.key": p.meta["portfolio"]["key"], "released": p.original[88],
+        {**args,"balances.key": p.meta["portfolio"]["key"], "released": p.original[88],
          **values(p.before, p.original)}, values(p.after, p.row), None,
-        z.And(conditions["domain"], p.ok), "ClearPosition.MyMoneyIsFree")
+        z.And(conditions["domain"], p.ok), "ClearPosition.MyMoneyIsFree",
+        admission=(conditions["domain"],p.ok))
 
 
 def ordered(project, tag, lines):

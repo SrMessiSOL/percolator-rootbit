@@ -1,7 +1,7 @@
 # Audit.CreateMarket.ExactlyAsAsked and NothingElseChanges.
 # Use the old DEX counter when the market is created, then advance it once.
 program market_number
-input slot:u64 tag:u8 dex_rent:u64 market_rent:u64 dex_marker:u64 market_marker:u64 mint:pubkey quote:pubkey oracle:pubkey count:u64 size:u64 program_key:pubkey dex_owner:pubkey market_owner:pubkey dex_size:u64 market_size:u64 dex_write:u8 market_write:u8 market_sign:u8 im:u64 mm:u64 liq:u64 fee:u64 move:u64 interest:u64 age:u64 minimum:u64 funding:u64 front:u64 buffer:u64 reward:pubkey insurer:pubkey rent_key:pubkey zero_key:pubkey cap:u64 square:u64 fee_times_swing:u64
+input slot:u64 tag:u8 dex_rent:u64 market_rent:u64 dex_marker:u64 market_marker:u64 mint:pubkey quote:pubkey oracle:pubkey count:u64 size:u64 program_key:pubkey dex_owner:pubkey market_owner:pubkey dex_size:u64 market_size:u64 dex_write:u8 market_write:u8 market_sign:u8 im:u64 mm:u64 liq:u64 fee:u64 move:u64 interest:u64 age:u64 minimum:u64 funding:u64 front:u64 buffer:u64 reward:pubkey insurer:pubkey rent_key:pubkey zero_key:pubkey cap:u64 square:u64 adjustment:u64 fee_times_swing:u64
 account balances mut owned next_market:u64 market_id:u64 last_slot:u64 status:u8
 account market signer
 
@@ -40,8 +40,14 @@ require liq <= mm
 # These two checked products come from the same source terms as in Works.
 require square <= 27000000
 require fee_times_swing <= 102000000
-let swing:u64 = 5 * move + (square + 9999) / 10000
-require swing + liq + (fee_times_swing + 9999) / 10000 <= mm
+# Characterize the unique ceiling by its interval, including square = 0.
+require adjustment <= 2700
+require square <= adjustment * 10000
+require adjustment * 10000 <= square + 9999
+let swing:u64 = 5 * move + adjustment
+require swing + liq <= mm
+prove safe(mm - swing) == 1
+require fee_times_swing <= (mm - swing - liq) * 10000
 require age >= 1
 require age <= 1512000
 require minimum > 0

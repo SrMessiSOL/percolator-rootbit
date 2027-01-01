@@ -11,7 +11,9 @@
     "Resolve.ClaimCall.Works"
   ],
   "clear_lock.root": [
-    "ClearPosition.ClosesOnePosition"
+    "ClearPosition.ClosesOnePosition",
+    "ClearPosition.OnlyIf",
+    "ClearPosition.ItWorks"
   ],
   "close_emptied_rent.root": [
     "CloseEmptiedText.Effect",
