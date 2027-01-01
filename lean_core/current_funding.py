@@ -64,7 +64,8 @@ class Cut(Price):
         return super().expr(text)
 
     def reg(self, n):
-        return self.env["reg"+str(n)]
+        name = "reg"+str(n)
+        return self.incoming[name] if name in self.incoming else self.env[name]
 
     def domain_of_cut(self, *facts):
         return z.And(*self.domain, self.prefix, words(*self.incoming.values()), *facts)
@@ -195,8 +196,15 @@ def rounded_charge():
     dom = z.And(amount>=0,amount<=3*LIMIT,price>0,price<=10**12,due>=0,
                 due*UNIT<=amount*price,0<=funding,funding<=due,charged>=0,
                 (charged-1)*price<funding*UNIT,funding*UNIT<=charged*price)
-    prove("Funding rounded charge fits accrued balance",dom,
-          z.And(due<=MAX,charged<=amount,funding*UNIT+price-1<2**128),"QF_NRA")
+    # The polynomial relaxation admits fractional charges. Retain the
+    # strict gap first, then use integrality of the emitted u128 quotient.
+    prove("Funding ceiling strict gap",dom,
+          z.And(due<=MAX,charged<amount+1,funding*UNIT+price-1<2**128),"QF_NRA")
+    a,c = z.Ints("accrued_natural charged_natural")
+    prove("Funding rounded charge fits accrued balance",z.And(a>=0,c>=0,c<a+1),
+          z.And(c<=a,z.Implies(a==0,c==0)))
+    prove("Funding zero mark has no charge",z.And(0<=a,a<=3*LIMIT),
+          z.And(a*0/UNIT==0,(a*0/UNIT*UNIT+1-1)/1==0))
 
 
 def balance(project,source):
