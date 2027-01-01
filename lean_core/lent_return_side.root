@@ -1,0 +1,34 @@
+# Carry the fractional part of the shared index step from the prior remainder.
+program lent_return_side
+input units:u64 fraction:u64 wins:u8
+account balances mut owned residue:u64 carry:u64
+
+ensures balances.residue < units
+ensures balances.carry <= 1
+
+require units > 0
+require units <= 10000000000000000
+require fraction < units
+require wins <= 1
+if balances.residue >= units
+    balances.residue = units - 1
+end
+let start:u64 = balances.residue
+balances.carry = 0
+if wins == 1
+    balances.residue = start + fraction
+    if balances.residue >= units
+        balances.carry = 1
+        balances.residue = balances.residue - units
+    end
+    prove balances.residue + balances.carry * units <= old(balances.residue) + fraction
+else
+    if fraction <= start
+        balances.residue = start - fraction
+    else
+        balances.carry = 1
+        balances.residue = units - (fraction - start)
+    end
+    prove balances.residue + fraction <= old(balances.residue) + balances.carry * units
+end
+accept

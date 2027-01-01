@@ -1,0 +1,14 @@
+# One payment from a market pot. authorized is the signature check,
+# involved indicates a portfolio already holding this market.
+program market_outflow
+input debit:u64 authorized:u8 involved:u8
+account balances mut owned amount:u64
+ensures balances.amount + debit == old(balances.amount)
+require debit <= balances.amount
+if authorized == 0
+    if involved == 0
+        require debit == 0
+    end
+end
+balances.amount = balances.amount - debit
+accept

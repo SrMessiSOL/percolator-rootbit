@@ -204,10 +204,16 @@ def balanced():
     # This is the refresh induction step for the same market. No other
     # trader's index or entry changes. The next portfolio's positive
     # result therefore still fits below the remaining cap.
-    profit,loss,paid,p2,l2,o2 = z.Ints("new_gain loss paid p2 l2 o2")
+    # Net the old claim before splitting into positive and negative
+    # parts, exactly as proved on the emitted booking in first_round.
+    # Their difference alone would allow a spurious simultaneous debit
+    # and credit, violating headroom even when the net balance is right.
+    profit = maximum(0,prior+change)
+    loss = maximum(0,-prior-change)
+    paid,p2,l2,o2 = z.Ints("paid p2 l2 o2")
     terms = z.And(words(pool,lent,owed,prior,profit,loss,paid,p2,l2,o2),
         carry>=0,dues<=room,change>=-MAX,plus>=maximum(0,change),owed+plus<=MAX,
-        profit-loss==prior+change,o2+prior+paid==owed+profit,
+        o2+prior+paid==owed+profit,
         p2-l2==pool-lent+loss-paid)
     prove("EveryGain refresh keeps balance and remaining headroom",terms,z.And(
         dues-move<=DEN*(p2-l2-o2)-carry,

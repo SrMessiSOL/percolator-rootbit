@@ -141,11 +141,24 @@
   "internal_takeover.root": [
     "Never.RecordsFollowTheVault"
   ],
+  "keeper_orders_fill.root": [
+    "Percolator.Audit.Keepers.PaidMeansSameResult"
+  ],
+  "keeper_orders_step.root": [
+    "Percolator.Audit.Keepers.OrderExample",
+    "Percolator.Audit.Keepers.PaidMeansSameResult"
+  ],
   "leave_batch.root": [
     "Exit.EverybodyCanLeave"
   ],
   "lending_limit.root": [
     "Never.LendsOnlyUpToTheLimit"
+  ],
+  "lent_return_payment.root": [
+    "Headline.LentCrossMarginBufferComesBack"
+  ],
+  "lent_return_side.root": [
+    "Headline.LentCrossMarginBufferComesBack"
   ],
   "lock_floor.root": [
     "NoRugText.LockStays"
@@ -169,6 +182,9 @@
     "CreateMarket.NothingElseChanges",
     "CreateMarket.Works",
     "CreateMarket.MarginCoversFiveMoves"
+  ],
+  "market_outflow.root": [
+    "Headline.PaysOnlyItsOwn"
   ],
   "matcher_answer.root": [
     "TradeOp23.OnlyGoodAnswers",
@@ -498,6 +514,9 @@
   ],
   "unsigned_portfolio.root": [
     "Never.OnlyMeTakesOutAndNamesAMatcher"
+  ],
+  "untouched.root": [
+    "Headline.Untouched"
   ],
   "vault_record.root": [
     "Never.RecordsFollowTheVault"

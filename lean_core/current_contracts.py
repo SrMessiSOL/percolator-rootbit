@@ -160,6 +160,8 @@ def collect(project, lean):
     import current_settled_price, current_frames
     import current_pieces, current_gains_progress, current_thin
     import current_credit_witness
+    import current_lent_return, current_isolation
+    import current_orders
     import current_release, current_lock, current_walk_call, current_offer_call, current_headers
     import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
@@ -206,6 +208,9 @@ def collect(project, lean):
         (current_gains_progress,(project,history)),
         (current_thin,(project,history)),
         (current_credit_witness,(project,history)),
+        (current_lent_return,(project,history)),
+        (current_isolation,(project,history)),
+        (current_orders,(project,history)),
         (current_release,(project,history)), (current_headers,(project,history)),
         (current_leavers,(project,)), (current_tallied,(project,history,walk)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),

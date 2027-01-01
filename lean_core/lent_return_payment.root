@@ -1,0 +1,17 @@
+# Gains are paid from the realized pool first. Any advance replaces an
+# equal amount owed, so paying leaves the unscaled part of room unchanged.
+program lent_return_payment
+input paid:u64
+account balances mut owned pool:u64 lent:u64 owed:u64
+
+ensures balances.owed + paid == old(balances.owed)
+ensures balances.pool + old(balances.lent) + old(balances.owed) == old(balances.pool) + balances.lent + balances.owed
+
+balances.owed = balances.owed - paid
+if paid <= balances.pool
+    balances.pool = balances.pool - paid
+else
+    balances.lent = balances.lent + (paid - balances.pool)
+    balances.pool = 0
+end
+accept

@@ -102,6 +102,18 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   three-market trade with a symbolic division of unpaid gains and
   proportional lock floors on the successive takeover cases above.
   The latter cases have no newly booked loss.
+* [Loan repayment](current_lent_return.py) checks the arithmetic of
+  the balance invariant under index updates and settlements. The return
+  of the advance uses the stated complete support, rounding and loss
+  hypotheses. [Uninvolved accounts](current_isolation.py) checks walks
+  with no matching keys, owner and matcher requirements, authorized
+  pot payments and fills on two previously absent rows, alongside
+  the existing frame and money reports.
+* [Keeper order](current_orders.py) follows the two upstream refresh
+  sequences on decoded records. It compares their final accounts and
+  checks the deferred first payment. The general arithmetic argument
+  assumes the participant sets, RoomForGains, refresh semantics, stable
+  account frame and both paid endpoints.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.
