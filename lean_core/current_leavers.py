@@ -12,7 +12,7 @@ import json
 import z3 as z
 
 from backing_invariants import MAX, prove, require, words
-from current_exit import bound
+from current_exit import bound, sums_exact, zero_balances
 from current_withdraw import instantiate
 from rootbit_observations import observations
 from source_lookup import FLAG, parse
@@ -67,9 +67,10 @@ def verify(project):
         w.before["portfolio",40,32]==w.meta["owner"]["key"],
         w.before["dex",8,32]==w.meta["mint"]["key"],
         w.before["dex",40,32]==w.meta["vault"]["key"],
-        *(w.before["portfolio",i,8]==0 for i in (112,120,128)),
+        sums_exact(w),
         free>0, words(vault,received), tail>=same, same>=0,
         vault>=free+tail, received+free+same<=MAX)
+    prove("Exit NoOpenPosition implies zero sums",domain,zero_balances(w))
     require(w.written=={cap,FLAG},"leave writes outside the header")
     effect = z.And(w.ok,*oks,*w.effects.values(),w.qty==free,
                    w.after[cap]+w.after[locked]==0,w.after[FLAG]==0,
@@ -77,7 +78,7 @@ def verify(project):
     prove("Exit asking ALL leaves positions unchanged",domain,effect)
     first = w.before["portfolio",136,8]
     prove("Exit flat leg and repeat recipient",z.And(domain,first%256==1,
-          first/256%256==0,same>0),effect)
+          first/256%256==0,w.before["portfolio",136+64,8]>0,same>0),effect)
     spec = observations(project,"leave_batch",8,
         {"amount":w.ix[1,8],"tail_due":tail,"same_due":same,
          "balances.key":w.meta["portfolio"]["key"],"authority.key":w.meta["owner"]["key"],

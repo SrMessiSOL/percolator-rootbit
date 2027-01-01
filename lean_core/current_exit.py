@@ -1,8 +1,9 @@
 """Connect the generated Core 7 and 19 to the Rootbit balance contract.
 
 This is the local step of Exit.AlwaysCanClose, on typed observations after
-a valid load. The no-position and zero-margin facts, the portfolio and DEX
-records, and vault coverage are premises from the reachable-chain argument.
+a valid load. The empty list of positions, SumsExact, the portfolio and
+DEX records and vault coverage are premises. The three zero balances are
+derived from the eight rows read by the withdrawal.
 TokenInOrder, CanReceive, OnlyItSigns, the two capacity bounds, correct
 clock reads and the semantics of the transfer and close primitives are
 assumed. This does not prove those history facts or the ABI loader.
@@ -29,7 +30,31 @@ def bound(project, meta, rows, tag, name, entry, linked):
     return data.decode("ascii"), digest
 
 
+def sums_exact(w):
+    # Accounts.sumOf ignores inactive rows. SumsExact also constrains
+    # their stored fields, and those of occupied positions of side FLAT.
+    from current_headers import COLUMNS
+    rows = range(136,904,96)
+    field = lambda at: w.before["portfolio",at,8]
+    facts = []
+    for at,offset,_ in COLUMNS:
+        values = []
+        for base in rows:
+            occupied = field(base)%256!=0
+            flat = field(base)/256%256==0
+            value = field(base+offset)
+            facts.append(z.Implies(z.Or(z.Not(occupied),flat),value==0))
+            values.append(z.If(occupied,value,0))
+        facts.append(field(at)==z.Sum(values))
+    return z.And(*facts)
+
+
+def zero_balances(w):
+    return z.And(*(w.before["portfolio",at,8]==0 for at in (112,120,128)))
+
+
 def verify(project):
+    from current_withdraw import instantiate
     from rb.language import address
     from rootbit_observations import observations
     from source_payout import SPL
@@ -43,6 +68,7 @@ def verify(project):
     close, csha = bound(project, meta, rows, "19", "close_portfolio.root",
                          "ClosePortfolio.closePortfolioEntry", True)
     w, leg = parse(withdrawal, current=True, withdraw_all=True)
+    domains,oks,_,active,_,_ = zip(*(instantiate(w,leg,i) for i in range(8)))
     c = Close(close)
     require(c.roles == [("portfolio", ("mut", "owned"), 904), ("beneficiary", ("signer", "mut"), 0)]
             and c.size == 1 and not c.written and not c.public
@@ -62,7 +88,7 @@ def verify(project):
     free = w.before["portfolio", 104, 8]
     # The signed instructions fix the sentinel and account keys. In
     # particular no equality fixes free to a balance observed at signing.
-    domain = z.And(*w.domain, w.signed, w.ix[0,1] == 7, w.ix[1,8] == MAX,
+    domain = z.And(*w.domain, *domains, w.signed, w.ix[0,1] == 7, w.ix[1,8] == MAX,
         *(w.meta[k]["key"] != int.from_bytes(address(SPL), "little") for k in w.meta),
         *(w.meta[k]["lamports"] > 0 for k in ("dex", "portfolio", "destination", "vault")),
         w.before["dex",0,4] == int.from_bytes(b"PDEX", "little"),
@@ -72,9 +98,12 @@ def verify(project):
         w.before["dex",8,32] == w.meta["mint"]["key"],
         w.before["dex",40,32] == w.meta["vault"]["key"],
         *(first(i) == 0 for i in slots),
-        *(w.before["portfolio",i,8] == 0 for i in (112,120,128)),
+        sums_exact(w),
         fits(vault,8), fits(received,8), vault >= free, received+free <= MAX,
         owner["lamports"] + rent <= MAX)
+
+    prove("Exit empty list implies no open position and zero sums", domain,
+          z.And(z.Not(z.Or(*active)),zero_balances(w),*oks))
 
     # Substitution is simultaneous. In particular c.capital sees w.after,
     # never a fresh empty record or the original capital.
@@ -89,7 +118,7 @@ def verify(project):
     closes = after_debit(z.And(*c.domain, c.ok))
     refund = after_debit(c.credit_after)
     debit = w.after["portfolio",104,8]
-    succeeds = z.And(w.ok, w.effects["PaysOut"], w.effects["frame"], w.qty == free,
+    succeeds = z.And(w.ok, *oks, w.effects["PaysOut"], w.effects["frame"], w.qty == free,
                      fits(vault-w.qty,8), fits(received+w.qty,8), closes)
     prove("Exit ALL followed by owner close", domain, succeeds)
 

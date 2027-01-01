@@ -44,11 +44,19 @@ def price(project,p,name,offset):
                  r(132)<=RAW,0<=num,num<=MAX**2,0<=whole,whole<=MAX**2,
                  words(q,f),f<u,q<=r(132))
     idx,credit = move(k,rem,u,q,f,win)
-    prove("Lent.price_owes operands "+name,z.And(base,p.links[name],p.gates[name]),z.And(
+    # Separate the low-word remainder identity from the two index
+    # directions. Both directions use the same verified operands.
+    accepted = z.And(base,p.links[name],p.gates[name])
+    args = z.And(
           p.operands[name+"_num"][0]==z.If(raw==0,1,oi),
           p.operands[name+"_num"][1]==r(132),p.operands[name+"_q"][1]==u,
           p.operands[name+"_whole"][0]==q,p.operands[name+"_whole"][1]==u,
-          index==idx,res==credit,words(index,res)))
+          r(146 if name=="long" else 183)==q,r(149 if name=="long" else 186)==f)
+    prove("Lent.price_owes operands "+name,accepted,args)
+    for direction in (True,False):
+        prove("Lent.price_owes stores "+name+" "+str(direction),
+              z.And(accepted,args,win==direction),
+              z.And(index==idx,res==credit,words(index,res)))
     carry = z.If(win,index-k,k-index)-q
     domain = z.And(base,index==idx,res==credit,words(index,res))
     # Remove the q whole units, so the remaining change is only a
