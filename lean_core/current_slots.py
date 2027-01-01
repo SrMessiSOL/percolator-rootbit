@@ -44,9 +44,16 @@ def lookup():
     # The key stores use the four words of precisely this account.
     limbs = z.IntVector("key_limb",4)
     packed = sum(x*2**(64*i) for i,x in enumerate(limbs))
-    prove("Sane pubkey reassembly",words(*limbs),
-          z.And(0<=packed,packed<2**256,
-                *(packed/2**(64*i)%2**64==x for i,x in enumerate(limbs))))
+    prove("Sane pubkey in range",words(*limbs),z.And(0<=packed,packed<2**256))
+    # Exhibit the Euclidean quotient and remainder instead of asking
+    # the solver to eliminate nested divisions by powers of 2.
+    for i,x in enumerate(limbs):
+        low = sum(y*2**(64*j) for j,y in enumerate(list(limbs)[:i]))
+        high = sum(y*2**(64*j) for j,y in enumerate(list(limbs)[i+1:]))
+        q = high*2**64+x
+        prove("Sane pubkey reassembly "+str(i),words(*limbs),
+              z.And(packed==q*2**(64*i)+low,0<=low,low<2**(64*i),
+                    high>=0,q-high*2**64==x,0<=x,x<2**64))
     return (dict(market_id=market,other_id=sibling,erased=erased),
             dict(number=number,used=active),
             dict(number=z.If(erased==1,0,market),used=1-erased),domain)

@@ -323,6 +323,15 @@
   "one_price.root": [
     "Percolator.Audit.Keepers.OnePriceInASlot"
   ],
+  "only_changes.root": [
+    "InitDex.NothingElseChanges",
+    "PayIn.NothingElseChanges",
+    "PotPayout.NothingElseChanges",
+    "Withdraw.NothingElseChanges",
+    "PortfolioText.OnlyTheseAccounts",
+    "PortfolioText.HeaderStays",
+    "TakeoverText.OnlyTheseAccounts"
+  ],
   "open_portfolio.root": [
     "Cranks.NewPfl.Effect",
     "Cranks.NewPfl.Works"
@@ -382,6 +391,16 @@
   "sane_slot.root": [
     "Headline.KeepsSane",
     "Headline.StaysSane"
+  ],
+  "settled_price_booking.root": [
+    "Headline.SettledInTimeLosesInFull"
+  ],
+  "settled_price_side.root": [
+    "Headline.SettledInTimeLosesInFull"
+  ],
+  "starts_locked.root": [
+    "InitDex.VaultIsLocked",
+    "InitDex.StartsBacked"
   ],
   "takeover_amount.root": [
     "TakeoverText.TakesWhatIsNeeded",

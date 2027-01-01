@@ -78,6 +78,15 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   of shortfalls on a keeper's prefix. They require the documented
   market, coverage, price, lock and continuity hypotheses. The windows
   check arithmetic boundaries, not execution of an entire price history.
+* [Timely settlement](current_settled_price.py) bounds index losses on
+  both sides and checks their rounding on 10 and 12 under the upstream
+  update budget and the indicated transition premises.
+* [Account effects](current_frames.py) checks the account write sets of
+  0, 6 through 10, 12, 15, 21, 24 and 25 against typed Rootbit effects
+  and the modeled Token and System operations. The low bits of the
+  takeover counter must indicate exactly one nonzero request. A fresh
+  vault has itself as token authority and no delegate. The empty coverage
+  argument assumes no earlier market or portfolio of this DEX.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.
