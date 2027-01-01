@@ -15,7 +15,7 @@ and regression controls. The reference for current behavior is always be20f92.
 | Input | Identity |
 |---|---|
 | [Core program, audit and examples](https://github.com/aeyakovenko/percolator-lean/tree/be20f92b596b5ed8779714cc9aa4f4eb62838234) | `be20f92b596b5ed8779714cc9aa4f4eb62838234` |
-| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/4b04e05303637a2022983064b459e2f7afeb2dd3) | `4b04e05303637a2022983064b459e2f7afeb2dd3` |
+| [Unified Rootbit compiler](https://github.com/SrMessiSOL/rootbit/tree/622b52d2bbdd006122147a3ba65a490a21227080) | `622b52d2bbdd006122147a3ba65a490a21227080` |
 | Lean 4.36.0, lean-svm | `7f545795dafe1424c436162726da5c09634775c0` |
 | Lean Core from the upstream manifest, SHA-256 | `1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca` |
 | Rootbit Core, SHA-256 | `2c58ea740002116d91e34e57f17c52fb7e25d2eaeaa775974c60fc9397b6a6dc` |
@@ -144,6 +144,16 @@ every modeled input in scope. Each proof requires a satisfiable domain.
 * [NoRug](current_booked.py) binds the booked amount to the position and carries the unbounded natural tally for the lock and backing clauses across record steps.
 * [Places through finish](current_route.py) checks the first available slot, both reservations, the positive order rank and the matcher response cursor on the two ordered passes. On a takeover only the taker needs an empty slot.
 * [Exit payout induction](current_exit_paid.py) reads the native booking, resolution, claim and leave relations. It carries the same market denominator, the holder's accumulated lower bound after losses and the recipient's paidTo sum, including repeated destinations.
+* [Bounded transitions](current_native.py) run all three trade and takeover
+  sources through the typed verifier. Their IR digests must match the linked
+  handlers. [State checks](current_offer_state.py) follow the same operands,
+  carries and byte arrays through both visits and the final header writes.
+  The proofs use the stated scalar cuts and the decoded account model.
+* [History constructors](current_sane_history.py) check the local and external
+  cases of Sane and the three NoRug tallies under the stated entry relations.
+  [Exit witnesses](current_exit_history.py) construct decoded instructions and
+  prove the prefix steps over arbitrary lists with repeated recipients.
+  These checks use the accounting, lookup and primitive premises in each report.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

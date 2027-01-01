@@ -54,6 +54,8 @@ def handler(tag,project,meta,inventory):
                 writes=sum(e.op=="store64" for e in t.events),changed=sorted(changed),
                 owner_reply=policy,formal_equivalence=False)
     print("Native bounded",tag,info["events"],info["writes"],"writes",flush=True)
+    from current_offer_state import check_trace
+    info["state"] = check_trace(tag,t)
     return info
 
 

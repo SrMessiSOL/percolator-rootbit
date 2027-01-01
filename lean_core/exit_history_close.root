@@ -1,0 +1,23 @@
+# One transaction. The request is fixed before the free balance is read.
+program exit_history_close
+input word:u64
+account balances mut owned cash:u64 tokens:u64 vault:u64 rent:u64 owner_sol:u64
+account signer_key signer
+
+ensures signed(signer_key) == 1
+ensures balances.tokens == old(balances.tokens) + old(balances.cash)
+ensures balances.owner_sol == old(balances.owner_sol) + old(balances.rent)
+ensures balances.cash == 0
+ensures balances.rent == 0
+ensures balances.vault + old(balances.cash) == old(balances.vault)
+
+require word == 18446744073709551615
+require balances.cash <= balances.vault
+require balances.tokens <= 18446744073709551615 - balances.cash
+require balances.owner_sol <= 18446744073709551615 - balances.rent
+balances.tokens = balances.tokens + balances.cash
+balances.vault = balances.vault - balances.cash
+balances.cash = 0
+balances.owner_sol = balances.owner_sol + balances.rent
+balances.rent = 0
+accept

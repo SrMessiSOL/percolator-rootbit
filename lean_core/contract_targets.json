@@ -138,6 +138,26 @@
     "Exit.EverybodyLeavesTheDex",
     "Exit.EverybodyLeavesADeadMarket"
   ],
+  "exit_history_claim.root": [
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_history_close.root": [
+    "Exit.AlwaysCanClose"
+  ],
+  "exit_history_leave.root": [
+    "Exit.EverybodyCanLeave",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_history_row.root": [
+    "Exit.OwnExitEver",
+    "Exit.NobodyStuckEver",
+    "Exit.MarketOpensAgain",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
   "exit_paid.root": [
     "Exit.EverybodyCanLeave",
     "Exit.NobodyStuckEver",
@@ -445,6 +465,14 @@
     "TradeOp23.AnsweredTradesWork",
     "TakeoverText.Works"
   ],
+  "offer_state_takeover.root": [
+    "TakeoverText.Works"
+  ],
+  "offer_state_trade.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
   "offer_witness_close.root": [
     "TradeOp11.ReducingAtTheMarkWorks"
   ],
@@ -578,6 +606,19 @@
     "Resolve.ResolveCall.OnlyIf",
     "Resolve.ResolveCall.Works",
     "Resolve.Examples"
+  ],
+  "sane_history_frame.root": [
+    "Headline.StaysSane",
+    "NoRugText.LockStays",
+    "NoRugText.GainsStayBacked",
+    "NoRugText.BankruptcyBufferStays"
+  ],
+  "sane_history_step.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "sane_history_vault.root": [
+    "Headline.StaysSane"
   ],
   "sane_holdings.root": [
     "Headline.KeepsSane",
