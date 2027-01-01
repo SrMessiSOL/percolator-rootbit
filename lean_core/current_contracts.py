@@ -154,6 +154,7 @@ def collect(project, lean):
     import current_lifetime, current_signers, current_trading, current_funding, current_consent
     import current_keeper, current_dex, current_premium, current_equity
     import current_takeover, current_lending, current_price_call
+    import current_sane
     import current_release, current_lock, current_walk_call, current_offer_call, current_headers
     import current_withdraw, current_growth, current_leavers, current_tallied
     import current_count_trade, current_covered, current_vault, current_counts
@@ -189,6 +190,7 @@ def collect(project, lean):
 
     checks_to_run = [
         (current_lifetime,(project,lean,history)),
+        (current_sane,(project,history)),
         (current_release,(project,history)), (current_headers,(project,history)),
         (current_leavers,(project,)), (current_tallied,(project,history,walk)),
         (current_trading,(project,)), (current_equity,(project,)), (current_premium,(project,)),

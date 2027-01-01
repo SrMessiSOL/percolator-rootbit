@@ -44,6 +44,14 @@ every modeled input in scope. Each proof requires a satisfiable domain.
   records, funding, distinct account roles and token readiness from the
   original assumptions and reachable-state facts. The refund uses the close
   primitive's semantics. The proof does not establish reachability itself.
+* [Distinct portfolio sums](current_sane.py) check the empty and
+  inductive cases of the heldIn decomposition. The raw and leg checks
+  also cover arbitrary subsets. For unpaid gains the proof follows
+  refresh and liquidation, the two successive clipped bookings, side
+  selection and joint payment for each fill, clear and claim. Singleton
+  bounds and the two close guards exclude orphaned nonempty positions.
+  This uses incoming Sane, distinct roles, stable identities, conversion
+  and frame premises. The fold concerns the holdings clauses only.
 * [Portfolio header totals](current_headers.py) classify every writer of
   the three margin totals and the eight rows. [One column](header_column.root)
   is accumulated in physical order, including the takeover participants.

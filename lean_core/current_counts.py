@@ -56,6 +56,9 @@ def counted(project,tag,domain,old,new,cleared):
     incoming = z.And(*(z.And(r>=0,r+w==x)
         for r,w,x in zip(rest,weight(old),old[:3],strict=True)))
     outgoing = z.And(*(r+w==x for r,w,x in zip(rest,weight(new),new[:3],strict=True)))
+    from current_sane import residual
+    for lane,(total,part,out,kept) in enumerate(zip(old[:3],weight(old),new[:3],weight(new),strict=True)):
+        residual(label+" "+str(lane),domain,total,part,out,kept)
     prove(label+" heldIn step",z.And(domain,incoming),outgoing)
     key = z.Int("market_key")
     return observations(project,"count_market",4,

@@ -40,7 +40,7 @@ def finish(tag,lines,i,role):
     lock,basis,gain = z.Ints("lock basis gain")
     check = block(body,{(n if tag==15 else n+9):lock,n+2:basis,n+3:gain})
     prove(f"Exact {tag} finish {role}",words(lock,basis,gain),
-          z.And(check.ok,*check.flags,z.Implies(check[test+4]==1,basis==0)))
+          z.And(check.ok,*check.flags,z.Implies(check[test+4]==1,z.And(basis==0,gain==0))))
     at += 14
     if tag!=15:
         require(lines[at]==f"store64(tail({role}), {pos} + 88, finishcalc{n+9})",
@@ -151,6 +151,9 @@ def delta(project,tag,lines,raw,legs,oldkeys):
                 z.Or(rows[0]==0,rows[1]==0),z.Or(rows[2]==0,rows[3]==0)))
     prove(f"Exact {tag} counts of untouched portfolios",successful,
           z.And(*(m-x==n-y for m,x,n,y in zip(market,previous,new_market,new_pair,strict=True))))
+    from current_sane import residual
+    for lane,(m,x,n,y) in enumerate(zip(market,previous,new_market,new_pair,strict=True)):
+        residual(f"Exact {tag} {lane}",successful,m,x,n,y)
     suffixes = ("long","short","count")
 
     def bind(prefix,values):
