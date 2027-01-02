@@ -53,7 +53,8 @@ private theorem flatCurrent (m : MarketAsk) (f k unpaid cap : UInt64) :
     (upToDate m ⟨0, 0, f, k, unpaid, 0, 0, 0⟩ cap).eval = .ok () := by
   unfold upToDate
   refine Scalar.eval_ok_bind.mpr ⟨0, ?_, ?_⟩
-  · rw [checkedAdd_eval_ok_iff]
+  · change (checkedAdd 0 0).eval = .ok 0
+    rw [checkedAdd_eval_ok_iff]
     decide
   refine Scalar.eval_ok_bind.mpr ⟨0, ?_, ?_⟩
   · rw [Settle.contractsOf, Scalar.eval_ite]
