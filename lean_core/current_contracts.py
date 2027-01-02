@@ -110,6 +110,12 @@ def collect(project, lean):
                             "TokensArrive","NothingElseChanges","LeavesTheInitialMargin"]
         if module == "current_takeover_path":
             declarations = ["Works"]
+        if module == "current_offer_help":
+            # The admission comparison at this point covers one
+            # nonzero order, not the calling accounts or the scan.
+            require(key=="15" and name in ("takeover_path_piece.root","takeover_move.root"),
+                    "unexpected partial takeover contract")
+            declarations = ["EveryPieceHelps","NoTinyPieces"]
         if module == "current_takeover":
             declarations = ["TakesWhatIsNeeded","NoTinyPieces","TheFee","OnlyThisPositionMoves"]
         if module == "current_keeper":
@@ -121,7 +127,8 @@ def collect(project, lean):
                                          label=contract["label"], fields=contract["fields"],
                                          signers=contract["signers"], audit=audit, declarations=declarations,
                                          admission_checked=contract.get("admission_checked",False),
-                                         stage_only=module in ("current_walk_call","current_offer_call"),
+                                         stage_only=module in ("current_walk_call","current_offer_call",
+                                                               "current_offer_help"),
                                          properties=result["properties"]))
 
     for label in ("current_create","current_resolve"):
