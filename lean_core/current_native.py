@@ -115,10 +115,12 @@ def handler(tag,project,meta,inventory):
         errors.append(e)
     import current_offer_index, current_arithmetic, current_offer_bounds, current_offer_units
     import current_offer_traversal, current_trade_admission, current_takeover_admission
+    import current_sane_offer
     admission = current_takeover_admission if tag==15 else current_trade_admission
     for label,module in (("index",current_offer_index),("units",current_offer_units),
                          ("memory",current_offer_bounds),("arithmetic",current_arithmetic),
-                         ("traversal",current_offer_traversal),("economic",admission)):
+                         ("traversal",current_offer_traversal),("economic",admission),
+                         ("sane_offer",current_sane_offer)):
         try:
             info[label] = module.verify(tag,t,source)
         except Exception as e:
@@ -140,8 +142,20 @@ def handler(tag,project,meta,inventory):
                     sorted(sites-(structural|economic)),sorted((structural|economic)-sites)))
             require(info["traversal"]["instances"]==sum(e.op=="require" and e.line in structural
                     for e in t.events),"incomplete traversal expansion")
+            # The same line is visited many times. Require an exact
+            # partition at both the textual and the expanded levels.
+            require(not structural & economic,"overlapping admission sites")
+            if tag==15:
+                visits = len(report["fixed_sites"])+sum(report["economic"]["instances"].values())
+            else:
+                require(not set(report["sites"]) & set(info["first"]["sites"]),"scan/fill overlap")
+                visits = report["instances"]+info["first"]["instances"]
+            expanded = info["traversal"]["instances"]+visits
+            require(expanded==sum(e.op=="require" for e in t.events),
+                    ("incomplete admission expansion",tag,expanded))
+            info["explicit_instances"] = expanded
             info["explicit_sites"] = len(sites)
-            print("Admission operands",tag,len(sites),"require sites",flush=True)
+            print("Admission operands",tag,len(sites),"require sites",expanded,"instances",flush=True)
         except Exception as e:
             errors.append(e)
     if "arithmetic" in info and "memory" in info:

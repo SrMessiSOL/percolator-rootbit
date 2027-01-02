@@ -448,6 +448,57 @@ def ledger(row,reducing):
     return z.And(*records),old
 
 
+def derive_ledger(reducing):
+    # Instantiate VaultCovers on the two portfolios and the distinct
+    # passed markets. SumsExact is split by the original fill list.
+    row = prefix("admission_records")
+    obligation,old = ledger(row,reducing)
+    vault,rest = z.Ints("vault_unscaled remaining_liabilities")
+    case = "at mark" if reducing else "CanTrade"
+    domain = [invariant(row),words(vault),row["count"]<=8,rest>=0]
+    cash = 0
+    # Each untraded market lends at most its own pool plus cross.
+    pots,x,y = [z.IntVector(k,16) for k in ("untradedPot","creditT","creditM")]
+    for p,t,m in zip(pots,x,y,strict=True):
+        domain.extend([t>=0,m>=0,t+m<=p])
+    domain.extend([old["other_pots"]==z.Sum(pots),
+                   old["other_creditT"]==z.Sum(x),old["other_creditM"]==z.Sum(y)])
+    for s in "TM":
+        f = side(row,s)
+        free = old["free"+s]
+        # Traded and absent slots contribute zero to all three other
+        # columns. New positions count toward EightPlaces before booking.
+        other,locked,mm,im,here = [z.IntVector(k+s,8) for k in
+                                    ("otherSlot","lockPart","mmPart","imPart","tradedLock")]
+        header,n,expired = z.Ints(" ".join(k+s for k in ("header","other_places","expired")))
+        domain += [words(free,header),n==z.Sum(other),n+row["count"]<=8,
+            header==z.Sum(locked)+z.Sum(here),f["here"]==z.Sum(here),
+            old["other"+s]==z.Sum(locked),old["other_mm"+s]==z.Sum(mm),
+            old["other_im"+s]==z.Sum(im),words(expired),
+            old["stale"+s]==bit(expired!=0),f["debt"]<=free]
+        cash += free+header
+        for a,l,m,i,h in zip(other,locked,mm,im,here,strict=True):
+            domain += [0<=a,a<=1,h>=0,h<=CAP*(1-a),0<=l,l<=m,m<=CAP*a,
+                       0<=i,i<=CAP*a,z.Implies(free!=0,l==m)]
+        if reducing:
+            domain.extend([f["needs"]==0,f["paid"]==0,f["got"]==0])
+        else:
+            need = f["needs"]>0
+            cost = f["paid"]-f["got"]
+            # Apply Affords only once, with total signed cost.
+            loss = f["loss"]+cost
+            domain += [z.Implies(z.Or(need,cost>0),z.And(
+                expired==0,*(l==m for l,m in zip(locked,mm,strict=True)),
+                loss+f["upper_mm"]<=free+z.Sum(here),
+                z.Implies(need,loss+z.Sum(im)+f["upper_im"]<=
+                          free+header+old["other_credit"+s]+f["estimate"])))]
+    money = cash+row["pots"]+row["reward"]
+    domain += [money+z.Sum(pots)+rest<=vault,
+               row["exposure"]==0 if reducing else money+row["exposure"]<2**64]
+    prove("Admission both SumsExact and one VaultCovers imply the ledger "+case,
+          z.And(*domain),obligation,timeout_ms=60_000)
+
+
 def totals(before,after):
     return {k:before[k]+after[k] for k in COLUMNS}
 
@@ -686,6 +737,9 @@ def verify(tag,t,source):
     margin_cut()
     item(tag,shared)
     old_rows()
+    derive_ledger(False)
+    if tag==11:
+        derive_ledger(True)
     carry(tag,lines)
     instances += rescan(tag,t,raw)
     close = finish(tag,t,raw,False)

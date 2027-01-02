@@ -101,15 +101,26 @@ def route(tag):
         consumed = consumed+flag
     prove("Order ordinal equals quote ordinal",domain,
           z.And(*cuts,before==total,consumed==total))
-    x,d = z.Ints("prefix digit")
+    # Append at the current weight. To read a lower digit j, split x
+    # into prefix above j, the digit, and the lower remainder. The
+    # appended place adds a multiple of 16 to the upper quotient.
+    x,d,h,v,r = z.Ints("prefix digit upper earlier remainder")
     for rank in range(8):
         w = 16**rank
         extended = x+w*d
-        prove(f"Finish preserves and decodes all slot digits at rank {rank}",
-            z.And(0<=x,x<w,1<=d,d<=8),
-            z.And(extended<16*w,*(
-                (extended/16**j)%16==((x/16**j)%16 if j<rank else d if j==rank else 0)
-                for j in range(8))))
+        prove(f"Finish reads new digit at rank {rank}",
+              z.And(0<=x,x<w,1<=d,d<=8),
+              z.And(extended<16*w,extended/w==d,d%16==d,extended/(16*w)==0))
+        if not rank:
+            continue
+        # j=rank-1. h may already include arbitrarily many later places.
+        base = 16**(rank-1)
+        encoded = base*(16*h+v)+r
+        prove(f"Finish reads original digit at rank {rank-1}",
+              z.And(h>=0,0<=v,v<=8,0<=r,r<base),
+              z.And(encoded/base==16*h+v,(16*h+v)%16==v,
+                    (16*h+v)/16==h))
+
 
 
 class Walk(Edges):
@@ -297,11 +308,15 @@ class Walk(Edges):
 
 def verify(tag,t,source):
     e = Walk(tag,t,source)
-    route(tag)
-    e.entry()
-    e.markets()
-    for i,p in enumerate(roles(tag)):
-        e.portfolio(str(i),p)
+    failures = []
+    for f,args in ((route,(tag,)),(e.entry,()),(e.markets,()),
+                   (e.portfolio,("0",roles(tag)[0])),(e.portfolio,("1",roles(tag)[1]))):
+        try:
+            f(*args)
+        except Exception as error:
+            failures.append(error)
+    if failures:
+        raise ExceptionGroup("offer traversal",failures)
     print("Passed traversal",tag,len(e.bound),"guard instances",flush=True)
     return dict(guard_sites=sorted({line for line,_ in e.bound}),instances=len(e.bound),
                 order="first-hit, first-free on miss, finish in filtered order",

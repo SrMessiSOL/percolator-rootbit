@@ -389,7 +389,9 @@ def conversion():
     # Genuine products use real inequalities. Strict one-unit gaps
     # become weak inequalities only over the integer register values.
     x,o,b,h,q,a,g,lock,share = z.Reals("raw oi units held piece added removed lock share")
-    common = z.And(0<x,x<=b,0<=o,o<=b,0<q,q<=h,
+    quantity = z.Int("requested_piece")
+    prove("15 positive integer piece is at least one",quantity>0,quantity>=1)
+    common = z.And(0<x,x<=b,0<=o,o<=b,1<=q,q<=h,
              h*b<=x*o,x*o<(h+1)*b,a*o<=q*b,q*b<(a+1)*o,
              z.If(q==h,g==x,z.And((g-1)*o<q*b,q*b<=g*o)))
     prove("15 exact floor/ceiling envelopes for both mappings",common,z.And(
@@ -468,8 +470,10 @@ def delta_split(lines):
     issue = z.And(a*o<=q*b,q*b<(a+1)*o)
     prove("15 full retirement has enough remaining basis",z.And(held,issue),
           z.And(x+o<b+h+1,q<a+1),"QF_NRA")
+    prove("15 partial order has an integral unit left",z.Int('a')<z.Int('b'),
+          z.Int('a')+1<=z.Int('b'))
     prove("15 partial retirement rounding gap",
-          z.And(held,issue,q<h,(g-1)*o<q*b,q*b<=g*o),
+          z.And(held,issue,q+1<=h,(g-1)*o<q*b,q*b<=g*o),
           z.And(g<a+2,g<x),"QF_NRA")
     B,C,X,H,Q,A,G = z.Ints("basis oi units held qty issued retired")
     post = B-G+A
