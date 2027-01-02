@@ -145,7 +145,8 @@ def watched_rule(tag):
 
     debt,l,r,rise_a,fall_a,rise_b,fall_b,amount,disabled = z.Ints(
         "incoming left right rise_a fall_a rise_b fall_b available disabled")
-    args = [debt,l,r,rise_a,fall_a,rise_b,fall_b,amount,disabled]
+    address,owner = z.Ints("observed_market_key observed_market_owner")
+    args = [debt,l,r,rise_a,fall_a,rise_b,fall_b,amount,disabled,address,owner]
     x,y = z.Bools("selected_first selected_second")
     other,spare = z.Ints("unchanged_members unselected_other")
     def pick(a,b):
@@ -158,11 +159,14 @@ def watched_rule(tag):
     next_l,next_r = minus(a,left),minus(b,minus(ZERO+paid,left))
     group = other+pick(l,r)
     following = other+pick(next_l,next_r)
-    scope = z.And(words(*args),other>=0,spare>=0,l+r+other+spare<=debt)
+    # The observer record is owned. These are the two typed pubkeys
+    # on this market from the loader, independent of all money fields.
+    scope = z.And(words(*args[:-2]),0<=address,address<2**256,0<=owner,owner<2**256,
+                  other>=0,spare>=0,l+r+other+spare<=debt)
     delta = z.And(words(d,next_l,next_r),debt+next_l+next_r==d+l+r)
     prove("Typed pair conserves the unvisited book "+str(tag),scope,delta,timeout_ms=60000)
     rule = branch(Path(__file__).parent,"history_members",
-        {"balances.key":ZERO,"balances.limit":debt,"balances.total":l+r+other+spare,
+        {"balances.key":address,"balances.owner":owner,"balances.limit":debt,"balances.total":l+r+other+spare,
          "balances.selected":group,"removed":l+r,"added":next_l+next_r,
          "pick_old":pick(l,r),"pick_new":pick(next_l,next_r),"next_limit":d},
         {"balances.limit":d,"balances.total":next_l+next_r+other+spare,
@@ -269,7 +273,9 @@ def rebuild(e,i,apply):
     first = smaller(gains[0],ZERO+paid)
     values["realizedT"],values["realizedM"] = first,minus(ZERO+paid,first)
     unpaid = [minus(gains[j],values["realized"+s]) for j,s in enumerate("TM")]
-    apply([read(8),old(28,0),old(28,1),*motion,amount,off],
+    market = e.trace.initial
+    apply([read(8),old(28,0),old(28,1),*motion,amount,off,
+           market[f"market[{i}].key"],market[f"market[{i}].owner"]],
           [posted("totalPosPnl"),*unpaid])
     raw_sides = []
     for j,s in enumerate("TM"):
