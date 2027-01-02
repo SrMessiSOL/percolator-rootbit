@@ -1,0 +1,50 @@
+# Positions.Sane on one physical slot after a write. A flat claim
+# remains in the slot. All absent rows have a zero representation.
+program reached_position
+input market_id:u64 status:u8 other_id:u64 long_units:u64 short_units:u64 pnl:u64 maintenance:u64 initial:u64 retained:u64
+account balances mut owned active:u64 number:u64 side:u64 basis:u64 gain:u64 mm:u64 im:u64 locked:u64
+
+ensures balances.active <= 1
+ensures balances.active <= balances.number
+ensures balances.active <= balances.basis + balances.gain
+ensures balances.side <= 2
+ensures balances.mm <= 144115188075855872
+ensures balances.im <= 144115188075855872
+
+require market_id > 0
+require other_id != market_id
+require maintenance <= 144115188075855872
+require initial <= 144115188075855872
+balances.active = 1
+balances.number = market_id
+balances.gain = pnl
+balances.mm = maintenance
+balances.im = initial
+balances.locked = retained
+balances.side = 0
+balances.basis = 0
+if long_units != 0
+    require short_units == 0
+    require status != 2
+    balances.side = 1
+    balances.basis = long_units
+    prove balances.number != other_id
+else
+    if short_units != 0
+        require status != 2
+        balances.side = 2
+        balances.basis = short_units
+        prove balances.number != other_id
+    else
+        require maintenance == 0
+        require initial == 0
+        require retained == 0
+        if pnl == 0
+            balances.active = 0
+            balances.number = 0
+        else
+            prove balances.number != other_id
+        end
+    end
+end
+accept

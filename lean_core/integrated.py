@@ -23,7 +23,7 @@ from scale.matrix import lean_close, lean_market, lean_trading
 HERE = Path(__file__).resolve().parent
 SELECTORS = {0, 2, *range(4, 18), 19, *range(21, 27)}
 BASELINE_SHA = "19663c7c762316f0cd155dfe61cb8ad40e38783d2ebf15b99b6c3423daad46c5"
-ELF_SHA = "c597b80531388ffddd3c2c8c858378b80d69b433e74601f490655b57d8e3a0e6"
+ELF_SHA = "9c14796772ab896597461f9385d99ab749ca55845950a0ddbb527a927ecfeae7"
 
 
 def plan():
@@ -72,10 +72,10 @@ def inventory(handlers):
     kinds = Counter(s["kind"] for h in handlers for s in h["sites"])
     assert kinds == {"word": 97, "region": 1, "clear": 1}, kinds
     fields = [f for h in handlers for f in h["direct_fields"] or ()]
-    assert len(fields) == 187
+    assert len(fields) == 191, len(fields)
     grouped = Counter(t for h in handlers for t in h["selectors"] for f in h["direct_fields"] or ()
                       if "group" in f)
-    assert grouped == {10: 4, 11: 18, 12: 21, 15: 3, 23: 18}, grouped
+    assert grouped == {10: 4, 11: 18, 12: 22, 15: 3, 23: 18}, grouped
     assert all((h["direct_fields"] is None) == (h["fixed_close"] is not None) for h in handlers)
     expected = {10: (1, 253, {"portfolio": 7}), 11: (2, 16, {"bid": 14, "ask": 14}),
                 12: (2, 253, {"portfolio": 8}), 15: (2, 16, {"loser": 7, "taker": 12}),
@@ -89,11 +89,11 @@ def inventory(handlers):
         assert len(passes) == count
         for i, group in enumerate(passes):
             assert tuple(group[k] for k in ("account", "capacity", "size", "stride", "validate")) == (
-                "market", capacity, 456, 10792, i == 0)
+                "market", capacity, 472, 10808, i == 0)
         assert all(s["kind"] == "word" and s["header"] == 136 for s in handler["sites"])
         assert Counter(s["account"] for s in handler["sites"]) == writes
     assert not expected
-    print("Checked 98 dynamic writes, 1 fixed region, 187 field assignments (64 grouped), "
+    print("Checked 98 dynamic writes, 1 fixed region, 191 field assignments (65 grouped), "
           "188 scalar reads, 10 group passes and one lookup")
 
 
@@ -105,7 +105,7 @@ def build():
     assert tags == sorted(t for t, _ in routes)
     assert report["elf_sha256"] == sha256(image).hexdigest() == ELF_SHA, report["elf_sha256"]
     inventory(report["handlers"])
-    for t, public, stop in ((19, False, 992), (26, True, 544)):
+    for t, public, stop in ((19, False, 992), (26, True, 560)):
         handler, = (h for h in report["handlers"] if h["selectors"] == [t])
         proof = handler["fixed_close"]
         assert proof["zero_range"] == [40, stop]
@@ -177,23 +177,42 @@ def compare_costs(groups, path):
                 writer.writerows((label, *row) for row in rows)
 
 
-def main():
-    if not __debug__:
-        raise RuntimeError("assertions required")
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, help="new ELF file to create after all checks pass")
-    parser.add_argument("--baseline", type=Path, help="compare to the pinned previous Core ELF")
-    parser.add_argument("--costs", type=Path, help="write per-transaction matcher and economic costs")
-    args = parser.parse_args()
-    baseline = args.baseline.read_bytes() if args.baseline else None
-    if baseline is not None and sha256(baseline).hexdigest() != BASELINE_SHA:
-        raise ValueError("wrong Rootbit comparison image")
-    reference = check.reference(HERE / "fixtures" / "core-54c7ebe.elf")
-    image = build()
-    if baseline is not None:
-        assert len(image) < len(baseline)
-    print("\nWorkload | Cases | Accepted | Rejected | Accepted CU Rootbit | Accepted CU Lean")
-    print("---|---:|---:|---:|---:|---:")
+def close_cases(image, reference, cases, tag, record):
+    """Replay the original deterministic closure fixtures on the new pinned ABI.
+
+    The shared matrix's aggregate comparator is deliberately locked to its
+    historical SHA. Its one-case runner independently checks errors, state,
+    fees, log events, CPI absence and return data for either executable.
+    """
+    if len(reference)!=255712 or sha256(reference).hexdigest()!=check.LEAN_SHA:
+        raise ValueError("unexpected Lean Core image")
+    rows=[]
+    for case in cases:
+        expected,lean_cu=lean_close.execute(reference,case,tag=tag,record=record)
+        actual,rootbit_cu=lean_close.execute(image,case,tag=tag,record=record)
+        assert actual==expected and min(lean_cu,rootbit_cu)>0,case.name
+        signed,before,_,_,_,_=actual
+        rows.append((case.name,case.error,rootbit_cu,lean_cu,sha256(signed).digest(),
+                     tuple(sha256(bytes(a)).digest() if a else None for a in before)))
+    assert len(rows)==len({r[0] for r in rows})==len({r[4:] for r in rows})
+    return [row[:4] for row in rows]
+
+
+def market_closures(image, reference):
+    """Use the shared closure probes on the new 472-byte wire layout."""
+    from dataclasses import replace
+    cases = [replace(c, size=c.size + 16) for c in lean_market.cases()]
+    def payload(case, dst):
+        data = lean_market.market_data(case, dst)
+        if "dirty" in case.flags:
+            data[456:] = bytes([147]) * (case.size - 456)
+        return data
+    rows=close_cases(image,reference,cases,26,payload)
+    assert len(rows)==50 and sum(r[1] is None for r in rows)==7
+    return rows
+
+
+def replay_extended(image,reference,baseline=None):
     dex = init_dex.measure(image, precedence=True)
     summary("InitDex", [(r["name"], r["error"], r["rootbit_cu"], r["lean_cu"]) for r in dex], 106, 10)
     summary("Takeover", takeover_cases.verify_takeover(image, reference), 126, 60)
@@ -209,19 +228,41 @@ def main():
         assert len(result["costs"]) == counts[0]
         print(f"{label} | {counts[0]} | {counts[1]} | {counts[2]} | "
               f"{result['rootbit_cu']} | {result['lean_cu']}", flush=True)
-    rows = lean_close.histories(image, reference) + lean_market.histories(image, reference)
-    assert len(rows) == 95 and all(r["rootbit_error"] == r["lean_error"] for r in rows)
-    summary("Closures", [(r["case"], r["lean_error"], r["rootbit_cu"], r["lean_cu"]) for r in rows], 95, 13)
-    summary("Settlement", settlement_cases.compare(image, reference), 55, 39)
+    rows=close_cases(image,reference,lean_close.cases(),19,lean_close.portfolio_data)
+    assert len(rows)==45 and sum(r[1] is None for r in rows)==6
+    summary("Closures",rows+market_closures(image,reference),95,13)
+    return suites
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("assertions required")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, help="new ELF file to create after all checks pass")
+    parser.add_argument("--baseline", type=Path, help="compare to the pinned previous Core ELF")
+    parser.add_argument("--costs", type=Path, help="write per-transaction matcher and economic costs")
+    args = parser.parse_args()
+    baseline = args.baseline.read_bytes() if args.baseline else None
+    if baseline is not None and sha256(baseline).hexdigest() != BASELINE_SHA:
+        raise ValueError("wrong Rootbit comparison image")
+    reference = check.reference(HERE / "fixtures" / "core-521fd3c.elf")
+    image = build()
+    if baseline is not None:
+        assert len(image) < len(baseline)
+    print("\nWorkload | Cases | Accepted | Rejected | Accepted CU Rootbit | Accepted CU Lean")
+    print("---|---:|---:|---:|---:|---:")
+    suites=replay_extended(image,reference,baseline)
+    summary("Settlement", settlement_cases.compare(image, reference), 57, 40)
     summary("Economic variants", settlement_cases.compare_variants(image, reference), 384, 227)
     out = StringIO()
     with redirect_stdout(out):
         check.run_sample([image, reference], strict=True, limits=trading)
     print("\n## Signed successful histories" + out.getvalue().split("## Signed successful histories")[-1])
     history = []
-    receipts, covered = economic_path(image, reference, baseline=baseline, costs=history)
+    receipts, covered = economic_path(image, reference, baseline=baseline, costs=history,
+                                      budget_checks=True)
     assert covered == SELECTORS, sorted(SELECTORS - covered)
-    print("All 23 selectors succeeded in one continuous history with 81 commits and 3 rollbacks.")
+    print("All 23 selectors succeeded in one continuous history with 82 commits and 4 rollbacks.")
     print("Continuous history including failures, CU Rootbit and Lean",
           sum(r[1] for r in receipts), sum(r[2] for r in receipts))
     print("Counts include overlapping regression suites.")

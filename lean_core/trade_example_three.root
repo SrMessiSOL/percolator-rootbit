@@ -1,0 +1,14 @@
+# Three off-mark fills in different books. The buyer takes a long
+# from the seller on the third fill. Fees charge additions alone.
+program trade_example_three
+input gap:u64 fee:u64
+account balances mut owned buyer:u64 seller:u64 collected:u64
+ensures balances.buyer + balances.seller + balances.collected == old(balances.buyer) + old(balances.seller) + old(balances.collected)
+ensures balances.collected == old(balances.collected) + fee * 3
+
+require gap > 0
+require fee > 0
+balances.buyer = balances.buyer - gap * 3 - fee * 2
+balances.seller = balances.seller + gap * 3 - fee
+balances.collected = balances.collected + fee * 3
+accept

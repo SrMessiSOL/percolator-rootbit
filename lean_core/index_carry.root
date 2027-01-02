@@ -1,0 +1,57 @@
+# Cranks.Price.Effect for either side. Split contracts * step by parts.
+# The incoming remainder can exceed the current number of units.
+program index_carry
+input parts:u64 quotient:u64 fraction:u64 wins:u8
+account balances mut owned index_value:u64 residue:u64
+
+ensures balances.residue < parts
+require parts > 0
+require fraction < parts
+require wins <= 1
+if balances.residue >= parts
+    prove safe(parts - 1) == 1
+    balances.residue = parts - 1
+end
+let credit:u64 = balances.residue
+if wins == 1
+    require quotient <= 18446744073709551615 - balances.index_value
+    prove safe(balances.index_value + quotient) == 1
+    balances.index_value = balances.index_value + quotient
+    prove safe(parts - credit) == 1
+    let room:u64 = parts - credit
+    if fraction >= room
+        require balances.index_value < 18446744073709551615
+        prove safe(balances.index_value + 1) == 1
+        balances.index_value = balances.index_value + 1
+        prove safe(fraction - room) == 1
+        balances.residue = fraction - room
+        prove balances.index_value == old(balances.index_value) + quotient + 1
+        prove balances.residue + parts == credit + fraction
+    else
+        prove safe(credit + fraction) == 1
+        balances.residue = credit + fraction
+        prove balances.index_value == old(balances.index_value) + quotient
+        prove balances.residue == credit + fraction
+    end
+else
+    require quotient <= balances.index_value
+    prove safe(balances.index_value - quotient) == 1
+    balances.index_value = balances.index_value - quotient
+    if fraction > credit
+        require balances.index_value > 0
+        prove safe(balances.index_value - 1) == 1
+        balances.index_value = balances.index_value - 1
+        prove safe(fraction - credit) == 1
+        let deficit:u64 = fraction - credit
+        prove safe(parts - deficit) == 1
+        balances.residue = parts - deficit
+        prove balances.index_value + quotient + 1 == old(balances.index_value)
+        prove balances.residue + fraction == credit + parts
+    else
+        prove safe(credit - fraction) == 1
+        balances.residue = credit - fraction
+        prove balances.index_value + quotient == old(balances.index_value)
+        prove balances.residue + fraction == credit
+    end
+end
+accept

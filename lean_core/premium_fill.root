@@ -1,0 +1,46 @@
+# TradeText.PremiumMoves. A positive fee and a non-closing fill update
+# the premium. The weight uses post-fill open interest in millionths.
+program premium_fill
+input fee:u64 moved:u64 slot:u64 faded:u64 target:u64 weighted:u64 shift:u64
+account balances mut owned premium:u64 since:u64
+
+ensures balances.premium >= 4611685868427387904
+ensures balances.premium <= 4611686168427387904
+require balances.premium >= 4611685868427387904
+require balances.premium <= 4611686168427387904
+require faded >= 4611685868427387904
+require faded <= 4611686168427387904
+require target >= 4611685868427387904
+require target <= 4611686168427387904
+if fee == 0
+    prove balances.premium == old(balances.premium)
+    prove balances.since == old(balances.since)
+else
+    if moved == 0
+        prove balances.premium == old(balances.premium)
+        prove balances.since == old(balances.since)
+    else
+        require shift <= 75000000000
+        prove safe(shift * 1000000) == 1
+        let counted:u64 = shift * 1000000
+        require counted <= weighted
+        require weighted - counted < 1000000
+        prove shift == weighted / 1000000
+        if target >= faded
+            require shift <= target - faded
+            prove safe(faded + shift) == 1
+            balances.premium = faded + shift
+            prove balances.premium <= target
+            prove balances.premium == faded + weighted / 1000000
+        else
+            require shift <= faded - target
+            prove safe(faded - shift) == 1
+            balances.premium = faded - shift
+            prove balances.premium >= target
+            prove balances.premium + weighted / 1000000 == faded
+        end
+        balances.since = slot
+        prove balances.since == slot
+    end
+end
+accept

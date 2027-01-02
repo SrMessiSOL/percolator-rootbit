@@ -1,0 +1,33 @@
+# Trade.ExactCost at a single fill. Inputs are the twice-rounded fees
+# and the rounded absolute difference, as calculated in the emitted code.
+program trade_cost
+input mark:u64 price:u64 difference:u64 buyer_fee:u64 seller_fee:u64
+account balances mut owned reward:u64 buyer_gets:u64 buyer_pays:u64 seller_gets:u64 seller_pays:u64
+
+ensures balances.reward == old(balances.reward) + buyer_fee + seller_fee
+ensures balances.buyer_pays == balances.seller_gets + buyer_fee
+ensures balances.seller_pays == balances.buyer_gets + seller_fee
+ensures balances.buyer_gets + balances.seller_gets == difference
+
+if mark <= price
+    balances.seller_gets = difference
+    balances.buyer_gets = 0
+    prove balances.seller_gets == difference
+else
+    balances.seller_gets = 0
+    balances.buyer_gets = difference
+    prove balances.buyer_gets == difference
+end
+require balances.seller_gets <= 18446744073709551615 - buyer_fee
+require balances.buyer_gets <= 18446744073709551615 - seller_fee
+require buyer_fee <= 18446744073709551615 - seller_fee
+prove safe(balances.seller_gets + buyer_fee) == 1
+balances.buyer_pays = balances.seller_gets + buyer_fee
+prove safe(balances.buyer_gets + seller_fee) == 1
+balances.seller_pays = balances.buyer_gets + seller_fee
+prove safe(buyer_fee + seller_fee) == 1
+let both:u64 = buyer_fee + seller_fee
+require balances.reward <= 18446744073709551615 - both
+prove safe(balances.reward + both) == 1
+balances.reward = balances.reward + both
+accept

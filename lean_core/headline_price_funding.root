@@ -1,0 +1,33 @@
+# Uncut sides. Debit observations are positive changes in fundingTaken.
+program headline_price_funding
+input accrued:u64 charged:u64 limit:u64 fee:u64
+account balances mut owned owed:u64 long_debit:u64 short_debit:u64
+
+ensures balances.owed <= 4611686018427387904 + limit
+ensures balances.owed + limit >= 4611686018427387904
+ensures balances.long_debit + balances.short_debit == fee
+
+if accrued >= 4611686018427387904
+    let due_long:u64 = accrued - 4611686018427387904
+    require charged <= due_long
+    var left_long:u64 = due_long - charged
+    if left_long > limit
+        left_long = limit
+    end
+    balances.owed = 4611686018427387904 + left_long
+    balances.long_debit = fee
+    balances.short_debit = 0
+    prove balances.owed + charged <= accrued
+else
+    let due_short:u64 = 4611686018427387904 - accrued
+    require charged <= due_short
+    var left_short:u64 = due_short - charged
+    if left_short > limit
+        left_short = limit
+    end
+    balances.owed = 4611686018427387904 - left_short
+    balances.short_debit = fee
+    balances.long_debit = 0
+    prove balances.owed >= accrued + charged
+end
+accept

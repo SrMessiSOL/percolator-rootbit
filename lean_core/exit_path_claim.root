@@ -1,0 +1,17 @@
+# Claim the gain still at the cleared physical row, including a zero payout.
+program exit_path_claim
+input slot:u64 share:u64
+account balances mut owned capital:u64 gain:u64 total:u64
+
+ensures balances.capital == old(balances.capital) + share
+ensures balances.total + old(balances.gain) == old(balances.total)
+ensures balances.gain == 0
+
+require slot < 8
+require share <= balances.gain
+require balances.gain <= balances.total
+require balances.capital <= 18446744073709551615 - share
+balances.total = balances.total - balances.gain
+balances.gain = 0
+balances.capital = balances.capital + share
+accept

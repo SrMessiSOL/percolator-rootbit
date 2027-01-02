@@ -1,0 +1,201 @@
+import Percolator.Core.Proofs.PotPayoutExample
+
+/- The decoded guards operate on unsigned records. Width checks for the
+   two wide products and the address-to-field mapping are checked separately
+   in current_payout.py. Effects below use the reference calls on those
+   decoded inputs, including upstream's token and transaction assumptions.
+   9: @9@   21: @21@   25: @25@ -/
+set_option autoImplicit false
+namespace Rootbit.CoreBuffer
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.ConstructiveChainAuto Percolator Percolator.Core
+open Percolator.Core.Audit Percolator.Core.Audit.Positions
+open Percolator.Core.Audit.Payment Percolator.Core.Audit.PotPayout
+
+def flag (m : Rec.Market) : Nat :=
+@FLAG@
+
+theorem clear (m : Rec.Market) : flag m = 0 ↔ ¬ Uncleared m := by
+  by_cases a : m.oiLong = 0 <;> by_cases b : m.rawBasisLong = 0 <;>
+    by_cases c : m.oiShort = 0 <;> by_cases d : m.rawBasisShort = 0 <;>
+    simp [flag, Uncleared, a, b, c, d]
+
+def value (m : Rec.Market) : Nat :=
+  let contracts := if m.oiLong.toNat ≤ m.oiShort.toNat then m.oiShort.toNat else m.oiLong.toNat
+  (contracts * m.markPrice.toNat + 999999) / 1000000
+
+def need (m : Rec.Market) : Nat :=
+  (value m * m.minBankruptcyBufferBps.toNat + 9999) / 10000
+
+def permits (m : Rec.Market) (a : UInt64) : Prop :=
+  0 < a ∧ a ≤ m.bankruptcyBuffer ∧ flag m = 0 ∧ value m ≤ most ∧ need m ≤ most ∧
+  need m ≤ m.bankruptcyBuffer.toNat - a.toNat
+
+private theorem rounded (n k : Nat) : divUp n (k + 1) = (n + k) / (k + 1) := by
+  unfold divUp
+  split
+  · rename_i h
+    have hn : n = 0 := by omega
+    rw [hn, Nat.zero_add, Nat.div_eq_of_lt (Nat.lt_succ_self k)]
+  · rw [show n + (k + 1) - 1 = n + k by omega]
+
+theorem worth (m : Rec.Market) : value m = openWorth m := by
+  simp only [value, openWorth, show POS_SCALE.toNat = 999999 + 1 by decide, rounded, Nat.max_def]
+
+theorem reserve (m : Rec.Market) (a : UInt64) :
+    permits m a ↔ 0 < a ∧ a ≤ m.bankruptcyBuffer ∧
+      bankruptcyBufferAsks m ≤ m.bankruptcyBuffer.toNat - a.toNat ∧ openWorth m ≤ most := by
+  have hi : m.bankruptcyBuffer.toNat ≤ most := by
+    have bound : m.bankruptcyBuffer.toNat < 2 ^ 64 := m.bankruptcyBuffer.toNat_lt
+    unfold most
+    omega
+  unfold permits bankruptcyBufferAsks
+  rw [clear, worth]
+  by_cases h : Uncleared m
+  · rw [ite_eq_left h]
+    constructor
+    · exact fun ok => (ok.2.2.1 h).elim
+    · rintro ⟨pos, le, asked, _⟩
+      have nonzero : 0 < a.toNat := UInt64.lt_iff_toNat_lt.mp pos
+      have funded : 0 < m.bankruptcyBuffer.toNat := Nat.lt_of_lt_of_le nonzero (UInt64.le_iff_toNat_le.mp le)
+      have decrease : m.bankruptcyBuffer.toNat - a.toNat < m.bankruptcyBuffer.toNat := by omega
+      exact absurd asked (Nat.not_le.mpr decrease)
+  · rw [ite_eq_right h, show BPS_DEN.toNat = 9999 + 1 by decide, rounded]
+    unfold need
+    rw [worth]
+    constructor
+    · exact fun ok => ⟨ok.1, ok.2.1, ok.2.2.2.2.2, ok.2.2.2.1⟩
+    · rintro ⟨pos, le, asks, bound⟩
+      exact ⟨pos, le, h, bound, Nat.le_trans asks (Nat.le_trans (Nat.sub_le _ _) hi), asks⟩
+
+-- Read the checked-source model's three key and balance offsets on the
+-- same Market layout. A zero instruction word sweeps only the reward.
+theorem offsets :
+    Rec.Market.crossMarginBufferAuthOff = @auth9@ ∧ Rec.Market.crossMarginBufferOff = @held9@ ∧
+    Rec.Market.rewardRecipientOff = @auth21@ ∧ Rec.Market.rewardAccruedOff = @held21@ ∧
+    Rec.Market.bankruptcyBufferAuthOff = @auth25@ ∧ Rec.Market.bankruptcyBufferOff = @held25@ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+def payout (pot : Pot) (m : Rec.Market) (asked : UInt64) : UInt64 :=
+  match pot with
+  | .reward => if asked = 0 then m.rewardAccrued else asked
+  | _ => asked
+
+def paid {pot : Pot} (d : Call pot) : UInt64 :=
+  payout pot d.mkt.before (byteArrayReadU64 d.ix 1)
+
+theorem paid_eq {pot : Pot} (d : Call pot) : paid d = d.amount := by cases pot <;> rfl
+
+def remaining (pot : Pot) (m : Rec.Market) (a : UInt64) : Rec.Market :=
+  match pot with
+  | .reward => { m with rewardAccrued := m.rewardAccrued - a }
+  | .crossMarginBuffer => { m with crossMarginBuffer := m.crossMarginBuffer - a }
+  | .bankruptcyBuffer => { m with bankruptcyBuffer := m.bankruptcyBuffer - a }
+
+theorem update_eq {pot : Pot} (d : Call pot) :
+    remaining pot d.mkt.before (paid d) = pot.take d.mkt.before d.amount := by
+  cases pot <;> rfl
+
+private def available (m : Rec.Market) (b : Nat) : Nat :=
+  let lent := m.crossMarginLent.toNat
+  let cap := min (b + lent) most * m.maxFrontBps.toNat / 10000
+  m.realizedPool.toNat + min b (cap - lent)
+
+-- The interpreter discharges the intermediate product and narrowing
+-- checks before reporting these natural-number predicates.
+def policy (pot : Pot) (m : Rec.Market) (a : UInt64) : Prop :=
+  match pot with
+  | .reward => 0 < a ∧ a ≤ m.rewardAccrued
+  | .bankruptcyBuffer => permits m a
+  | .crossMarginBuffer =>
+    let b := m.crossMarginBuffer.toNat
+    0 < a ∧ a ≤ m.crossMarginBuffer ∧
+    available m b ≤ most ∧ min (b + m.crossMarginLent.toNat) most * m.maxFrontBps.toNat / 10000 ≤ most ∧
+    (m.status ≠ STATUS_RESOLVED → min m.totalPosPnl.toNat (available m b) ≤ available m (b - a.toNat))
+
+private theorem policy_iff (pot : Pot) (m : Rec.Market) (a : UInt64) :
+    policy pot m a ↔ 0 < a ∧ a ≤ pot.held m ∧
+      (m.status ≠ STATUS_RESOLVED → min m.totalPosPnl.toNat (funds m) ≤ funds (pot.take m a)) ∧
+      (pot = .crossMarginBuffer → Countable m) ∧
+      (pot = .bankruptcyBuffer → bankruptcyBufferAsks m ≤ m.bankruptcyBuffer.toNat - a.toNat ∧ openWorth m ≤ most) := by
+  cases pot with
+  | reward =>
+    constructor
+    · rintro ⟨pos, le⟩
+      refine ⟨pos, le, fun _ => Nat.min_le_right _ (funds m), ?_, ?_⟩
+      · intro impossible
+        cases impossible
+      · intro impossible
+        cases impossible
+    · rintro ⟨pos, le, _⟩
+      exact ⟨pos, le⟩
+  | bankruptcyBuffer =>
+    rw [policy, reserve]
+    constructor
+    · rintro ⟨pos, le, retained⟩
+      refine ⟨pos, le, fun _ => Nat.min_le_right _ (funds m), ?_, fun _ => retained⟩
+      intro impossible
+      cases impossible
+    · rintro ⟨pos, le, _, _, retained⟩
+      exact ⟨pos, le, retained rfl⟩
+  | crossMarginBuffer =>
+    have balance (le : a ≤ m.crossMarginBuffer) :
+        funds (Pot.crossMarginBuffer.take m a) = available m (m.crossMarginBuffer.toNat - a.toNat) := by
+      change available m (m.crossMarginBuffer - a).toNat = _
+      rw [UInt64.toNat_sub_of_le _ _ le]
+    constructor
+    · rintro ⟨pos, le, fit, cap, stays⟩
+      exact ⟨pos, le, by rw [balance le]; exact stays, fun _ => ⟨fit, cap⟩, fun e => by cases e⟩
+    · rintro ⟨pos, le, stays, count, _⟩
+      rw [balance le] at stays
+      exact ⟨pos, le, (count rfl).1, (count rfl).2, stays⟩
+
+def guards {pot : Pot} (d : Call pot) : Prop :=
+  let m := d.mkt.before
+  d.metas.length = 7 ∧ d.Distinct ∧ 9 ≤ d.ix.size ∧
+  d.mkt.writable ∧ d.dest.writable ∧ d.vault.writable ∧
+  IsRecord d.dex.old d.pid Rec.Dex.size Rec.Dex.marker ∧ IsRecord d.mkt.old d.pid Rec.Market.size Rec.Market.marker ∧
+  m.dex = d.dex.key ∧ pot.key m = d.auth.key ∧ d.auth.signed ∧ pot.key m ≠ Pubkey.zero ∧
+  d.vault.key = d.dex.before.vaultPda ∧ d.mint.key = d.dex.before.quoteMint ∧ TokenProgramAllowed d.token.key ∧
+  d.dest.old.lamports ≠ 0 ∧ d.vault.old.lamports ≠ 0 ∧ policy pot m (paid d)
+
+theorem guards_iff {pot : Pot} (d : Call pot) : guards d ↔ d.Allowed := by
+  simp only [guards, paid_eq, policy_iff, Call.Allowed]
+
+-- The original selector 25 result is the bankruptcy case of the common
+-- predicate. Its guard still comes from the decoded branch above.
+abbrev eligible (d : Call .bankruptcyBuffer) : Prop := guards d
+
+theorem allowed (d : Call .bankruptcyBuffer) : eligible d ↔ d.Allowed := guards_iff d
+
+theorem accepts {pot : Pot} (d : Call pot) (ready : d.TokensReady)
+    (setup : LocalTxSetup d.c d.metas d.sg d.ix d.pid) : guards d ↔ d.ok :=
+  (guards_iff d).trans ⟨fun h => works pot d h ready setup, allowedOfOk pot d⟩
+
+theorem effects {pot : Pot} (d : Call pot) (ok : d.ok) :
+    d.mkt.after = remaining pot d.mkt.before (paid d) ∧ d.mkt.OnlyDataChanges ∧
+    IsRecord d.mkt.new d.pid Rec.Market.size Rec.Market.marker ∧
+    d.OnlyChanges [d.mkt.key, d.dest.key, d.vault.key] ∧
+    PaysOut d.calls d.vault.key d.mint.key d.dest.key (paid d) d.dex.before.decimals ∧
+    Transferred d.c d.committed d.dex.before.quoteMint d.vault.key d.dest.key d.vault.key (paid d) := by
+  rw [update_eq, paid_eq]
+  obtain ⟨change_, frame, record⟩ := onlyThisPotPays pot d ok
+  obtain ⟨rest, call⟩ := nothingElseChanges pot d ok
+  exact ⟨change_, frame, record, rest, call, tokensArrive pot d ok⟩
+
+theorem witnesses :
+    (∀ pot : Pot, ∃ a b : Call pot, guards a ∧ Shown a b ∧ a.asked ≠ 0) ∧
+    ∃ a b : Call .reward, guards a ∧ Shown a b ∧ a.asked = 0 := by
+  constructor
+  · intro pot
+    obtain ⟨a, b, demo, amount⟩ := promisesNV.1 pot
+    exact ⟨a, b, (guards_iff a).mpr demo.1, demo, amount⟩
+  · obtain ⟨a, b, demo, amount⟩ := promisesNV.2
+    exact ⟨a, b, (guards_iff a).mpr demo.1, demo, amount⟩
+
+#print axioms Rootbit.CoreBuffer.offsets
+#print axioms Rootbit.CoreBuffer.guards_iff
+#print axioms Rootbit.CoreBuffer.accepts
+#print axioms Rootbit.CoreBuffer.effects
+#print axioms Rootbit.CoreBuffer.witnesses
+#print axioms Rootbit.CoreBuffer.allowed
+end Rootbit.CoreBuffer

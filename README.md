@@ -1,6 +1,23 @@
 # Percolator on Rootbit
 
-## Active port from Lean
+## Active experimental Core port
+
+[Reproduce the current comparison and inspect the proof boundaries](lean_core/REFERENCE.md).
+The Port CLI generates all 24 operations of [Lean Core abe5eed](https://github.com/aeyakovenko/percolator-lean/tree/abe5eed176d2a18e48cf4c430c3c76d571fc74ee)
+and links them into one Rootbit ELF. This includes Trade, Takeover,
+TradeWithMatcher and permissionless closure of an empty bankrupt portfolio.
+The reviewed profile uses zero manual handler bodies. It still requires
+explicit ABI mappings and supports a subset of the LeanSVM source language.
+
+Use **Unified Core and historical controls** for the exact build and scoped
+proofs, **Pinned Lean Core reference** for the independent build and signed
+comparisons, and **Lean kernel candidate with 24 selectors** for the separate
+elaborated graph. The earlier 23-operation projects remain regression controls.
+Formal parity and production readiness remain open.
+
+## Frozen Lean control at 84c1302
+
+For the following results, use [this checkout](https://github.com/SrMessiSOL/percolator-rootbit/tree/84c1302d6ece68b27dcb60697a200261ab083746).
 
 The [integrated Core program](lean_core/INTEGRATED.md) implements all
 **23 selectors** of [Lean Core revision 54c7ebe](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Program.lean)

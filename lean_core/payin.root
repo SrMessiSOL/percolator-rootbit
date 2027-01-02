@@ -1,0 +1,88 @@
+# Audit.PayIn. The goal is collateral or one of the two market buffers.
+# Phase flags are (at_cpi, commit) = (0,0), (1,0) or (1,1).
+# Before commit, observe the requested record credit and the old token amounts.
+program payin
+input tag:u8 amount:u64 at_cpi:u8 commit:u8 spl_result:u8 accounts:u64 data_size:u64 payer_signed:u8 goal_write:u8 source_write:u8 vault_write:u8 pid:pubkey dex_key:pubkey source_key:pubkey mint_key:pubkey vault_key:pubkey spl_key:pubkey classic:pubkey dex_owner:pubkey goal_owner:pubkey dex_size:u64 goal_size:u64 dex_sol:u64 goal_sol:u64 source_sol:u64 vault_sol:u64 dex_magic:u64 goal_magic:u64 goal_dex:pubkey stored_mint:pubkey stored_vault:pubkey status:u8
+account balances mut owned recorded:u64 paid_from:u64 vault:u64
+account payer signer
+
+ensures signed(payer) == 1
+ensures balances.recorded == old(balances.recorded) + amount
+ensures balances.paid_from + commit * amount == old(balances.paid_from)
+ensures balances.vault == old(balances.vault) + commit * amount
+
+# The seven actual keys must be pairwise distinct. The native account
+# declarations already separate the goal (balances) and payer.
+require accounts == 7
+require data_size >= 9
+require spl_key == classic
+require dex_key != balances.key
+require dex_key != payer.key
+require dex_key != source_key
+require dex_key != mint_key
+require dex_key != vault_key
+require dex_key != spl_key
+require balances.key != source_key
+require balances.key != mint_key
+require balances.key != vault_key
+require balances.key != spl_key
+require payer.key != source_key
+require payer.key != mint_key
+require payer.key != vault_key
+require payer.key != spl_key
+require source_key != mint_key
+require source_key != vault_key
+require source_key != spl_key
+require mint_key != vault_key
+require mint_key != spl_key
+require vault_key != spl_key
+
+# A signer declaration alone cannot represent a refused unsigned call.
+require payer_signed == 1
+require goal_write == 1
+require dex_owner == pid
+require goal_owner == pid
+require dex_sol > 0
+require goal_sol > 0
+require source_sol > 0
+require vault_sol > 0
+require dex_size == 80
+require dex_magic == 1480934480
+require stored_mint == mint_key
+require stored_vault == vault_key
+require goal_dex == dex_key
+if tag == 6
+    require goal_size == 904
+    require goal_magic == 1330398800
+else
+    if tag != 8
+        require tag == 24
+    end
+    require goal_size == 472
+    require goal_magic == 1347701581
+    require status <= 1
+end
+require amount > 0
+require balances.recorded <= 18446744073709551615 - amount
+prove safe(balances.recorded + amount) == 1
+balances.recorded = balances.recorded + amount
+
+# The linker defers these two writable checks to the token CPI.
+require at_cpi <= 1
+require commit <= at_cpi
+if at_cpi == 1
+    require source_write == 1
+    require vault_write == 1
+end
+if commit == 1
+    require spl_result == 1
+    require amount <= balances.paid_from
+    require balances.vault <= 18446744073709551615 - amount
+    prove safe(balances.paid_from - amount) == 1
+    balances.paid_from = balances.paid_from - amount
+    prove safe(balances.vault + amount) == 1
+    balances.vault = balances.vault + amount
+else
+    require commit == 0
+end
+accept

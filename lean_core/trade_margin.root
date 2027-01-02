@@ -1,0 +1,28 @@
+# Trade.MoreNeedsAll at the final margin guards.
+program trade_margin
+input needs_initial:u8 stale:u8 received:u64 paid:u64 credit:u64
+account balances mut owned capital:u64 locked:u64 mm:u64 im:u64
+
+ensures balances.locked <= 18446744073709551615 - balances.capital
+require balances.locked <= 18446744073709551615 - balances.capital
+prove safe(balances.capital + balances.locked) == 1
+let cash:u64 = balances.capital + balances.locked
+if needs_initial != 0
+    require stale == 0
+    require balances.locked == balances.mm
+    if balances.im > cash
+        prove safe(balances.im - cash) == 1
+        require balances.im - cash <= credit
+    end
+    prove balances.im <= cash + credit
+    prove balances.locked == balances.mm
+    prove stale == 0
+else
+    if received < paid
+        require stale == 0
+        require balances.locked == balances.mm
+        prove balances.locked == balances.mm
+        prove stale == 0
+    end
+end
+accept

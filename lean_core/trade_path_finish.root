@@ -1,0 +1,33 @@
+# Affords uses credit only for initial margin. Reductions at the
+# mark have no entering quantity, outside payment or positive cost.
+program trade_path_finish
+input debt:u64 released:u64 got:u64 paid:u64 target:u64 other:u64 mm:u64 im:u64 credit:u64 needs:u64 stale:u64
+account balances mut owned free:u64 kept:u64
+ensures balances.free + balances.kept + debt + paid == old(balances.free) + old(balances.kept) + released + got
+ensures balances.kept + other <= mm
+require target + other <= mm
+balances.free = balances.free - debt
+balances.free = balances.free + released
+balances.free = balances.free + got
+balances.free = balances.free - paid
+let gap:u64 = target - balances.kept
+var more:u64 = gap
+if more > balances.free
+    more = balances.free
+end
+balances.free = balances.free - more
+balances.kept = balances.kept + more
+let locked:u64 = balances.kept + other
+let cash:u64 = balances.free + locked
+if needs != 0
+    require stale == 0
+    require locked == mm
+    if cash < im
+        require im - cash <= credit
+    end
+end
+if paid > got
+    require stale == 0
+    require locked == mm
+end
+accept

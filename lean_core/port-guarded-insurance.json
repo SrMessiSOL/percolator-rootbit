@@ -1,0 +1,62 @@
+{
+  "family": "guarded",
+  "entry": "insurance",
+  "program": "payout_insurance",
+  "roles": {
+    "dex": "dex",
+    "mkt": "market",
+    "auth": "authority",
+    "dest": "destination",
+    "mint": "mint",
+    "vault": "vault",
+    "token": "spl"
+  },
+  "layout": {
+    "dex": {
+      "fields": {
+        "vaultBump": "vault_bump",
+        "decimals": "decimals",
+        "quoteMint": "quote",
+        "vaultPda": "vault_address"
+      },
+      "gaps": {
+        "allowFreeze": "options",
+        "nextMarketId": "unused"
+      }
+    },
+    "mkt": {
+      "fields": {
+        "status": "status",
+        "reserved": "flags",
+        "maxFrontBps": "front",
+        "marketId": "mid",
+        "dex": "exchange",
+        "insuranceAuth": "insurance_key",
+        "bufferAuth": "buffer_key",
+        "markPrice": "mark",
+        "oiLong": "longs",
+        "oiShort": "shorts",
+        "realizedPool": "pool",
+        "insurance": "insurance",
+        "totalPosPnl": "gains",
+        "insFronted": "lent",
+        "buffer": "buffer",
+        "minBufferBps": "min_buffer"
+      },
+      "gaps": {
+        "oracleAuth": "identities",
+        "rentTo": "terms",
+        "lastOracleSlot": "pricing",
+        "rawBasisLong": "open_counts",
+        "rewardAccrued": "tail"
+      }
+    }
+  },
+  "errors": {
+    "entry": 109,
+    "alias": 109,
+    "instruction": 30,
+    "rent": 31,
+    "overflow": 34
+  }
+}

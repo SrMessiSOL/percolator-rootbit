@@ -1,0 +1,39 @@
+# Never 2d and 2e for a market that was active at origin.
+# Unrelated instructions and time alone take the unchanged branch.
+program market_clock
+input origin:u64 now:u64 next_stage:u8
+account balances mut owned stage:u8 since:u64 slot:u64
+
+ensures balances.stage >= old(balances.stage)
+ensures balances.stage <= 2
+ensures balances.slot >= old(balances.slot)
+ensures balances.slot >= origin
+
+require origin <= balances.slot
+require balances.slot <= now
+require balances.stage <= 2
+if balances.stage == 1
+    require balances.since >= origin
+end
+if balances.stage == 2
+    require balances.slot > origin
+end
+if balances.stage != next_stage
+    if balances.stage == 0
+        require next_stage == 1
+        balances.since = now
+    else
+        require balances.stage == 1
+        require next_stage == 2
+        require balances.since < now
+    end
+    balances.stage = next_stage
+end
+balances.slot = now
+if balances.stage == 1
+    prove balances.since >= origin
+end
+if balances.stage == 2
+    prove balances.slot > origin
+end
+accept

@@ -1,0 +1,22 @@
+# The second pass pays debts and uses only the surplus for new locks.
+# The surplus tracks a subset of the available cash.
+program walk_cash_payment
+input payment:u64 repaid:u64 filled:u64
+account balances mut owned pool:u64 cross:u64 locked:u64 available:u64 spare:u64
+
+ensures balances.pool + balances.cross + balances.available == old(balances.pool) + old(balances.cross) + old(balances.available)
+ensures balances.locked + balances.spare == old(balances.locked) + old(balances.spare)
+
+require payment <= balances.available
+require repaid <= payment
+let retained:u64 = payment - repaid
+require balances.cross <= 18446744073709551615 - repaid
+require balances.pool <= 18446744073709551615 - retained
+balances.available = balances.available - payment
+balances.cross = balances.cross + repaid
+balances.pool = balances.pool + retained
+require filled <= balances.spare
+require balances.locked <= 18446744073709551615 - filled
+balances.spare = balances.spare - filled
+balances.locked = balances.locked + filled
+accept

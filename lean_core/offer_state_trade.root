@@ -1,0 +1,25 @@
+# Publish one of the two portfolios after the paired trade.
+# "here" is its previous lock total in the traded markets.
+program offer_state_trade
+input here:u64 debt:u64 released:u64 got:u64 paid:u64 kept:u64 maintenance:u64 initial:u64 other_mm:u64 other_im:u64
+account balances mut owned cash:u64 locked:u64 mm:u64 im:u64
+ensures balances.cash + balances.locked + debt + paid + here == old(balances.cash) + old(balances.locked) + released + got + kept
+ensures balances.locked <= balances.mm
+ensures balances.mm == maintenance + other_mm
+ensures balances.im == initial + other_im
+balances.locked = balances.locked - here
+require balances.locked <= other_mm
+balances.cash = balances.cash - debt
+balances.cash = balances.cash + released
+balances.cash = balances.cash + got
+balances.cash = balances.cash - paid
+var extra:u64 = maintenance - kept
+if extra > balances.cash
+    extra = balances.cash
+end
+balances.cash = balances.cash - extra
+balances.locked = balances.locked + kept
+balances.locked = balances.locked + extra
+balances.mm = maintenance + other_mm
+balances.im = initial + other_im
+accept

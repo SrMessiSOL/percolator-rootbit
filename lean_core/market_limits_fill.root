@@ -1,0 +1,21 @@
+# A single successful side of a fill. Quantities are the generated
+# counts before and after contract-to-unit conversion.
+program market_limits_fill
+input removes:u64 adds:u64 taken:u64 issued:u64
+account balances mut owned oi:u64 raw:u64
+
+ensures balances.oi <= balances.raw
+ensures balances.raw <= 10000000000000000
+ensures balances.oi + removes == old(balances.oi) + adds
+ensures balances.raw + taken == old(balances.raw) + issued
+
+require balances.oi <= balances.raw
+require balances.raw <= 10000000000000000
+require removes <= balances.oi
+require taken <= balances.raw
+require taken + balances.oi <= balances.raw + removes
+require adds <= issued
+balances.oi = balances.oi - removes + adds
+balances.raw = balances.raw - taken + issued
+require balances.raw <= 10000000000000000
+accept

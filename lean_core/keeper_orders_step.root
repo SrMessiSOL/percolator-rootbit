@@ -1,0 +1,29 @@
+# KeepersExample. One long position, no advance, margin five.
+# A price loss in this example is always covered by the old lock.
+program keeper_orders_step
+input rise:u64 fall:u64
+account balances mut owned pool:u64 owed:u64 capital:u64 locked:u64 unpaid:u64 paid:u64
+
+ensures balances.pool + balances.capital + balances.locked == old(balances.pool) + old(balances.capital) + old(balances.locked)
+ensures balances.locked == 5
+ensures balances.owed + balances.paid == old(balances.owed) + rise
+ensures balances.unpaid + balances.paid == old(balances.unpaid) + rise
+balances.locked = balances.locked - fall
+balances.pool = balances.pool + fall
+balances.owed = balances.owed + rise
+balances.unpaid = balances.unpaid + rise
+balances.paid = 0
+if balances.pool >= balances.owed
+    balances.paid = balances.unpaid
+else
+    let others:u64 = balances.owed - balances.unpaid
+    if balances.pool > others
+        balances.paid = balances.pool - others
+    end
+end
+balances.pool = balances.pool - balances.paid
+balances.owed = balances.owed - balances.paid
+balances.unpaid = balances.unpaid - balances.paid
+balances.capital = balances.capital + balances.paid + (balances.locked - 5)
+balances.locked = 5
+accept

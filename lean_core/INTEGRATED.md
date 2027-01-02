@@ -1,5 +1,9 @@
 # Integrated Lean Core on Rootbit
 
+> Historical record for the 54c7ebe ABI. Reproduce these numbers and limits
+> from [84c1302](https://github.com/SrMessiSOL/percolator-rootbit/tree/84c1302d6ece68b27dcb60697a200261ab083746).
+> See [current scope, commands and verification evidence](REFERENCE.md) for 521fd3c.
+
 The [23 rows of Core](https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd/Percolator/Core/Program.lean)
 at `54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd` are the scope. This is a
 source implementation in Rootbit. The original ELF is used only in tests.

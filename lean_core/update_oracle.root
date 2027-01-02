@@ -1,7 +1,7 @@
 program update_oracle
 checked integers
 input tag:u8 price:u64
-account market mut owned magic:u32 status:u8 pad:opaque43 updater:pubkey terms:opaque160 move:u64 limits:opaque24 config:u64 mark:u64 last:u64 premium:u64 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 balances:opaque72 rem_long:u64 rem_short:u64 since:u64 owed:u64
+account market mut owned magic:u32 status:u8 pad:opaque43 updater:pubkey terms:opaque160 move:u64 limits:opaque24 config:u64 mark:u64 last:u64 premium:u64 long_k:u64 short_k:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 balances:opaque72 rem_long:u64 rem_short:u64 since:u64 owed:u64 wind_down_terms:opaque16
 account authority signer
 require market.lamports != 0 else 31
 require market.magic == 1347701581 else 100

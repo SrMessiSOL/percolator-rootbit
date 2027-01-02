@@ -1,0 +1,25 @@
+# GoodAnswer and WithinLimits for one selected row.
+program answer_quote
+input index:u64 count:u64 buys:u8 requested:u64 limit:u64
+account balances mut owned price:u64 quantity:u64 at_price:u64 at_qty:u64
+
+ensures balances.price > 0
+ensures balances.price <= 1000000000000
+ensures balances.quantity > 0
+ensures balances.quantity <= requested
+ensures balances.at_qty + 8 <= 144
+ensures balances.at_qty == balances.at_price + 8
+require count <= 8
+require index < count
+balances.at_price = 16 + index * 16
+balances.at_qty = balances.at_price + 8
+require balances.quantity > 0
+require balances.quantity <= requested
+require balances.price > 0
+require balances.price <= 1000000000000
+if buys == 0
+    require limit <= balances.price
+else
+    require balances.price <= limit
+end
+accept

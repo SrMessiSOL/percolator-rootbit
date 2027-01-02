@@ -1,0 +1,6 @@
+# Takeover is at the mark. Price distance vanishes even if no room remains.
+program offer_call_atmark
+account balances mut owned status:u8
+ensures balances.status == 0
+require balances.status == 0
+accept

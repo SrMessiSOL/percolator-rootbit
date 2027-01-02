@@ -1,0 +1,11 @@
+# Trade finish and takeover settle cash in the same order.
+program offer_call_funds
+input debt:u64 released:u64 received:u64 paid:u64
+account balances mut owned cash:u64
+
+ensures balances.cash + paid + debt == old(balances.cash) + released + received
+balances.cash = balances.cash - debt
+balances.cash = balances.cash + released
+balances.cash = balances.cash + received
+balances.cash = balances.cash - paid
+accept

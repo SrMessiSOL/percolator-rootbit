@@ -1,0 +1,22 @@
+# Never 3, an existing portfolio on a step its old owner did not sign.
+# Unsigned trades may move margin or capital between records.
+program unsigned_portfolio
+input vault_fell:u8 new_capital:u64 new_locked:u64
+account balances mut owned marker:u64 exchange:pubkey holder:pubkey matcher:pubkey capital:u64 locked:u64
+
+ensures balances.marker == old(balances.marker)
+ensures balances.exchange == old(balances.exchange)
+ensures balances.holder == old(balances.holder)
+ensures balances.matcher == old(balances.matcher)
+
+require balances.marker == 1330398800
+if vault_fell == 1
+    require new_capital >= balances.capital
+    require new_locked == balances.locked
+end
+balances.capital = new_capital
+balances.locked = new_locked
+if vault_fell == 1
+    prove old(balances.capital) + old(balances.locked) <= balances.capital + balances.locked
+end
+accept

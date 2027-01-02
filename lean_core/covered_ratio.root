@@ -1,0 +1,36 @@
+# Never.CountsAreExact, resolved branch. The source checks the wide quotient.
+program covered_ratio
+input action:u8 gain:u64 paid:u64
+account balances mut owned pool:u64 gains:u64 numerator:u64 denominator:u64
+
+ensures balances.numerator <= balances.denominator
+ensures balances.gains + gain == old(balances.gains)
+ensures balances.pool + paid <= old(balances.pool)
+
+if action == 16
+    require gain == 0
+    require paid == 0
+    balances.denominator = balances.gains
+    balances.numerator = balances.gains
+    if balances.pool < balances.gains
+        balances.numerator = balances.pool
+    end
+else
+    require action == 17
+    require balances.numerator <= balances.denominator
+    require paid <= gain
+    require paid <= balances.pool
+    require gain <= balances.gains
+    prove safe(balances.gains - gain) == 1
+    balances.gains = balances.gains - gain
+    prove safe(balances.pool - paid) == 1
+    balances.pool = balances.pool - paid
+    prove balances.numerator == old(balances.numerator)
+    prove balances.denominator == old(balances.denominator)
+end
+if balances.gains == 0
+    balances.pool = 0
+else
+    prove balances.pool + paid == old(balances.pool)
+end
+accept

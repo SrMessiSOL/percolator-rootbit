@@ -1,0 +1,11 @@
+# No reserve is asked in a market with no directional positions.
+program empty_buffer
+input long_units:u64 short_units:u64 long_open:u64 short_open:u64
+account balances mut owned ask:u64
+ensures balances.ask == 0
+require long_units == 0
+require short_units == 0
+require long_open <= long_units
+require short_open <= short_units
+balances.ask = 0
+accept

@@ -1,0 +1,41 @@
+# Exact.Counted for the selected row and its market.
+# A retained flat row and an erased row contribute the same three zeros.
+program count_market
+input erased:u64
+account balances mut owned long_raw:u64 short_raw:u64 legs:u64 side:u64 units:u64
+
+ensures balances.long_raw <= old(balances.long_raw)
+ensures balances.short_raw <= old(balances.short_raw)
+ensures balances.legs <= old(balances.legs)
+ensures balances.long_raw + balances.short_raw + old(balances.units) == old(balances.long_raw) + old(balances.short_raw) + balances.units
+
+require erased <= 1
+require balances.side <= 2
+if balances.side == 0
+    require balances.units == 0
+end
+if erased == 1
+    if balances.side != 0
+        require balances.legs > 0
+        balances.legs = balances.legs - 1
+        prove balances.legs + 1 == old(balances.legs)
+        if balances.side == 1
+            require balances.long_raw >= balances.units
+            balances.long_raw = balances.long_raw - balances.units
+            prove balances.long_raw + balances.units == old(balances.long_raw)
+            prove balances.short_raw == old(balances.short_raw)
+        else
+            require balances.short_raw >= balances.units
+            balances.short_raw = balances.short_raw - balances.units
+            prove balances.short_raw + balances.units == old(balances.short_raw)
+            prove balances.long_raw == old(balances.long_raw)
+        end
+        balances.side = 0
+        balances.units = 0
+    end
+else
+    prove balances.legs == old(balances.legs)
+    prove balances.side == old(balances.side)
+    prove balances.units == old(balances.units)
+end
+accept

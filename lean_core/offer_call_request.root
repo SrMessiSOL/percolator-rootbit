@@ -1,0 +1,9 @@
+# Spread and price-limit checks for a nonempty matcher request.
+program offer_call_request
+input order_limit:u64 initial:u64 maintenance:u64
+account balances mut owned spread:u64
+ensures balances.spread + maintenance == initial
+ensures order_limit > 0
+require order_limit != 0
+balances.spread = initial - maintenance
+accept

@@ -1,0 +1,40 @@
+# Remaining word comparisons between two expressions in the current frame.
+# The selector of the relation is fixed by the instruction at the site.
+program offer_call_relation
+input relation:u8 right:u64
+account balances mut owned left:u64
+
+if relation == 0
+    require balances.left <= right
+    require right <= balances.left
+    prove balances.left == right
+else
+    if relation == 1
+        if balances.left < right
+            prove balances.left != right
+        else
+            require right < balances.left
+            prove balances.left != right
+        end
+    else
+        if relation == 2
+            require right > balances.left
+            prove balances.left < right
+        else
+            if relation == 3
+                require right >= balances.left
+                prove balances.left <= right
+            else
+                if relation == 4
+                    require right < balances.left
+                    prove balances.left > right
+                else
+                    require relation == 5
+                    require right <= balances.left
+                    prove balances.left >= right
+                end
+            end
+        end
+    end
+end
+accept

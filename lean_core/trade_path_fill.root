@@ -1,0 +1,28 @@
+# One positive fill in market order. Credit includes the scan of
+# untouched positions, counts includes their existing stale bits.
+program trade_path_fill
+input add_debtT:u64 add_releaseT:u64 add_gotT:u64 add_paidT:u64 add_debtM:u64 add_releaseM:u64 add_gotM:u64 add_paidM:u64 add_creditT:u64 add_creditM:u64 add_counts:u64
+account balances mut owned debtT:u64 releaseT:u64 gotT:u64 paidT:u64 debtM:u64 releaseM:u64 gotM:u64 paidM:u64 creditT:u64 creditM:u64 counts:u64
+ensures balances.debtT == old(balances.debtT) + add_debtT
+ensures balances.releaseT == old(balances.releaseT) + add_releaseT
+ensures balances.gotT == old(balances.gotT) + add_gotT
+ensures balances.paidT == old(balances.paidT) + add_paidT
+ensures balances.debtM == old(balances.debtM) + add_debtM
+ensures balances.releaseM == old(balances.releaseM) + add_releaseM
+ensures balances.gotM == old(balances.gotM) + add_gotM
+ensures balances.paidM == old(balances.paidM) + add_paidM
+ensures balances.creditT == old(balances.creditT) + add_creditT
+ensures balances.creditM == old(balances.creditM) + add_creditM
+ensures balances.counts == old(balances.counts) + add_counts
+balances.debtT = balances.debtT + add_debtT
+balances.releaseT = balances.releaseT + add_releaseT
+balances.gotT = balances.gotT + add_gotT
+balances.paidT = balances.paidT + add_paidT
+balances.debtM = balances.debtM + add_debtM
+balances.releaseM = balances.releaseM + add_releaseM
+balances.gotM = balances.gotM + add_gotM
+balances.paidM = balances.paidM + add_paidM
+balances.creditT = balances.creditT + add_creditT
+balances.creditM = balances.creditM + add_creditM
+balances.counts = balances.counts + add_counts
+accept

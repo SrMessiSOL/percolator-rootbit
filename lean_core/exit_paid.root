@@ -1,0 +1,19 @@
+# Exit. The old cash floor after losses is separate from new shares.
+# Large losses are subtracted before this observation. Payments never
+# rely on unused headroom in another recipient's token account.
+program exit_paid
+input share:u64
+account balances mut owned floor_money:u64 gained:u64 capital:u64
+
+ensures balances.gained == old(balances.gained) + share
+ensures balances.capital == old(balances.capital) + share
+ensures balances.floor_money + balances.gained <= balances.capital
+ensures balances.floor_money == old(balances.floor_money)
+
+require balances.floor_money <= balances.capital
+require balances.gained <= balances.capital - balances.floor_money
+require share <= 18446744073709551615 - balances.capital
+prove safe(balances.gained + share) == 1
+balances.gained = balances.gained + share
+balances.capital = balances.capital + share
+accept

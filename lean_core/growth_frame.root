@@ -1,0 +1,15 @@
+# Never 6. Each non-growing row survives intact or loses its side.
+program growth_frame
+input clear:u8
+account balances mut owned side:u64 units:u64
+
+ensures balances.units <= old(balances.units)
+if clear == 1
+    balances.side = 0
+    balances.units = 0
+    prove balances.side == 0
+else
+    prove balances.side == old(balances.side)
+    prove balances.units == old(balances.units)
+end
+accept

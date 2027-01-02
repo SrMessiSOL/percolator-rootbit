@@ -1,0 +1,58 @@
+/- Source projection of the linked close_portfolio.root @digest@.
+   Inputs are the audit's decoded accounts and signed message. The reference
+   post-state is used to check the predicted recipient, credit and frame.
+   The projection trusts the source reader and the semantics of close. -/
+set_option autoImplicit false
+namespace Rootbit.Core.OwnerClose
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Audit Percolator.Core.Audit.OwnerOps
+
+theorem layout :
+    Rec.Portfolio.accountSize = @size@ ∧ Rec.Portfolio.ownerOff = @trader@ ∧
+    Rec.Portfolio.capitalOff = @capital@ ∧ Rec.Portfolio.totalLockedMmOff = @locked@ ∧
+    Rec.Portfolio.totalMmOff = @maintenance@ ∧ Rec.Portfolio.totalImOff = @initial@ ∧
+    Rec.Portfolio.size = @base@ ∧ Rec.Leg.size = @stride@ ∧ Rec.Leg.activeOff = 0 ∧ MAX_LEGS = @count@ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+private def room (old rent : UInt64) : Prop := old.toNat ≤ @max@ - rent.toNat
+
+private theorem room_iff (old rent : UInt64) :
+    room old rent ↔ Fits (old.toNat + rent.toNat) := by
+  have small : rent.toNat < 2 ^ 64 := rent.toNat_lt
+  unfold room Fits
+  omega
+
+def guards (d : ClosePfl) : Prop :=
+  let a := d.pfl.old
+  byteArrayRead d.ix 0 = 19 ∧
+  d.metas.length = 2 ∧ d.Distinct ∧ d.ix.size = 1 ∧ d.pfl.writable ∧ d.owner.writable ∧ d.owner.signed ∧
+  (a.lamports ≠ 0 ∧ a.owner = d.pid ∧ a.data.size = @size@ ∧ byteArrayReadU32 a.data @magic@ = @marker@) ∧
+  (Rec.Portfolio.readBytes a.data).owner = d.owner.key ∧
+  byteArrayReadU64 a.data @capital@ = 0 ∧ byteArrayReadU64 a.data @locked@ = 0 ∧
+  byteArrayReadU64 a.data @maintenance@ = 0 ∧ byteArrayReadU64 a.data @initial@ = 0 ∧
+  (∀ j < @count@, (positionIn a.data j).active = 0) ∧ room d.owner.old.lamports a.lamports
+
+theorem guards_iff (d : ClosePfl) : guards d ↔ d.Allowed := by
+  simp only [guards, room_iff]
+  exact ⟨fun h => h.2, fun h => ⟨d.opcode.2, h⟩⟩
+
+theorem accepts (d : ClosePfl) : guards d ↔ d.ok :=
+  (guards_iff d).trans ⟨portfolio_works d, portfolio_onlyIf d⟩
+
+def credit (d : ClosePfl) : Nat := d.owner.old.lamports.toNat + d.pfl.old.lamports.toNat
+
+theorem refund (d : ClosePfl) (pass : guards d) :
+    d.pfl.Closed ∧ d.owner.new.lamports.toNat = credit d ∧
+    d.owner.new = { d.owner.old with lamports := d.owner.new.lamports } ∧
+    d.OnlyChanges [d.pfl.key, d.owner.key] :=
+  portfolio_effect d ((accepts d).mp pass)
+
+theorem witness : ∃ d : ClosePfl, guards d ∧ d.ok := by
+  obtain ⟨d, ok⟩ := Percolator.Core.Proofs.OwnerExamples.examples.2.1
+  exact ⟨d, (accepts d).mpr ok, ok⟩
+
+#print axioms Rootbit.Core.OwnerClose.witness
+#print axioms Rootbit.Core.OwnerClose.layout
+#print axioms Rootbit.Core.OwnerClose.guards_iff
+#print axioms Rootbit.Core.OwnerClose.accepts
+#print axioms Rootbit.Core.OwnerClose.refund
+end Rootbit.Core.OwnerClose

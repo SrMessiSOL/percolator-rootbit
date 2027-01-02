@@ -1,0 +1,19 @@
+# First visit. Only the debt saturates. Free money must fit.
+program walk_call_look
+input left:u64 margin:u64 paid:u64 due:u64
+account balances mut owned free:u64 debt:u64 kept:u64
+
+ensures balances.debt >= old(balances.debt)
+ensures balances.free + balances.kept == old(balances.free) + left + paid
+balances.kept = left
+if left > margin
+    balances.kept = margin
+end
+balances.free = balances.free + (left - balances.kept)
+balances.free = balances.free + paid
+if due > 18446744073709551615 - balances.debt
+    balances.debt = 18446744073709551615
+else
+    balances.debt = balances.debt + due
+end
+accept

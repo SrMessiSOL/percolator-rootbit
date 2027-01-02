@@ -1,0 +1,37 @@
+# Never 5. The unpaid gain at 17 is not part of owedBy.
+program internal_settle
+input tag:u8 pay:u64 final_claim:u8 cross_key:u8 reward_key:u8 buffer_key:u8
+account balances mut owned capital:u64 locked:u64 pool:u64 cross:u64 rewards:u64 buffer:u64 vault:u64
+
+ensures balances.capital + balances.locked + balances.pool + balances.cross + balances.rewards + balances.buffer == old(balances.capital) + old(balances.locked) + old(balances.pool) + old(balances.cross) + old(balances.rewards) + old(balances.buffer)
+ensures balances.vault == old(balances.vault)
+
+balances.capital = balances.capital + pay
+if tag == 13
+    balances.locked = balances.locked - pay
+else
+    require tag == 17
+    balances.pool = balances.pool - pay
+    if final_claim == 1
+        if cross_key == 0
+            balances.rewards = balances.rewards + balances.cross + balances.pool
+            balances.cross = 0
+            if buffer_key == 0
+                balances.rewards = balances.rewards + balances.buffer
+                balances.buffer = 0
+            end
+        else
+            balances.cross = balances.cross + balances.pool
+            if buffer_key == 0
+                if reward_key == 0
+                    balances.cross = balances.cross + balances.buffer
+                else
+                    balances.rewards = balances.rewards + balances.buffer
+                end
+                balances.buffer = 0
+            end
+        end
+        balances.pool = 0
+    end
+end
+accept

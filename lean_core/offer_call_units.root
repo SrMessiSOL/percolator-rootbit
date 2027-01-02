@@ -1,0 +1,13 @@
+# Select the uncut basis or the full width quotient on a cut side.
+program offer_call_units
+input raw:u64 side_basis:u64 side_oi:u64 low:u64 high:u64
+account balances mut owned units:u64
+if side_basis <= side_oi
+    balances.units = raw
+    prove balances.units == raw
+else
+    require high == 0
+    balances.units = low
+    prove balances.units == low
+end
+accept

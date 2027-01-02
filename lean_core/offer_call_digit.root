@@ -1,0 +1,6 @@
+# Zero indicates padding. Otherwise the digit encodes a row plus one.
+program offer_call_digit
+account balances mut owned digit:u64
+ensures balances.digit <= 8
+require balances.digit <= 8
+accept

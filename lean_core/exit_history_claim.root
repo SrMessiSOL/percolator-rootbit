@@ -1,0 +1,19 @@
+# For a single market the portfolio can retain other locks throughout the claims.
+program exit_history_claim
+input share:u64
+account balances mut owned cash:u64 locked:u64 floor_money:u64 previous:u64 money:u64
+
+ensures balances.cash == old(balances.cash) + share
+ensures balances.locked == old(balances.locked)
+ensures balances.money == balances.cash + balances.locked
+ensures balances.floor_money + balances.previous <= balances.money
+
+require balances.locked <= 18446744073709551615 - balances.cash
+let start:u64 = balances.cash + balances.locked
+require balances.floor_money <= start
+require balances.previous <= start - balances.floor_money
+require share <= 18446744073709551615 - start
+balances.previous = balances.previous + share
+balances.cash = balances.cash + share
+balances.money = balances.cash + balances.locked
+accept

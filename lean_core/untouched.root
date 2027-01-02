@@ -1,0 +1,11 @@
+# A portfolio outside the call's markets, without owner or matcher consent.
+program untouched
+input deposit:u64
+account balances mut owned capital:u64 locked:u64 row_word:u64
+ensures balances.capital >= old(balances.capital)
+ensures balances.locked == old(balances.locked)
+ensures balances.row_word == old(balances.row_word)
+require deposit <= 18446744073709551615 - balances.capital
+prove safe(balances.capital + deposit) == 1
+balances.capital = balances.capital + deposit
+accept

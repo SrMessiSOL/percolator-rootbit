@@ -1,0 +1,35 @@
+# Withdraw.Call.Allowed on an arbitrary slot. Ratios are checked in source_lookup.
+program withdraw_position
+input occupied:u8 side:u8 found:u8 rent:u64 marker:u64 status:u8 mark:u64 now:u64 last_slot:u64 max_age:u64 long_index:u64 short_index:u64 value_fits:u8 margins_fit:u8 computed_mm:u64 computed_im:u64
+account balances mut owned entry_index:u64 cached_mm:u64 cached_im:u64 locked:u64
+
+ensures balances.entry_index == old(balances.entry_index)
+ensures balances.cached_mm == old(balances.cached_mm)
+ensures balances.cached_im == old(balances.cached_im)
+ensures balances.locked == old(balances.locked)
+
+if occupied != 0
+    if side != 0
+        require found == 1
+        require rent > 0
+        require marker == 1347701581
+        if side == 1
+            require balances.entry_index == long_index
+        else
+            require balances.entry_index == short_index
+        end
+        if status == 0
+            require mark > 0
+            if now > last_slot
+                prove safe(now - last_slot) == 1
+                require now - last_slot <= max_age
+            end
+        end
+        require value_fits == 1
+        require margins_fit == 1
+        require balances.cached_mm == computed_mm
+        require balances.cached_im == computed_im
+        require balances.locked >= balances.cached_mm
+    end
+end
+accept

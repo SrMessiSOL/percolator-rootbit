@@ -1,0 +1,22 @@
+{
+  "family": "lookup-debit",
+  "module": "Percolator.Core.Impl.WithdrawCollateral",
+  "program": "withdraw_collateral",
+  "roles": {
+    "dex":"dex", "pfl":"portfolio", "owner":"owner", "dest":"destination",
+    "mint":"mint", "vault":"vault", "token":"spl"
+  },
+  "table":"markets",
+  "layout": {
+    "dex": {
+      "fields":{"vaultBump":"vault_bump","decimals":"decimals","quoteMint":"quote","vaultPda":"vault_address","nextMarketId":"serial"},
+      "gaps":{"allowFreeze":"options"}
+    },
+    "pfl": {
+      "fields":{"reserved":"reserved","dex":"exchange","owner":"trader","matcherCtx":"matcher","capital":"capital",
+                "totalLockedMm":"locked","totalMm":"maintenance","totalIm":"initial"},
+      "gaps":{"array":"positions"}
+    }
+  },
+  "errors":{"entry":109, "alias":109, "instruction":30, "rent":31, "overflow":34}
+}

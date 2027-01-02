@@ -1,0 +1,6 @@
+program offer_call_key
+input expected:pubkey
+account balances mut owned exchange:pubkey
+ensures balances.exchange == expected
+require expected == balances.exchange
+accept

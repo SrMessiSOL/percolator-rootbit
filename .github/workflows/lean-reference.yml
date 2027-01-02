@@ -1,0 +1,203 @@
+name: Pinned Lean Core reference
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lean-reference-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  reference:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - revision: be20f92b596b5ed8779714cc9aa4f4eb62838234
+            label: core-be20f92
+            size: 260608
+            digest: 1c5840cd5428aad17eadea6dc330c897bf655125bdcfa628acbbe32855333eca
+            svm: 7f545795dafe1424c436162726da5c09634775c0
+          - revision: a3e2efe61b8d38a71fa351bb04223ab964d1eb66
+            label: core-a3e2efe
+            size: 260296
+            digest: 162f869f5a92e4390f02430f44f82d62a53ebd0dd1cb68b3efef909b45636591
+          - revision: 521fd3c22984bb6dfc2274e93d0501729fb761ca
+            label: core-521fd3c
+            size: 255712
+            digest: 2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89
+          - revision: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+            label: core-abe5eed
+            size: 260200
+            digest: 4bb51399a2b554d185b2802cb9fbe683bf9bbc5d86d276ca96e814b7717ffdf8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: core
+        with:
+          path: build/percolator.so
+          key: lean-core-linux-${{ matrix.revision }}
+      - name: Install pinned Lean release
+        if: steps.core.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst \
+            -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" --strip-components=1 -C "$RUNNER_TEMP/lean"
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Build Core with upstream --certify
+        if: steps.core.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ${{ matrix.revision }}
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          lake build +Percolator.Core.Program lean-svm:lean-svm
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = ${{ matrix.svm || '8393f43f591e5caf7a0b4e68725d0d231bc7bc44' }}
+          mkdir -p build
+          LEAN_PATH=".lake/packages/lean-svm/.lake/build/lib/lean:.lake/build/lib/lean" \
+            .lake/packages/lean-svm/.lake/build/bin/lean-svm build Percolator.Core.Program Percolator.Core.program -o build/percolator.so --certify
+      - name: Check upstream Core manifest and independent digest on every run
+        run: |
+          set -euo pipefail
+          test "$(stat -c%s build/percolator.so)" = ${{ matrix.size }}
+          echo "${{ matrix.digest }}  build/percolator.so" | sha256sum -c -
+          jq -e 'map(select(.entry == "Percolator.Core.program")) == [{"entry":"Percolator.Core.program","file":"percolator.so","size":${{ matrix.size }},"sha256":"${{ matrix.digest }}"}]' programs.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.label }}
+          path: build/percolator.so
+          if-no-files-found: error
+  current-replay:
+    name: Core at be20f92 against the certified reference
+    needs: reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 9522e0781ffeea7a57062e217287f684d74baaf6
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: be20f92b596b5ed8779714cc9aa4f4eb62838234
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and runtime
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-be20f92
+          path: reference
+      - name: Generate all current Core entries
+        run: python -I port/lean_core/current_core.py base previous upstream "$RUNNER_TEMP/project"
+      - name: Withdraw all and close in one signed transaction
+        run: python -I port/tests/test_current_exit.py "$RUNNER_TEMP/project" reference/percolator.so
+      - name: Compare liquidations, clearance and withdrawals on both sides
+        if: success() || failure()
+        run: python -I port/tests/test_current_buffers.py "$RUNNER_TEMP/project" reference/percolator.so
+      - name: Compare the signed history, ledger, closures and rollbacks
+        if: success() || failure()
+        run: python -I port/tests/test_current_history.py "$RUNNER_TEMP/project" reference/percolator.so
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: core-be20f92-differential
+          path: ${{ runner.temp }}/project/
+          if-no-files-found: error
+  replay:
+    name: Historical replay at abe5eed
+    needs: reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-latest
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-abe5eed
+          path: upstream
+      - name: Generate the reviewed 24-selector project
+        run: python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$RUNNER_TEMP/current"
+      - name: Verify the exact independently linked program
+        run: echo "8fbc00eabf74dbf0906be76ce949e99c8fb818725da3f4e6e6e10fabb9fd1e38  $RUNNER_TEMP/current/program.elf" | sha256sum -c -
+      - name: Compare signed histories, liquidation, close and late rollback
+        run: python -I port/tests/test_candidate_replay.py "$RUNNER_TEMP/current" upstream/percolator.so
+      - name: Compare thin liquidations at and around the fee boundary
+        if: success() || failure()
+        run: python -I port/tests/test_candidate_thin.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
+      - name: Check same-slot refresh and liquidation after an SPL deposit
+        if: success() || failure()
+        run: python -I port/tests/test_candidate_rescue.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
+      - name: Compare every unused opcode, empty input and a valid control
+        if: success() || failure()
+        run: python -I port/tests/test_candidate_dispatch.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
+      - name: Check collateral flag clearing and token CPI receipts
+        if: success() || failure()
+        run: python -I port/tests/test_bounty_transfers.py "$RUNNER_TEMP/current/program.elf" upstream/percolator.so
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: current-differential
+          path: ${{ runner.temp }}/current/
+          if-no-files-found: error

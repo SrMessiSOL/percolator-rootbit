@@ -1,0 +1,18 @@
+# Never 2b. Existing DEX. Fresh initialization is a separate transition.
+# The first 8 bytes include the marker, bump, decimals, consent and padding.
+program dex_stays
+input opens:u8
+account balances mut owned header:u64 quote:pubkey vault:pubkey next_id:u64
+
+ensures balances.header == old(balances.header)
+ensures balances.quote == old(balances.quote)
+ensures balances.vault == old(balances.vault)
+ensures balances.next_id >= old(balances.next_id)
+
+require opens <= 1
+if opens == 1
+    require balances.next_id < 18446744073709551615
+    prove safe(balances.next_id + 1) == 1
+    balances.next_id = balances.next_id + 1
+end
+accept

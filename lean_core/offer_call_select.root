@@ -1,0 +1,13 @@
+# A hit takes precedence even if a lower-numbered row is free.
+program offer_call_select
+input first:u64 spare:u64
+account balances mut owned position:u64
+
+ensures balances.position < 8
+if first < 8
+    balances.position = first
+else
+    require spare < 8
+    balances.position = spare
+end
+accept

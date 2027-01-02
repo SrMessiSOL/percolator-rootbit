@@ -1,0 +1,22 @@
+# PortfolioText.OneOfThemWorks under its two sufficient antecedents.
+# Debt is the source's saturated debt, residual excludes market fees.
+program walk_total_pass
+input tag:u8 vault:u64 residual:u64 debt:u64
+account balances mut owned gross:u64 spare:u64 remaining:u64
+
+ensures balances.gross + residual <= vault
+ensures balances.spare <= balances.gross
+ensures balances.remaining == balances.spare
+require vault < 18446744073709551615
+let covered:u64 = balances.gross + residual
+require covered <= vault
+if tag == 10
+    require debt <= balances.gross
+    balances.spare = balances.gross - debt
+else
+    require tag == 12
+    require debt > balances.gross
+    balances.spare = 0
+end
+balances.remaining = balances.spare
+accept

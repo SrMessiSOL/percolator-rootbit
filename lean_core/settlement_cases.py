@@ -50,6 +50,11 @@ def histories(wallets, pid):
     # Historical exclusions from trade_limits, kept byte-for-byte.
     yield trial("pending settlement", [closing], positioned, gain)
     yield trial("side cut", [closing], positioned, cut)
+    # Even if the last trade closes every position, the wind-down slot
+    # must have passed. A premature resolution reverts that trade too.
+    resolve = replace(closing, data=b"\x10", keys=(market,), signed=(), writable=(market,))
+    yield trial("close and resolve next slot", [closing, resolve], positioned, (market, 456, SLOT - 1))
+    yield trial("close and resolve same slot", [closing, resolve], positioned, (market, 456, SLOT), fail=1)
     yield trial("active unpaid gain", [closing], positioned, active, gain)
     yield trial("release unpaid from pool", [closing], positioned, active, gain, (market, 360, 1000))
     yield trial("gain just short of payment", [closing], positioned, active, gain, (market, 360, 999))
@@ -164,7 +169,12 @@ def execute(image, pid, wallets, calls, before, tx=None):
     err = result.err() if failed else None
     assert vm.get_balance(payer) == 10**9 - meta.fee()
     assert not any(meta.inner_instructions())
-    assert not any(line.startswith("Program log:") for line in meta.logs())
+    events = [line for line in meta.logs() if line.startswith("Program log:")]
+    expected_events = []
+    if not failed and calls[-1].data == b"\x10":
+        gains = int.from_bytes(vm.get_account(calls[-1].keys[0]).data[376:384], "little")
+        expected_events.append("Program log: " + ", ".join(map(hex, (16, SLOT, gains, 0, 0))))
+    assert events == expected_events, (events, expected_events)
     after = {k: vm.get_account(k) for k in before}
     if failed:
         assert after == before

@@ -1,0 +1,36 @@
+# A row of TradeOp23.request. Nonzero flag bytes are true.
+program answer_request
+input buys:u8 status:u8 now_slot:u64 oracle:u64 age:u64 side:u8 held:u64 number:u64 qty:u64 mark:u64 im:u64 mm:u64 limit:u64
+account balances mut owned flags:u64 market_id:u64 amount:u64 price:u64 band:u64 contracts:u64
+ensures balances.flags < 196608
+ensures balances.market_id == number
+ensures balances.amount == qty
+ensures balances.price == mark
+ensures balances.band + mm == im
+ensures balances.contracts == held
+
+require qty > 0
+require limit > 0
+require side <= 2
+var elapsed:u64 = 0
+if now_slot > oracle
+    elapsed = now_slot - oracle
+end
+var stale:u64 = 256
+if status == 0
+    if mark > 0
+        if elapsed <= age
+            stale = 0
+        end
+    end
+end
+balances.flags = side * 65536 + stale
+if buys != 0
+    balances.flags = balances.flags + 1
+end
+balances.market_id = number
+balances.amount = qty
+balances.price = mark
+balances.band = im - mm
+balances.contracts = held
+accept

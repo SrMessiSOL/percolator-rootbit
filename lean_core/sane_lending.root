@@ -1,0 +1,27 @@
+# Positions.Lending at the point a visit pays accumulated gains.
+program sane_lending
+input paid:u64 ceiling:u64
+account balances mut owned pool:u64 lent:u64
+
+ensures balances.pool + paid + old(balances.lent) == old(balances.pool) + balances.lent
+ensures balances.lent >= old(balances.lent)
+
+if balances.pool > 0
+    require balances.lent == 0
+end
+if paid <= balances.pool
+    prove safe(balances.pool - paid) == 1
+    balances.pool = balances.pool - paid
+else
+    prove safe(paid - balances.pool) == 1
+    let advance:u64 = paid - balances.pool
+    require balances.lent <= ceiling
+    require advance <= ceiling - balances.lent
+    prove safe(balances.lent + advance) == 1
+    balances.lent = balances.lent + advance
+    balances.pool = 0
+end
+if balances.pool > 0
+    prove balances.lent == 0
+end
+accept

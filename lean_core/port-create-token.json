@@ -1,0 +1,8 @@
+{
+  "family":"create-token",
+  "program":"init_dex",
+  "flag":"allow_freeze",
+  "roles":{"dex":"dex","payer":"payer","mint":"mint","vault":"vault","token":"classic","sys":"system"},
+  "fields":{"magic":"magic","vaultBump":"vault_bump","decimals":"decimals","allowFreeze":"consent","reserved":"reserved","quoteMint":"quote","vaultPda":"vault_address","nextMarketId":"serial"},
+  "errors":{"instruction":50,"account":32,"used":33}
+}

@@ -113,7 +113,7 @@ def refresh_cases(dex, market, pfl, owner, other, pid, deposit, now):
     yield sample("free overflow", win, balance=MAX, fail=0)
     yield sample("late debt", win, dict(lose, index=neutral-10**10), balance=0, fail=0)
     yield sample("large notional", dict(qty=MAX, price=MAX), fail=0)
-    for name, length, auth in (("owner", 456, other), ("short", 455, pid), ("long", 457, pid)):
+    for name, length, auth in (("owner", 472, other), ("short", 471, pid), ("long", 473, pid)):
         def change(state):
             data = state[keys[1]].data[:length].ljust(length, b"x")
             state[keys[1]] = Account(deposit, data, auth)

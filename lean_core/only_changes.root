@@ -1,0 +1,17 @@
+# An arbitrary observed word of an account outside the write set.
+program only_changes
+input first:pubkey second_key:pubkey third:pubkey target:pubkey value:u64
+account balances mut owned observed:u64
+ensures balances.observed == old(balances.observed)
+require balances.key != first
+require balances.key != second_key
+require balances.key != third
+if target != first
+    if target != second_key
+        require target == third
+    end
+end
+if target == balances.key
+    balances.observed = value
+end
+accept

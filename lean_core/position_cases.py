@@ -16,7 +16,7 @@ def leg(market, side=1, raw=1000, gain=0, mm=8, im=38, lock=8, k=2**62, mid=1):
 
 def book(dex, now, *, status=0, oi=1000, raw=1000, price=1_000_000, last=None, side=1,
          legs=1, pool=9, gains=17, mask=0, num=9, den=17, minimum=1):
-    m = bytearray(456)
+    m = bytearray(472)
     pack_into("<4sB3xQ32s", m, 0, b"MKTP", status, 1, bytes(dex))
     for i, off in enumerate((80, 112, 144)):
         if mask & (1 << i):
@@ -175,7 +175,7 @@ def active_cases(case, market, other, pid, balance, now):
         yield scenario("leg " + label, {market: account(base)}, {3: wrong}, fail=0)
     for label, record in (
         ("owner", account(base, Pubkey.default())), ("size", account(base[:-1])),
-        ("marker", account(bytes(456))), ("zero price", account(book(dex, now, price=0))),
+        ("marker", account(bytes(472))), ("zero price", account(book(dex, now, price=0))),
         ("stale", account(book(dex, now, last=now-101))), ("absent", None),
     ):
         yield scenario("trailing " + label, {market: record}, {7: leg(market)}, fail=0)

@@ -1,0 +1,25 @@
+# TradeText.PositionsMove, OthersKeepTheirs and takeover quantities.
+# The external product proof computes shifted from the post-fill
+# numerator, without using the observed quotient.
+program offer_rounding
+input removed:u64 opened:u64 units:u64 shifted:u64 party:u64
+account balances mut owned contracts:u64
+ensures balances.contracts + removed + party >= old(balances.contracts) + opened
+ensures balances.contracts + removed + party <= old(balances.contracts) + opened + 2
+require party <= 1
+let target:u64 = balances.contracts - removed + opened
+if units == 0
+    require target == 0
+    balances.contracts = 0
+else
+    require shifted < units * 3
+    var carry:u64 = 0
+    if shifted >= units
+        carry = 1
+        if shifted >= units * 2
+            carry = 2
+        end
+    end
+    balances.contracts = target + carry - party
+end
+accept

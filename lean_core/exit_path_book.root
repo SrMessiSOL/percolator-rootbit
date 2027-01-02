@@ -1,0 +1,25 @@
+# Exit.lossNow. A holder's own lock pays first, free money pays second.
+program exit_path_book
+input loss:u64
+account balances mut owned locked:u64 free:u64 due:u64 missing:u64
+
+ensures balances.due <= loss
+ensures balances.missing <= balances.due
+ensures balances.missing + old(balances.locked) + old(balances.free) == balances.locked + balances.free + loss
+ensures balances.locked <= old(balances.locked)
+
+balances.due = 0
+if loss <= balances.locked
+    balances.locked = balances.locked - loss
+else
+    balances.due = loss - balances.locked
+    balances.locked = 0
+end
+balances.missing = 0
+if balances.due <= balances.free
+    balances.free = balances.free - balances.due
+else
+    balances.missing = balances.due - balances.free
+    balances.free = 0
+end
+accept

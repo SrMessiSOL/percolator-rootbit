@@ -1,4 +1,4 @@
-name: Integrated Lean Core replay
+name: Frozen Lean 54c7ebe regression
 on:
   push:
     branches: [develop, experiment/lean-core-complete]
@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: 84c1302d6ece68b27dcb60697a200261ab083746
           path: port
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -35,6 +36,30 @@ jobs:
           python-version: '3.13'
       - name: Install pinned VM and solver
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: 54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd
+          path: lean-reference
+          persist-credentials: false
+      - name: Generate Rootbit source from the pinned Lean DSL
+        run: |
+          set -euo pipefail
+          test "$(git -C lean-reference rev-parse HEAD)" = 54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/SetMatcher.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-profile.json -o "$RUNNER_TEMP/generated-set-matcher.root"
+          cmp "$RUNNER_TEMP/generated-set-matcher.root" port/lean_core/set_matcher.root
+          python -I port/tests/test_port_cli.py "$RUNNER_TEMP/generated-synthetic.root"
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/StartWindDown.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-clock-profile.json -o "$RUNNER_TEMP/generated-start-wind-down.root"
+          cmp "$RUNNER_TEMP/generated-start-wind-down.root" port/lean_core/start_wind_down.root
+          python -I port/tests/test_clock_port.py "$RUNNER_TEMP/generated-clock-synthetic.root"
+          python -I port/lean_core/cpi_receipts.py
+          echo 'Generated Lean handler equals the checked-in source byte for byte; CPI model obligations discharged.' >> "$GITHUB_STEP_SUMMARY"
       - name: Reproduce the previous ELF using the unchanged compiler defaults
         working-directory: control/lean_core
         run: |
@@ -69,6 +94,46 @@ jobs:
           python -I port/tests/test_init_dex.py
           python -I port/tests/test_matcher.py
           python -I port/tests/test_matcher_slots.py --image "$RUNNER_TEMP/core-rootbit.elf"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 6167fde2b7ed0e6f98ee5539443c8be95abd6460
+          path: canonical
+          persist-credentials: false
+      - name: Replay the same port with the pinned shared main compiler
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/canonical
+        run: |
+          set -euo pipefail
+          test "$(git -C canonical rev-parse HEAD)" = 6167fde2b7ed0e6f98ee5539443c8be95abd6460
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r canonical/tools/security/z3.lock -r canonical/tools/security/litesvm.lock
+          mkdir "$RUNNER_TEMP/canonical-report"
+          python canonical/rootbit.py build "$RUNNER_TEMP/generated-synthetic.root" -o "$RUNNER_TEMP/canonical-report/synthetic-port.so"
+          python canonical/rootbit.py build "$RUNNER_TEMP/generated-clock-synthetic.root" -o "$RUNNER_TEMP/canonical-report/clock-synthetic-port.so"
+          cp "$RUNNER_TEMP/generated-set-matcher.root" "$RUNNER_TEMP/generated-start-wind-down.root" "$RUNNER_TEMP/canonical-report/"
+          python canonical/rootbit.py certify canonical/scale/promises/decision.promise > "$RUNNER_TEMP/canonical-report/decision-certification.json"
+          cp "$RUNNER_TEMP/core-rootbit.elf" "$RUNNER_TEMP/canonical-report/core.elf"
+          python -I canonical/scale/matrix/field_core.py port "$RUNNER_TEMP/canonical-report" | tee "$RUNNER_TEMP/canonical-report/canonical-core.md"
+          cat "$RUNNER_TEMP/canonical-report/canonical-core.md" >> "$GITHUB_STEP_SUMMARY"
+          python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/canonical-report" "$RUNNER_TEMP" | tee "$RUNNER_TEMP/canonical-report/selector-evidence.txt"
+          cat "$RUNNER_TEMP/canonical-report/selector-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          path: unified
+          persist-credentials: false
+      - name: Replay the same integrated Core on the unified experimental verifier stack
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/unified
+        run: |
+          set -euo pipefail
+          test "$(git -C unified rev-parse HEAD)" = 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r unified/tools/security/z3.lock -r unified/tools/security/litesvm.lock
+          mkdir "$RUNNER_TEMP/unified-report"
+          cp "$RUNNER_TEMP/core-rootbit.elf" "$RUNNER_TEMP/unified-report/core.elf"
+          python -I unified/scale/matrix/field_core.py port "$RUNNER_TEMP/unified-report" | tee "$RUNNER_TEMP/unified-report/core.md"
+          cat "$RUNNER_TEMP/unified-report/core.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: lean-integrated-${{ github.sha }}
@@ -76,4 +141,6 @@ jobs:
             ${{ runner.temp }}/linked.txt
             ${{ runner.temp }}/costs.csv
             ${{ runner.temp }}/core-rootbit.elf
+            ${{ runner.temp }}/canonical-report/
+            ${{ runner.temp }}/unified-report/
           if-no-files-found: error

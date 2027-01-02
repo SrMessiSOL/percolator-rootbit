@@ -1,0 +1,18 @@
+# One arbitrary data word of a live Core record under a quiet step.
+# For markets also track premiumSlot. Use zero for the other records.
+program sane_history_frame
+input next_sol:u64 next_slot:u64
+account balances mut owned sol:u64 slot:u64 datum:u64 premium:u64
+
+ensures balances.sol >= old(balances.sol)
+ensures balances.slot >= old(balances.slot)
+ensures balances.datum == old(balances.datum)
+ensures balances.premium <= balances.slot
+
+require balances.sol > 0
+require balances.premium <= balances.slot
+require next_sol >= balances.sol
+require next_slot >= balances.slot
+balances.sol = next_sol
+balances.slot = next_slot
+accept

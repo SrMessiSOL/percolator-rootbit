@@ -1,0 +1,857 @@
+{
+  "affords.root": [
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp11.TradingWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "always_can_close.root": [
+    "Exit.AlwaysCanClose"
+  ],
+  "answer_quote.root": [
+    "TradeOp23.OnlyGoodAnswers"
+  ],
+  "answer_reply.root": [
+    "TradeOp23.OnlyGoodAnswers"
+  ],
+  "answer_request.root": [
+    "TradeOp23.AskedOnce"
+  ],
+  "answered_context.root": [
+    "TradeOp23.AnsweredTradesWork",
+    "TradeOp23.OnlyGoodAnswers"
+  ],
+  "answered_row.root": [
+    "TradeOp23.AskedOnce",
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "booked_position.root": [
+    "NoRugText.LockStays",
+    "NoRugText.GainsStayBacked"
+  ],
+  "booked_tally.root": [
+    "NoRugText.LockStays",
+    "NoRugText.GainsStayBacked"
+  ],
+  "buffer_floor.root": [
+    "NoRugText.BankruptcyBufferStays"
+  ],
+  "cached_margins.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "check_inside.root": [
+    "Percolator.CoreChecksInside"
+  ],
+  "claim_clear.root": [
+    "Resolve.ClaimCall.Effect"
+  ],
+  "claim_settle.root": [
+    "Resolve.ClaimCall.Effect",
+    "Resolve.ClaimCall.OnlyIf",
+    "Resolve.ClaimCall.Works",
+    "Resolve.Examples"
+  ],
+  "clear_lock.root": [
+    "ClearPosition.ClosesOnePosition",
+    "ClearPosition.OnlyIf",
+    "ClearPosition.ItWorks",
+    "ClearPosition.Examples"
+  ],
+  "close_emptied_rent.root": [
+    "CloseEmptiedText.Effect",
+    "CloseEmptiedText.Works",
+    "CloseEmptiedText.OnlyIf"
+  ],
+  "close_interest.root": [
+    "PortfolioText.OthersInTheMarket"
+  ],
+  "close_market_rent.root": [
+    "OwnerOps.CloseMkt.Effect",
+    "OwnerOps.CloseMkt.Works",
+    "OwnerOps.CloseMkt.OnlyIf",
+    "OwnerOps.Examples"
+  ],
+  "close_rent.root": [
+    "OwnerOps.ClosePfl.Effect",
+    "OwnerOps.ClosePfl.Works",
+    "OwnerOps.ClosePfl.OnlyIf",
+    "OwnerOps.Examples"
+  ],
+  "count_market.root": [
+    "Never.CountsAreExact"
+  ],
+  "count_trade.root": [
+    "Never.CountsAreExact"
+  ],
+  "count_trade_leg.root": [
+    "Never.CountsAreExact"
+  ],
+  "covered_position.root": [
+    "Headline.NobodyTakesWhatIsCovered"
+  ],
+  "covered_ratio.root": [
+    "Never.CountsAreExact"
+  ],
+  "credit_witness_lock.root": [
+    "Headline.LockStaysWithUnits"
+  ],
+  "credit_witness_trade.root": [
+    "TradeText.CreditIsThere"
+  ],
+  "cross_total.root": [
+    "Headline.CrossMarginBufferFallsOnlyByItsKey"
+  ],
+  "dex_creation.root": [
+    "InitDex.ExactlyAnEmptyVault",
+    "InitDex.ExactlyThisDex",
+    "InitDex.Works",
+    "InitDex.Example"
+  ],
+  "dex_isolation.root": [
+    "Never.DexesAreApart"
+  ],
+  "dex_stays.root": [
+    "Never.ADexStays",
+    "Never.NumbersAreNew"
+  ],
+  "direct_fill.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp11.WhatItDoes"
+  ],
+  "empty_buffer.root": [
+    "PotPayout.NothingAskedWithoutPositions"
+  ],
+  "exit_clear.root": [
+    "Exit.OwnExitEver",
+    "Exit.MarketOpensAgain",
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_collect.root": [
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_floor.root": [
+    "Exit.EverybodyLeavesTheDex",
+    "Exit.EverybodyLeavesADeadMarket"
+  ],
+  "exit_history_claim.root": [
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_history_close.root": [
+    "Exit.AlwaysCanClose"
+  ],
+  "exit_history_leave.root": [
+    "Exit.EverybodyCanLeave",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_history_row.root": [
+    "Exit.OwnExitEver",
+    "Exit.NobodyStuckEver",
+    "Exit.MarketOpensAgain",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_paid.root": [
+    "Exit.EverybodyCanLeave",
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_path_book.root": [
+    "Exit.OwnExitEver",
+    "Exit.NobodyStuckEver",
+    "Exit.MarketOpensAgain",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_path_claim.root": [
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_path_empty.root": [
+    "Exit.MarketOpensAgain"
+  ],
+  "exit_path_leave.root": [
+    "Exit.EverybodyCanLeave",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_pending.root": [
+    "Exit.EverybodyLeavesTheDex",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.NobodyStuckEver"
+  ],
+  "exit_release.root": [
+    "Exit.NobodyStuckEver",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.EverybodyLeavesTheDex"
+  ],
+  "exit_route.root": [
+    "Exit.EverybodyLeavesTheDex",
+    "Exit.EverybodyLeavesADeadMarket",
+    "Exit.NobodyStuckEver"
+  ],
+  "flat_columns.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "funding_left.root": [
+    "Cranks.Price.Effect"
+  ],
+  "gain_funds.root": [
+    "NoRugText.GainsStayBacked"
+  ],
+  "growth_frame.root": [
+    "Never.PositionsGrowOnlyWithConsent"
+  ],
+  "growth_loser.root": [
+    "Never.PositionsGrowOnlyWithConsent"
+  ],
+  "growth_matcher.root": [
+    "Never.PositionsGrowOnlyWithConsent"
+  ],
+  "header_column.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "headline_price_full.root": [
+    "Headline.AQuickKeeperSavesTheBankruptcyBuffer"
+  ],
+  "headline_price_funding.root": [
+    "Headline.FundingUnderTheCap"
+  ],
+  "headline_price_margin.root": [
+    "Headline.MarginCoversMoves"
+  ],
+  "headline_price_missing.root": [
+    "Headline.AQuickKeeperSavesTheBankruptcyBuffer"
+  ],
+  "headline_price_step.root": [
+    "Headline.OneStepPerUpdate"
+  ],
+  "history_members.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane",
+    "NoRugText.GainsStayBacked"
+  ],
+  "index_carry.root": [
+    "Cranks.Price.Effect",
+    "Cranks.Price.UpdatesAddUp",
+    "Cranks.Price.DownAndUpCancel"
+  ],
+  "internal_settle.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "internal_takeover.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "keeper_orders_fill.root": [
+    "Percolator.Audit.Keepers.PaidMeansSameResult"
+  ],
+  "keeper_orders_step.root": [
+    "Percolator.Audit.Keepers.OrderExample",
+    "Percolator.Audit.Keepers.PaidMeansSameResult"
+  ],
+  "leave_batch.root": [
+    "Exit.EverybodyCanLeave"
+  ],
+  "lending_limit.root": [
+    "Never.LendsOnlyUpToTheLimit"
+  ],
+  "lent_return_payment.root": [
+    "Headline.LentCrossMarginBufferComesBack"
+  ],
+  "lent_return_side.root": [
+    "Headline.LentCrossMarginBufferComesBack"
+  ],
+  "listed_selector.root": [
+    "Program.OnlyListed"
+  ],
+  "live_lamports.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "lock_floor.root": [
+    "NoRugText.LockStays"
+  ],
+  "market_clock.root": [
+    "Never.AMarketDoesNotEndInAMoment"
+  ],
+  "market_end.root": [
+    "Never.AMarketStaysUntilItHasEnded"
+  ],
+  "market_identity.root": [
+    "Never.RulesNeverChange",
+    "Never.NumbersAreNew",
+    "Never.AMarketStaysUntilItHasEnded"
+  ],
+  "market_limits_close.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "market_limits_fill.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "market_limits_price.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "market_money.root": [
+    "PortfolioText.MarketMoney"
+  ],
+  "market_number.root": [
+    "CreateMarket.ExactlyAsAsked",
+    "CreateMarket.NothingElseChanges",
+    "CreateMarket.Works",
+    "CreateMarket.MarginCoversFiveMoves",
+    "CreateMarket.Example"
+  ],
+  "market_outflow.root": [
+    "Headline.PaysOnlyItsOwn"
+  ],
+  "matcher_answer.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.WhatItDoes"
+  ],
+  "matcher_choice.root": [
+    "OwnerOps.Matcher.Effect",
+    "OwnerOps.Matcher.Works",
+    "OwnerOps.Matcher.OnlyIf",
+    "OwnerOps.Examples"
+  ],
+  "matcher_quote.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.WhatItDoes"
+  ],
+  "offer_call_answer.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.OnlyIf"
+  ],
+  "offer_call_atmark.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_basis.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_capacity.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_cover.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_credit.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_cursor.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_digit.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_entry.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_funds.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_key.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_length.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_limits.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_market.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_math.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_piece.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_price.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf"
+  ],
+  "offer_call_quote.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.OnlyIf"
+  ],
+  "offer_call_relation.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_request.root": [
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.OnlyIf"
+  ],
+  "offer_call_scan.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_select.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_settled.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_taker.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_trigger.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_units.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_unpaid.root": [
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_call_wide.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_order.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_parties.root": [
+    "TradeOp11.OnlyIf",
+    "TradeOp23.OnlyIf",
+    "TakeoverText.OnlyIf"
+  ],
+  "offer_rounding.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes",
+    "TakeoverText.TakesWhatIsNeeded",
+    "TakeoverText.OnlyThisPositionMoves",
+    "TakeoverText.OthersKeepTheirs"
+  ],
+  "offer_route.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork",
+    "TakeoverText.Works"
+  ],
+  "offer_state_takeover.root": [
+    "TakeoverText.Works"
+  ],
+  "offer_state_trade.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "offer_witness_close.root": [
+    "TradeOp11.ReducingAtTheMarkWorks"
+  ],
+  "offer_witness_takeover.root": [
+    "TakeoverText.Works",
+    "TakeoverText.OnlyIf",
+    "TakeoverText.TakerCanCarryIt"
+  ],
+  "offer_witness_trade.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp23.AnsweredTradesWork",
+    "TradeOp23.OnlyGoodAnswers",
+    "TradeOp23.AskedOnce"
+  ],
+  "one_price.root": [
+    "Percolator.Audit.Keepers.OnePriceInASlot"
+  ],
+  "only_changes.root": [
+    "InitDex.NothingElseChanges",
+    "PayIn.NothingElseChanges",
+    "PotPayout.NothingElseChanges",
+    "Withdraw.NothingElseChanges",
+    "PortfolioText.OnlyTheseAccounts",
+    "PortfolioText.HeaderStays",
+    "TakeoverText.OnlyTheseAccounts"
+  ],
+  "open_portfolio.root": [
+    "Cranks.NewPfl.Effect",
+    "Cranks.NewPfl.Works",
+    "Cranks.NewPfl.Example"
+  ],
+  "oracle_mark.root": [
+    "Cranks.Price.Effect"
+  ],
+  "payin.root": [
+    "PayIn.GoalGetsIt",
+    "PayIn.TokensArrive",
+    "PayIn.OnlyIf",
+    "PayIn.Works"
+  ],
+  "pieces_amount.root": [
+    "TakeoverText.TakesWhatIsNeeded",
+    "TakeoverText.NoTinyPieces",
+    "TakeoverText.EveryPieceHelps"
+  ],
+  "pieces_other.root": [
+    "TakeoverText.OthersKeepTheirs"
+  ],
+  "pieces_pair.root": [
+    "TakeoverText.PiecesCostNoMore",
+    "TakeoverText.EveryPieceHelps"
+  ],
+  "pieces_transfer.root": [
+    "TakeoverText.TheFee",
+    "TakeoverText.MarketStays"
+  ],
+  "portfolio_example_first.root": [
+    "PortfolioText.Examples"
+  ],
+  "portfolio_example_second.root": [
+    "PortfolioText.Examples"
+  ],
+  "pot_payout.root": [
+    "PotPayout.OnlyThisPotPays",
+    "PotPayout.TokensArrive",
+    "PotPayout.OnlyIf",
+    "PotPayout.Works"
+  ],
+  "premium_bound.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane",
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "premium_debt.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "premium_fill.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "price_authority.root": [
+    "Never.PricesMoveOnlyInAPriceUpdate"
+  ],
+  "price_call.root": [
+    "Cranks.Price.Works",
+    "Cranks.Price.Effect"
+  ],
+  "price_example.root": [
+    "Cranks.Price.Examples"
+  ],
+  "price_risk.root": [
+    "Headline.BankruptcyBufferPaysOnlyPriceRisk"
+  ],
+  "progress_allocation.root": [
+    "PortfolioText.UpToDateMeansNothingToDo"
+  ],
+  "progress_covered.root": [
+    "Headline.CoveredByGains"
+  ],
+  "progress_quiet.root": [
+    "PortfolioText.UpToDateMeansNothingToDo"
+  ],
+  "progress_round.root": [
+    "Headline.EveryGainBecomesCash"
+  ],
+  "progress_settled.root": [
+    "Headline.AllUpToDateOwesNoGain",
+    "Headline.EveryGainBecomesCash"
+  ],
+  "progress_takeover.root": [
+    "Headline.CoveredByGains"
+  ],
+  "reached_position.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "reached_subset.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "real_dex.root": [
+    "Never.EveryRecordNamesARealDex"
+  ],
+  "refresh_capital.root": [
+    "PortfolioText.LocksAreSeparate"
+  ],
+  "resolve_ratio.root": [
+    "Resolve.ResolveCall.Effect",
+    "Resolve.ResolveCall.OnlyIf",
+    "Resolve.ResolveCall.Works",
+    "Resolve.Examples"
+  ],
+  "sane_history_frame.root": [
+    "Headline.StaysSane",
+    "NoRugText.LockStays",
+    "NoRugText.GainsStayBacked",
+    "NoRugText.BankruptcyBufferStays"
+  ],
+  "sane_history_step.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "sane_history_vault.root": [
+    "Headline.StaysSane"
+  ],
+  "sane_holdings.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "sane_lending.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "sane_slot.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane"
+  ],
+  "settled_price_booking.root": [
+    "Headline.SettledInTimeLosesInFull"
+  ],
+  "settled_price_side.root": [
+    "Headline.SettledInTimeLosesInFull"
+  ],
+  "starts_locked.root": [
+    "InitDex.VaultIsLocked",
+    "InitDex.StartsBacked"
+  ],
+  "takeover_amount.root": [
+    "TakeoverText.TakesWhatIsNeeded",
+    "TakeoverText.NoTinyPieces"
+  ],
+  "takeover_fee.root": [
+    "TakeoverText.TheFee"
+  ],
+  "takeover_move.root": [
+    "TakeoverText.OnlyThisPositionMoves"
+  ],
+  "takeover_path_carry.root": [
+    "TakeoverText.Works"
+  ],
+  "takeover_path_flags.root": [
+    "TakeoverText.Works"
+  ],
+  "takeover_path_piece.root": [
+    "TakeoverText.Works"
+  ],
+  "taker_ready.root": [
+    "TakeoverText.Works",
+    "TakeoverText.TakerCanCarryIt"
+  ],
+  "tallied.root": [
+    "NoRugText.LockStays",
+    "NoRugText.BankruptcyBufferStays",
+    "NoRugText.GainsStayBacked"
+  ],
+  "thin_calls.root": [
+    "CloseThinText.NoFreeRide"
+  ],
+  "trade_booking.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_cash_gains.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "trade_cash_loss.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "trade_cost.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_equity.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_example_credit.root": [
+    "TradeOp11.PromisesNV",
+    "TradeOp23.PromisesNV"
+  ],
+  "trade_example_takeover.root": [
+    "TakeoverText.PromisesNV"
+  ],
+  "trade_example_three.root": [
+    "TradeOp11.PromisesNV"
+  ],
+  "trade_joint_gains.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_margin.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_path_credit.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "trade_path_fill.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "trade_path_finish.root": [
+    "TradeOp11.TradingWorks",
+    "TradeOp11.ReducingAtTheMarkWorks",
+    "TradeOp23.AnsweredTradesWork"
+  ],
+  "trade_split.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "trade_top_up.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes"
+  ],
+  "transfer_example.root": [
+    "PayIn.PromisesNV",
+    "PotPayout.PromisesNV",
+    "Withdraw.Examples"
+  ],
+  "unsigned_close.root": [
+    "Never.OnlyMeTakesOutAndNamesAMatcher"
+  ],
+  "unsigned_portfolio.root": [
+    "Never.OnlyMeTakesOutAndNamesAMatcher"
+  ],
+  "untouched.root": [
+    "Headline.Untouched"
+  ],
+  "vault_record.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "vault_signers.root": [
+    "Never.VaultFallsOnlyForSigners"
+  ],
+  "walk_call_book.root": [
+    "PortfolioText.BooksOnlyTheResults"
+  ],
+  "walk_call_budget.root": [
+    "PortfolioText.LocksAreSeparate",
+    "PortfolioText.BrokeIsRefused"
+  ],
+  "walk_call_close.root": [
+    "PortfolioText.HealthyKeepsItsLock",
+    "PortfolioText.ClosesExactlyWhatGoes"
+  ],
+  "walk_call_collect.root": [
+    "PortfolioText.MarketMoney"
+  ],
+  "walk_call_entry.root": [
+    "PortfolioText.OnlyTheseCalls"
+  ],
+  "walk_call_gate.root": [
+    "PortfolioText.BrokeIsRefused",
+    "PortfolioText.OnlyTheStateDecides"
+  ],
+  "walk_call_look.root": [
+    "PortfolioText.BooksOnlyTheResults"
+  ],
+  "walk_call_lookup.root": [
+    "PortfolioText.WholePortfolio"
+  ],
+  "walk_call_margin.root": [
+    "PortfolioText.UpToDateAfterwards"
+  ],
+  "walk_call_pay.root": [
+    "PortfolioText.GainsPaidOrKept",
+    "PortfolioText.MarketMoney"
+  ],
+  "walk_call_row.root": [
+    "PortfolioText.PositionsStay"
+  ],
+  "walk_call_step.root": [
+    "PortfolioText.LocksAreSeparate",
+    "PortfolioText.BrokeIsRefused"
+  ],
+  "walk_call_totals.root": [
+    "PortfolioText.WholePortfolio"
+  ],
+  "walk_call_trigger.root": [
+    "PortfolioText.ClosedAtAYoungPrice",
+    "PortfolioText.ClosesExactlyWhatGoes"
+  ],
+  "walk_call_visit.root": [
+    "PortfolioText.WholePortfolio"
+  ],
+  "walk_cash_close.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "walk_cash_payment.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "walk_cash_portfolio.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "walk_cash_release.root": [
+    "Never.RecordsFollowTheVault"
+  ],
+  "walk_total_pass.root": [
+    "PortfolioText.OneOfThemWorks"
+  ],
+  "walk_witness_choice.root": [
+    "PortfolioText.OneOfThemWorks"
+  ],
+  "walk_witness_debt.root": [
+    "PortfolioText.OneOfThemWorks"
+  ],
+  "wind_down.root": [
+    "Cranks.WindDown.Effect",
+    "Cranks.WindDown.Works",
+    "Cranks.WindDown.Example"
+  ],
+  "withdraw_margin.root": [
+    "Withdraw.YourFreeMoneyPays",
+    "Withdraw.LeavesTheInitialMargin",
+    "Withdraw.TokensArrive",
+    "Withdraw.WorksWithoutPositions",
+    "Withdraw.OnlyIf",
+    "Withdraw.Works"
+  ],
+  "withdraw_position.root": [
+    "Withdraw.OnlyIf",
+    "Withdraw.Works",
+    "Withdraw.LeavesTheInitialMargin"
+  ]
+}

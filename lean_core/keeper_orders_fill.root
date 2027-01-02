@@ -1,0 +1,21 @@
+# A later gain fills the same short lock as one payment in full.
+program keeper_orders_fill
+input margin:u64 additional:u64
+account balances mut owned held:u64 free:u64
+
+ensures balances.held + balances.free == old(balances.held) + old(balances.free) + additional
+ensures balances.held <= margin
+var gap:u64 = margin - balances.held
+if gap > balances.free
+    gap = balances.free
+end
+balances.held = balances.held + gap
+balances.free = balances.free - gap
+balances.free = balances.free + additional
+gap = margin - balances.held
+if gap > balances.free
+    gap = balances.free
+end
+balances.held = balances.held + gap
+balances.free = balances.free - gap
+accept

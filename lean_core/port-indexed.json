@@ -1,0 +1,16 @@
+{
+  "family":"indexed",
+  "program":"claim_resolved",
+  "roles":{"mkt":"resolution","pfl":"portfolio"},
+  "layouts":{
+    "Market":{
+      "fields":{"status":"status","marketId":"mid","dex":"exchange","kLong":"long_k","kShort":"short_k","oiLong":"long_oi","oiShort":"short_oi","rawBasisLong":"long_raw","rawBasisShort":"short_raw","activeLegs":"legs","realizedPool":"pool","insurance":"insurance","totalPosPnl":"gains","insFronted":"fronted","buffer":"buffer","rewardAccrued":"rewards","resolvedNum":"numerator","resolvedDen":"denominator"},
+      "gaps":{"reserved":"pad","oracleAuth":"terms","remLong":"tail","windDownSlot":"wind_down_terms"}
+    },
+    "Portfolio":{
+      "fields":{"reserved":"reserved","dex":"exchange","owner":"trader","matcherCtx":"matcher","capital":"capital","totalLockedMm":"locked","totalMm":"maintenance","totalIm":"initial"},
+      "gaps":{}
+    }
+  },
+  "errors":{"entry":1,"alias":109,"instruction":30,"index":35,"rent":31,"size":32,"overflow":34}
+}

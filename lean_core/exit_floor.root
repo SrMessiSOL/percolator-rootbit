@@ -1,0 +1,13 @@
+# One already resolved row. Never cap the cumulative loss at a machine
+# word. Carry only the surviving lower bound and add each paid share.
+program exit_floor
+input share:u64
+account balances mut owned credit:u64 cash:u64
+ensures balances.cash == old(balances.cash) + share
+ensures balances.credit == old(balances.credit) + share
+ensures balances.credit <= balances.cash
+require balances.credit <= balances.cash
+require balances.cash <= 18446744073709551615 - share
+balances.cash = balances.cash + share
+balances.credit = balances.credit + share
+accept

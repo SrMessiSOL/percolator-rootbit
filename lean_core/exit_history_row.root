@@ -1,0 +1,30 @@
+# A survivor is cleared only if still directional. Its gain keeps its slot.
+program exit_history_row
+input slot:u64
+account balances mut owned cash:u64 locked:u64 stake:u64 units:u64 gain:u64 clear:u64 wire:u64
+
+ensures balances.cash + balances.locked == old(balances.cash) + old(balances.locked)
+ensures balances.units == 0
+ensures balances.stake == 0
+ensures balances.gain == old(balances.gain)
+ensures balances.wire <= 1809
+
+require slot < 8
+require balances.stake <= balances.locked
+require balances.cash <= 18446744073709551615 - balances.locked
+balances.clear = 0
+if balances.units != 0
+    balances.clear = 13
+    balances.cash = balances.cash + balances.stake
+    balances.locked = balances.locked - balances.stake
+    balances.stake = 0
+    balances.units = 0
+else
+    require balances.stake == 0
+    prove balances.stake == 0
+end
+balances.wire = 0
+if balances.gain > 0
+    balances.wire = 17 + slot * 256
+end
+accept

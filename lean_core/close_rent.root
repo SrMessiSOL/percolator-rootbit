@@ -1,0 +1,28 @@
+# Selector 19 checks the complete decoded close predicate and rent credit.
+program close_rent
+input source_key:pubkey rent:u64 record_marker:u64 recipient:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64 active0:u8 active1:u8 active2:u8 active3:u8 active4:u8 active5:u8 active6:u8 active7:u8
+account balances signer mut owned refund:u64
+
+ensures signed(balances) == 1
+ensures balances.refund == old(balances.refund) + rent
+
+require source_key != balances.key
+require rent > 0
+require record_marker == 1330398800
+require balances.key == recipient
+require capital == 0
+require locked == 0
+require maintenance == 0
+require initial == 0
+require active0 == 0
+require active1 == 0
+require active2 == 0
+require active3 == 0
+require active4 == 0
+require active5 == 0
+require active6 == 0
+require active7 == 0
+require balances.refund <= 18446744073709551615 - rent
+prove safe(balances.refund + rent) == 1
+balances.refund = balances.refund + rent
+accept

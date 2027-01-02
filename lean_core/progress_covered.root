@@ -1,0 +1,30 @@
+# Only a directional leg is at issue. A thin attempt with no resulting
+# buffer leaves the units in place. Missing payments always close.
+program progress_covered
+input missing:u64 stake:u64 unpaid:u64 state:u8 price:u64 elapsed:u64 age:u64 threshold:u64 buffer:u64
+account balances mut owned gone:u8
+
+ensures balances.gone <= 1
+balances.gone = 0
+if missing > 0
+    balances.gone = 1
+else
+    if unpaid == 0
+        if state == 0
+            if price > 0
+                if elapsed <= age
+                    if stake == 0
+                        if buffer > 0
+                            balances.gone = 1
+                        end
+                    else
+                        if stake < threshold
+                            balances.gone = 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+accept

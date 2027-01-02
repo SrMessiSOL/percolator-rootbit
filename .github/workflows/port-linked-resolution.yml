@@ -1,0 +1,43 @@
+name: Linked Core resolution ELF promise
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'lean_core/certify_linked_resolution.py'
+      - 'lean_core/resolution_invariant.py'
+      - 'lean_core/resolve_market.root'
+      - '.github/workflows/port-linked-resolution.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Certify resolution and independently specified residual distribution
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/certify_linked_resolution.py rootbit "$RUNNER_TEMP/resolve-elf" | tee "$RUNNER_TEMP/resolve-summary.txt"
+          cat "$RUNNER_TEMP/resolve-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: resolve-elf-${{ github.sha }}
+          path: ${{ runner.temp }}/resolve-elf/
+          if-no-files-found: error

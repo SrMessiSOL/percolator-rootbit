@@ -1,0 +1,23 @@
+# CloseThinText.NoFreeRide under the young/winding price hypotheses.
+program thin_calls
+input free:u64 debt:u64 gaps:u64
+account balances mut owned first:u64 last:u64 calls:u64 cash:u64
+ensures balances.calls >= 1
+ensures balances.calls <= 2
+ensures balances.cash <= free
+require free < 18446744073709551615
+balances.calls = 1
+balances.first = 12
+balances.last = 12
+balances.cash = 0
+if free > debt
+    balances.first = 10
+    let spare:u64 = free - debt
+    if spare < gaps
+        balances.calls = 2
+    else
+        balances.last = 10
+        balances.cash = spare - gaps
+    end
+end
+accept

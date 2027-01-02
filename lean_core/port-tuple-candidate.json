@@ -1,0 +1,13 @@
+{
+  "modules": [
+    {
+      "handler": "Percolator/Core/Impl/NewPrice.lean",
+      "profile": "port-tuple-profile.json",
+      "output": "signed_update.root",
+      "support": {
+        "funding": "Percolator/Core/Impl/Funding.lean",
+        "settle": "Percolator/Core/Impl/Settle.lean"
+      }
+    }
+  ]
+}

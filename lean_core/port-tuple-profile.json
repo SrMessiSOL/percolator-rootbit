@@ -1,0 +1,14 @@
+{
+  "family":"tuple",
+  "program":"signed_update",
+  "roles":{"mkt":"market","oracle":"authority"},
+  "fields":{
+    "status":"status","oracleAuth":"updater","maxMoveBps":"move","fundingCfg":"config",
+    "markPrice":"mark","lastOracleSlot":"last","premiumEwma":"premium","kLong":"long_k",
+    "kShort":"short_k","oiLong":"long_oi","oiShort":"short_oi","rawBasisLong":"long_raw",
+    "rawBasisShort":"short_raw","remLong":"rem_long","remShort":"rem_short",
+    "premiumSlot":"since","fundingOwed":"owed"
+  },
+  "gaps":{"reserved":"pad","rewardRecipient":"terms","maxOi":"limits","activeLegs":"balances","windDownSlot":"tail"},
+  "errors":{"entry":1,"alias":109,"instruction":30,"rent":31,"overflow":34}
+}

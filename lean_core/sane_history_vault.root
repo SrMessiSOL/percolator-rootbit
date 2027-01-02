@@ -1,0 +1,28 @@
+# VaultCovers for an arbitrary distinct selection. Before the step
+# selected is the contribution outside the set of changed records.
+program sane_history_vault
+input next_tokens:u64 next_sol:u64 next_state:u8 prior_written:u64 next_written:u64 included:u64
+account balances mut owned tokens:u64 sol:u64 state:u8 selected:u64
+
+ensures balances.selected <= balances.tokens
+ensures balances.sol > 0
+ensures balances.state >= 1
+ensures balances.state <= 2
+
+require balances.sol > 0
+require balances.state >= 1
+require balances.state <= 2
+require next_sol > 0
+require next_state >= 1
+require next_state <= 2
+require prior_written <= balances.tokens
+require balances.selected <= balances.tokens - prior_written
+require next_written <= next_tokens
+require next_tokens - next_written >= balances.tokens - prior_written
+require included <= next_written
+prove safe(balances.selected + included) == 1
+balances.selected = balances.selected + included
+balances.tokens = next_tokens
+balances.sol = next_sol
+balances.state = next_state
+accept

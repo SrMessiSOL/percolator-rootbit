@@ -1,0 +1,16 @@
+# Keepers.OnePriceInASlot. Recheck the emitted slot predicate against
+# the post-update market at the very same clock value.
+program one_price
+input slot:u64
+account balances mut owned last_slot:u64 second_allowed:u8
+
+ensures balances.last_slot == slot
+ensures balances.second_allowed == 0
+require balances.last_slot < slot
+balances.last_slot = slot
+if balances.last_slot < slot
+    balances.second_allowed = 1
+else
+    balances.second_allowed = 0
+end
+accept

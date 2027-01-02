@@ -1,0 +1,51 @@
+# Never.RecordsFollowTheVault for the singleton [target].
+# Inactive lanes are zero. All sums here are mathematical contract terms.
+program vault_record
+input tag:u8 quantity:u64 same_dex:u8 received_here:u8
+account balances mut owned capital:u64 locked:u64 pool:u64 cross:u64 rewards:u64 buffer:u64 vault:u64
+
+ensures balances.capital + balances.locked + balances.pool + balances.cross + balances.rewards + balances.buffer + old(balances.vault) <= old(balances.capital) + old(balances.locked) + old(balances.pool) + old(balances.cross) + old(balances.rewards) + old(balances.buffer) + balances.vault
+ensures balances.locked == old(balances.locked)
+ensures balances.pool == old(balances.pool)
+
+if same_dex == 1
+    if tag == 6
+        balances.capital = balances.capital + quantity
+        balances.vault = balances.vault + quantity
+    else
+        if tag == 7
+            balances.capital = balances.capital - quantity
+            balances.vault = balances.vault - quantity
+        else
+            if tag == 8
+                balances.cross = balances.cross + quantity
+                balances.vault = balances.vault + quantity
+            else
+                if tag == 9
+                    balances.cross = balances.cross - quantity
+                    balances.vault = balances.vault - quantity
+                else
+                    if tag == 21
+                        balances.rewards = balances.rewards - quantity
+                        balances.vault = balances.vault - quantity
+                    else
+                        if tag == 24
+                            balances.buffer = balances.buffer + quantity
+                            balances.vault = balances.vault + quantity
+                        else
+                            require tag == 25
+                            balances.buffer = balances.buffer - quantity
+                            balances.vault = balances.vault - quantity
+                        end
+                    end
+                end
+            end
+        end
+    end
+else
+    # A payout from another DEX can send its tokens to this vault.
+    if received_here == 1
+        balances.vault = balances.vault + quantity
+    end
+end
+accept

@@ -1,0 +1,27 @@
+# Trade.ExactCost. Merge the checked fill totals and finish the lock allocation.
+program trade_equity
+input debt:u64 freed:u64 received:u64 paid:u64 allocated:u64
+account balances mut owned capital:u64 locked:u64
+
+ensures balances.capital + balances.locked + debt + paid == old(balances.capital) + old(balances.locked) + freed + received
+ensures balances.locked == old(balances.locked) + allocated
+
+require balances.capital >= debt
+prove safe(balances.capital - debt) == 1
+balances.capital = balances.capital - debt
+require balances.capital <= 18446744073709551615 - freed
+prove safe(balances.capital + freed) == 1
+balances.capital = balances.capital + freed
+require balances.capital <= 18446744073709551615 - received
+prove safe(balances.capital + received) == 1
+balances.capital = balances.capital + received
+require balances.capital >= paid
+prove safe(balances.capital - paid) == 1
+balances.capital = balances.capital - paid
+require balances.capital >= allocated
+require balances.locked <= 18446744073709551615 - allocated
+prove safe(balances.capital - allocated) == 1
+balances.capital = balances.capital - allocated
+prove safe(balances.locked + allocated) == 1
+balances.locked = balances.locked + allocated
+accept

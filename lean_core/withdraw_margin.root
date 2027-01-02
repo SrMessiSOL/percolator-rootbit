@@ -1,0 +1,46 @@
+# Core Withdraw. The totals here are stored on the portfolio.
+# The u32 bankruptcy marker is observed as a zero-extended u64.
+program withdraw_margin
+input tag:u8 request:u64 signature:u8 dex_rent:u64 portfolio_rent:u64 destination_rent:u64 vault_rent:u64 dex_marker:u64 portfolio_marker:u64 exchange:pubkey portfolio_dex:pubkey trader:pubkey quote:pubkey mint:pubkey reserve:pubkey vault_address:pubkey
+account balances mut owned capital:u64 locked:u64 initial:u64 bankrupt:u64 vault:u64 received:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures balances.bankrupt == 0
+ensures balances.capital + balances.locked >= balances.initial
+ensures balances.locked == old(balances.locked)
+ensures balances.initial == old(balances.initial)
+ensures old(balances.capital) - balances.capital == old(balances.vault) - balances.vault
+ensures balances.received - old(balances.received) == old(balances.capital) - balances.capital
+
+require tag == 7
+require signature == 1
+require dex_rent > 0
+require portfolio_rent > 0
+require destination_rent > 0
+require vault_rent > 0
+require dex_marker == 1480934480
+require portfolio_marker == 1330398800
+require exchange == portfolio_dex
+require trader == authority.key
+require quote == mint
+require reserve == vault_address
+require request > 0
+var paid:u64 = request
+if request == 18446744073709551615
+    paid = balances.capital
+end
+require paid <= balances.capital
+require paid <= balances.vault
+require balances.received <= 18446744073709551615 - paid
+prove safe(balances.capital - paid) == 1
+balances.capital = balances.capital - paid
+require balances.capital <= 18446744073709551615 - balances.locked
+prove safe(balances.capital + balances.locked) == 1
+require balances.initial <= balances.capital + balances.locked
+balances.bankrupt = 0
+prove safe(balances.vault - paid) == 1
+balances.vault = balances.vault - paid
+prove safe(balances.received + paid) == 1
+balances.received = balances.received + paid
+accept

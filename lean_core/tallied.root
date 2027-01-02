@@ -1,0 +1,18 @@
+# Tallied on an unbounded history. Carry only what is still protected.
+# "spent" is min(this entry's natural-number charge, 2^64 - 1).
+program tallied
+input spent:u64 after:u64
+account balances mut owned kept:u64 present:u64
+ensures balances.kept <= balances.present
+ensures balances.kept <= old(balances.kept)
+ensures balances.kept + spent >= old(balances.kept)
+require balances.kept <= balances.present
+if spent >= balances.kept
+    balances.kept = 0
+else
+    prove safe(balances.kept - spent) == 1
+    balances.kept = balances.kept - spent
+end
+require balances.kept <= after
+balances.present = after
+accept

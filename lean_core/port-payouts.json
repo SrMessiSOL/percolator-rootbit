@@ -1,0 +1,33 @@
+{
+  "modules": [
+    {
+      "handler": "Percolator/Core/Impl/WithdrawCollateral.lean",
+      "profile": "port-lookup-debit.json",
+      "output": "lookup.root",
+      "support": {
+        "Percolator.Core.Compiled.Places": "Percolator/Core/Compiled/Places.lean",
+        "Percolator.Core.Impl.Position": "Percolator/Core/Impl/Position.lean",
+        "Percolator.Core.Impl.Portfolio": "Percolator/Core/Impl/Portfolio.lean",
+        "Percolator.Core.Impl.Settle": "Percolator/Core/Impl/Settle.lean"
+      }
+    },
+    {
+      "handler": "Percolator/Core/Impl/PotPayout.lean",
+      "support": "Percolator/Core/Impl/Settle.lean",
+      "profile": "port-guarded-insurance.json",
+      "output": "payout_insurance.root"
+    },
+    {
+      "handler": "Percolator/Core/Impl/ClaimReward.lean",
+      "support": "Percolator/Core/Impl/PotPayout.lean",
+      "profile": "port-debit-profile.json",
+      "output": "claim_reward.root"
+    },
+    {
+      "handler": "Percolator/Core/Impl/PotPayout.lean",
+      "support": "Percolator/Core/Impl/Settle.lean",
+      "profile": "port-guarded-buffer.json",
+      "output": "payout_buffer.root"
+    }
+  ]
+}

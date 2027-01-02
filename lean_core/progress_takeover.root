@@ -1,0 +1,11 @@
+# For a settled, covered loser the aggregate trigger is impossible.
+# The remaining trigger is strictly below floor(3*margin/5).
+program progress_takeover
+input capital:u64 stake:u64 gain:u64 threshold:u64
+account balances mut owned available:u64
+
+ensures balances.available == capital + stake + gain
+ensures balances.available < threshold
+balances.available = capital + stake + gain
+require balances.available < threshold
+accept

@@ -1,0 +1,191 @@
+name: Current Core formal parity
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: be20f92b596b5ed8779714cc9aa4f4eb62838234
+          path: upstream
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 9522e0781ffeea7a57062e217287f684d74baaf6
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and runtime
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Check the default owner guard and explicit matcher response policy
+        working-directory: rootbit
+        run: python -m unittest discover -s tests -p test_owner_call.py
+      - name: Generate every operation directly from the reviewed inputs
+        run: python -I port/lean_core/current_core.py base previous upstream "$RUNNER_TEMP/project"
+      - name: Read the emitted withdrawal, wind-down and close guards into Lean
+        run: |
+          python -I port/lean_core/reify_clock.py "$RUNNER_TEMP/project"
+          python -I port/lean_core/reify_exit.py "$RUNNER_TEMP/project"
+          python -I port/lean_core/reify_portfolio.py "$RUNNER_TEMP/project"
+      - name: Check both buffers, reward withdrawals and the new uncleared rule
+        run: |
+          python -I port/lean_core/current_payout.py previous upstream "$RUNNER_TEMP/project"
+          python -I port/lean_core/reify_buffer.py "$RUNNER_TEMP/project"
+      - name: Check source models including literal and full collateral withdrawals
+        run: python -I port/lean_core/current_source.py "$RUNNER_TEMP/project"
+      - name: Check liquidation, cut and wind-down effects
+        if: success() || failure()
+        run: |
+          if test -e "$RUNNER_TEMP/project/build.json"; then
+            python -I port/lean_core/current_walk.py upstream "$RUNNER_TEMP/project" "$RUNNER_TEMP/project/current-walk.json"
+          else
+            exit 1
+          fi
+      - name: Check bounded IR paths and counterexamples
+        if: success() || failure()
+        working-directory: rootbit
+        run: |
+          python -m unittest discover -s tests -p test_bounded.py -v
+          python -m unittest discover -s tests -p test_tail_ir.py -v
+      - name: Verify the typed Core transitions
+        if: success() || failure()
+        run: python -I port/lean_core/current_native.py "$RUNNER_TEMP/project"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: core-be20f92-port
+          path: ${{ runner.temp }}/project/
+          if-no-files-found: error
+  targets:
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: be20f92b596b5ed8779714cc9aa4f4eb62838234
+          path: upstream
+          persist-credentials: false
+      - name: Install pinned Lean release
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst \
+            -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" --strip-components=1 -C "$RUNNER_TEMP/lean"
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Enumerate formal targets under the upstream audit rules
+        run: python3 -I port/lean_core/core_promises.py upstream "$RUNNER_TEMP/core-targets.json"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-be20f92-port
+          path: project
+      - name: Recheck the conditional vault theorem on current account definitions
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          python3 -I ../port/lean_core/check_core_proofs.py "$RUNNER_TEMP/vault-axioms.txt" ../port/lean_core/VaultHistory.lean
+      - name: Check source predicates and conditional history transport against the audit pages
+        working-directory: upstream
+        run: |
+          lake build --wfail +Percolator.Core.Proofs.WithdrawMargin +Percolator.Core.Proofs.CloseAnytime \
+            +Percolator.Core.Proofs.GainsTable +Percolator.Core.Proofs.DeadSideEnds \
+            +Percolator.Core.Proofs.EverybodyOutDeadMarket +Percolator.Core.Proofs.EverybodyOutDex \
+            +Percolator.Core.Proofs.Cranks \
+            +Percolator.Core.Proofs.CloseEmptied +Percolator.Core.Proofs.OwnerExamples \
+            +Percolator.Core.Proofs.PotPayoutExample
+          python3 -I ../port/lean_core/check_core_proofs.py "$RUNNER_TEMP/source-axioms.txt" \
+            ../project/CoreBuffer.lean ../project/WindDown.lean ../port/lean_core/CoreHistory.lean \
+            ../project/CoreExit.lean ../project/CorePortfolio.lean
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: core-be20f92-specification
+          path: |
+            ${{ runner.temp }}/core-targets.json
+            ${{ runner.temp }}/vault-axioms.txt
+            ${{ runner.temp }}/source-axioms.txt
+          if-no-files-found: error
+  dispatch:
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: be20f92b596b5ed8779714cc9aa4f4eb62838234
+          path: upstream
+          persist-credentials: false
+      - name: Install pinned Lean release
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst \
+            -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" --strip-components=1 -C "$RUNNER_TEMP/lean"
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: core-be20f92-port
+          path: project
+      - name: Check OnlyListed with the generated selector table and upstream predicates
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          lake build --wfail +Percolator.Core.Audit.Program +Percolator.Core.Proofs.Program
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = 7f545795dafe1424c436162726da5c09634775c0
+          cp ../project/CoreListed.lean CoreListed.lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/CoreListed.olean CoreListed.lean | tee "$RUNNER_TEMP/dispatch-axioms.txt"
+          if grep -E 'sorryAx|ofReduceBool|ofReduceNat' "$RUNNER_TEMP/dispatch-axioms.txt"; then exit 1; fi
+          # A fresh kernel checks the entire transitive closure of CoreListed,
+          # including the exact upstream Proofs.Program module in the same run.
+          grep -Fx 'import Percolator.Core.Proofs.Program' CoreListed.lean
+          bash scripts/check-kernel.sh CoreListed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: core-be20f92-axioms
+          path: ${{ runner.temp }}/dispatch-axioms.txt
+          if-no-files-found: error

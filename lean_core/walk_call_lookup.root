@@ -1,0 +1,16 @@
+# One iteration of the eight-slot search. Preserve the first hit.
+program walk_call_lookup
+input slot:u8 active:u8 number:u64 sought:u64 leg_key:pubkey
+account balances mut owned selected:u64 stored:pubkey
+
+ensures balances.selected <= old(balances.selected)
+if balances.selected == 8
+    if active != 0
+        if number == sought
+            require slot < 8
+            balances.selected = slot
+            balances.stored = leg_key
+        end
+    end
+end
+accept

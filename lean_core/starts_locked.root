@@ -1,0 +1,13 @@
+# A freshly initialized token record is self-authorized, has no
+# delegate, and backs an empty set of records.
+program starts_locked
+account balances mut owned authority:pubkey delegate_flag:u64 units:u64 owed:u64
+ensures balances.authority == balances.key
+ensures balances.delegate_flag == 0
+ensures balances.owed <= balances.units
+ensures balances.units == 0
+balances.authority = balances.key
+balances.delegate_flag = 0
+balances.units = 0
+balances.owed = 0
+accept

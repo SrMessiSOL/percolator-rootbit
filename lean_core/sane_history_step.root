@@ -1,0 +1,25 @@
+# Add one selected writer's post row to the SAME subset in all four
+# heldIn sums. A flat gain contributes to owed, never to activeLegs.
+program sane_history_step
+input chosen:u8 side:u8 units:u64 gain:u64
+account balances mut owned longs:u64 shorts:u64 owed:u64 legs:u64
+
+ensures balances.longs >= old(balances.longs)
+ensures balances.shorts >= old(balances.shorts)
+ensures balances.owed >= old(balances.owed)
+ensures balances.legs >= old(balances.legs)
+
+require side <= 2
+if chosen != 0
+    balances.owed = balances.owed + gain
+    if side == 1
+        balances.longs = balances.longs + units
+    end
+    if side == 2
+        balances.shorts = balances.shorts + units
+    end
+    if side != 0
+        balances.legs = balances.legs + 1
+    end
+end
+accept

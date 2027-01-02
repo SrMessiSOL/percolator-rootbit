@@ -1,0 +1,90 @@
+# Audit.PotPayout for the three separate handlers. The route identifies
+# the handler. The request tag and authority signer bit come from the call.
+# Wide arithmetic cuts supply the high and low words of exact quotients.
+program pot_payout
+input route:u8 tag:u8 asked:u64 signer_bit:u8 dex_sol:u64 market_sol:u64 destination_sol:u64 vault_sol:u64 dex_marker:u64 market_marker:u64 dex_key:pubkey market_dex:pubkey nominated:pubkey zero_key:pubkey mint_key:pubkey quote:pubkey vault_key:pubkey stored_vault:pubkey status:u8 pool:u64 lent:u64 gains:u64 longs:u64 shorts:u64 long_raw:u64 short_raw:u64 first_hi:u64 first_lo:u64 second_hi:u64 second_lo:u64
+account balances mut owned pot:u64 vault:u64 received:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures balances.pot < old(balances.pot)
+ensures old(balances.pot) - balances.pot == old(balances.vault) - balances.vault
+ensures balances.received - old(balances.received) == old(balances.pot) - balances.pot
+
+require tag == route
+require signer_bit == 1
+require dex_sol != 0
+require market_sol != 0
+require destination_sol != 0
+require vault_sol != 0
+require dex_marker == 1480934480
+require market_marker == 1347701581
+require market_dex == dex_key
+require nominated == authority.key
+require nominated != zero_key
+require quote == mint_key
+require stored_vault == vault_key
+
+var paid:u64 = asked
+if route == 21
+    if asked == 0
+        paid = balances.pot
+    end
+else
+    require asked > 0
+    require asked <= balances.pot
+    let remaining:u64 = balances.pot - asked
+    require first_hi == 0
+    require second_hi == 0
+    if route == 25
+        # Both sides must have cleared. The first quotient is open
+        # worth. The second is the minimum buffer rounded upwards.
+        if longs == 0
+            require long_raw == 0
+        end
+        if shorts == 0
+            require short_raw == 0
+        end
+        require second_lo <= remaining
+    else
+        # Cross-margin availability before and after the withdrawal.
+        require route == 9
+        var prior:u64 = 0
+        if first_lo >= lent
+            prior = first_lo - lent
+            if balances.pot < prior
+                prior = balances.pot
+            end
+        end
+        require pool <= 18446744073709551615 - prior
+        let backed:u64 = pool + prior
+        var final_room:u64 = 0
+        if second_lo >= lent
+            final_room = second_lo - lent
+            if remaining < final_room
+                final_room = remaining
+            end
+        end
+        require pool <= 18446744073709551615 - final_room
+        let final_backing:u64 = pool + final_room
+        if status != 2
+            if gains <= backed
+                require gains <= final_backing
+            else
+                require backed <= final_backing
+            end
+        end
+    end
+end
+
+require paid > 0
+require paid <= balances.pot
+require paid <= balances.vault
+require balances.received <= 18446744073709551615 - paid
+prove safe(balances.pot - paid) == 1
+balances.pot = balances.pot - paid
+prove safe(balances.vault - paid) == 1
+balances.vault = balances.vault - paid
+prove safe(balances.received + paid) == 1
+balances.received = balances.received + paid
+accept

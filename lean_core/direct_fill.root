@@ -1,0 +1,25 @@
+# TradeOp11.OnlyIf. A zero order price chooses the market mark.
+program direct_fill
+input order_price:u64 mark:u64 quantity:u64 buyer_only:u8 seller_only:u8 buyer_short:u64 seller_long:u64
+account balances mut owned effective:u64
+
+ensures quantity > 0
+ensures order_price <= 1000000000000
+require order_price <= 1000000000000
+require quantity > 0
+if buyer_only != 0
+    require quantity <= buyer_short
+    prove quantity <= buyer_short
+end
+if seller_only != 0
+    require quantity <= seller_long
+    prove quantity <= seller_long
+end
+if order_price == 0
+    balances.effective = mark
+    prove balances.effective == mark
+else
+    balances.effective = order_price
+    prove balances.effective == order_price
+end
+accept

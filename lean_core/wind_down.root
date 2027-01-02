@@ -1,0 +1,18 @@
+# Audit.Cranks.WindDown on a loaded market. Retain the unsigned slot guard.
+program wind_down
+input record_rent:u64 record_marker:u64 slot:u64
+account balances mut owned status:u8 last_slot:u64 max_age:u64 wind_down_slot:u64
+
+ensures balances.status == 1
+ensures balances.wind_down_slot == slot
+ensures old(balances.last_slot) + old(balances.max_age) < slot
+
+require record_rent > 0
+require record_marker == 1347701581
+require balances.status == 0
+require balances.last_slot <= slot
+prove safe(slot - balances.last_slot) == 1
+require balances.max_age < slot - balances.last_slot
+balances.status = 1
+balances.wind_down_slot = slot
+accept

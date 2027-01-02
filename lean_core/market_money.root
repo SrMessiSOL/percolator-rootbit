@@ -1,0 +1,33 @@
+# Portfolio.MarketMoney, after regular settlement, for the close visit.
+# Repay the amount lent first. Only a spent lock goes into the buffer.
+program market_money
+input missing:u64 forfeited:u64
+account balances mut owned pool:u64 insurance:u64 lent:u64 buffer:u64
+
+ensures balances.insurance - old(balances.insurance) == old(balances.lent) - balances.lent
+ensures balances.buffer + balances.pool + balances.insurance == old(balances.buffer) + old(balances.pool) + old(balances.insurance) + forfeited
+
+var taken:u64 = missing
+if balances.buffer < missing
+    taken = balances.buffer
+end
+var returned:u64 = taken
+if balances.lent < taken
+    returned = balances.lent
+end
+prove safe(taken - returned) == 1
+let rest:u64 = taken - returned
+prove safe(balances.lent - returned) == 1
+balances.lent = balances.lent - returned
+prove safe(balances.buffer - taken) == 1
+balances.buffer = balances.buffer - taken
+require balances.buffer <= 18446744073709551615 - forfeited
+prove safe(balances.buffer + forfeited) == 1
+balances.buffer = balances.buffer + forfeited
+require balances.pool <= 18446744073709551615 - rest
+prove safe(balances.pool + rest) == 1
+balances.pool = balances.pool + rest
+require balances.insurance <= 18446744073709551615 - returned
+prove safe(balances.insurance + returned) == 1
+balances.insurance = balances.insurance + returned
+accept

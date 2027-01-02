@@ -1,0 +1,15 @@
+{
+  "family": "record",
+  "program": "retire_market",
+  "roles": {"mkt":"market", "dest":"destination"},
+  "signer": false,
+  "fields": {
+    "status":"status", "rentTo":"rent_to", "activeLegs":"active_legs", "realizedPool":"pool",
+    "insurance":"insurance", "totalPosPnl":"positive_pnl", "insFronted":"fronted",
+    "buffer":"buffer", "rewardAccrued":"accrued"
+  },
+  "gaps": {
+    "reserved":"header", "imBps":"settings", "resolvedNum":"reserved", "windDownSlot":"wind_down_terms"
+  },
+  "errors": {"entry":1, "alias":109, "instruction":30, "rent":31, "overflow":34}
+}

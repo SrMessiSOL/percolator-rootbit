@@ -1,0 +1,28 @@
+# One walk per holder. The decision uses the saturated first-pass debt.
+# Action 0 skips a phase. Each surviving open row is cleared once.
+# Each remaining gain is claimed once, with its physical slot index.
+program exit_route
+input gross:u64 debt:u64 occupied:u8 side:u8 gain:u64 slot:u64
+account balances mut owned walk:u64 clear:u64 claim:u64 wire:u64
+ensures balances.walk >= 10
+ensures balances.walk <= 12
+ensures balances.wire <= 1809
+require gross < 18446744073709551615
+require slot < 8
+balances.walk = 10
+if debt > gross
+    balances.walk = 12
+end
+balances.clear = 0
+balances.claim = 0
+balances.wire = 0
+if occupied != 0
+    if side != 0
+        balances.clear = 13
+    end
+    if gain != 0
+        balances.claim = 17
+        balances.wire = 17 + slot * 256
+    end
+end
+accept

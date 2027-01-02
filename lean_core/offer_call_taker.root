@@ -1,0 +1,22 @@
+# Takeover stale-price and incompatible side checks.
+program offer_call_taker
+input slot_now:u64 last_slot:u64 staleness:u64 stale:u8 status:u8 mark:u64
+account balances mut owned taker_long:u64 taker_short:u64 loser_long:u64 loser_short:u64
+ensures mark > 0
+ensures status == 0
+ensures stale == 0
+require status == 0
+require mark > 0
+require stale == 0
+if slot_now >= last_slot
+    require slot_now - last_slot <= staleness
+end
+if balances.loser_long != 0
+    require balances.taker_short == 0
+    prove balances.taker_short == 0
+end
+if balances.loser_short != 0
+    require balances.taker_long == 0
+    prove balances.taker_long == 0
+end
+accept

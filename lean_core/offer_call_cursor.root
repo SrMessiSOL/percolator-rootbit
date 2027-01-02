@@ -1,0 +1,11 @@
+program offer_call_cursor
+input offered:u64 finish:u8
+account balances mut owned consumed:u64
+ensures balances.consumed <= offered
+if finish == 0
+    require balances.consumed < offered
+    balances.consumed = balances.consumed + 1
+else
+    require balances.consumed == offered
+end
+accept

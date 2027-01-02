@@ -1,0 +1,67 @@
+name: Elaborated SolanaM effect plan
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'tools/kernel_effects.py'
+      - 'tools/kernel_cpi.py'
+      - 'tools/kernel_values.py'
+      - 'tests/test_kernel_values.py'
+      - 'tools/kernel_accounts.py'
+      - 'tests/test_kernel_cpi.py'
+      - 'tools/kernel_word.py'
+      - 'tools/port_cli.py'
+      - 'tools/lean_export/**'
+      - 'tests/test_kernel_effects.py'
+      - '.github/workflows/port-kernel-effects.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          path: unified
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r unified/tools/security/litesvm.lock
+      - name: Recover the pinned upstream Lean acquisition artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/kernel-effects" "$RUNNER_TEMP/archive"
+          gh run download 52869149397 --repo "$GITHUB_REPOSITORY" --name lean-kernel-port-3501486c644e149c5bf34c3f8d99e915ccbfb155 --dir "$RUNNER_TEMP/archive"
+          cp "$RUNNER_TEMP/archive/"{core,fixture}-kernel.json{,.constructors.json} "$RUNNER_TEMP/kernel-effects/"
+          echo "f85f48d1ddc824b6fa8a4f59643755887596b8aa8a4620b67ee6ff2822c22a40  $RUNNER_TEMP/kernel-effects/core-kernel.json" | sha256sum -c -
+          echo "5eb69877288c5dcbad34592de40316cec9521089e3be81dc041729cc951554a3  $RUNNER_TEMP/kernel-effects/core-kernel.json.constructors.json" | sha256sum -c -
+          echo "9c70397fe471cc809232e5fc1a519dfbc31107006e308430a7fdc1380000bf2f  $RUNNER_TEMP/kernel-effects/fixture-kernel.json" | sha256sum -c -
+          echo "7efa1032bcb2be3ea7cd23c04da34abb1eaa31df6aa5931f094573a2fec4479b  $RUNNER_TEMP/kernel-effects/fixture-kernel.json.constructors.json" | sha256sum -c -
+      - name: Normalize typed SolanaM sequencing and CPI call boundaries
+        run: |
+          set -euo pipefail
+          python -I tests/test_kernel_effects.py "$RUNNER_TEMP/kernel-effects" | tee "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
+          python -I tests/test_kernel_cpi.py "$RUNNER_TEMP/kernel-effects" unified | tee -a "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
+          python -I tests/test_kernel_values.py --fixture-cpi unified | tee -a "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
+          python -I tests/test_kernel_values.py "$RUNNER_TEMP/kernel-effects" unified | tee -a "$RUNNER_TEMP/kernel-effects/summary-effects.txt"
+          cat "$RUNNER_TEMP/kernel-effects/summary-effects.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kernel-effects-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/kernel-effects/effect-plan.json
+            ${{ runner.temp }}/kernel-effects/effect-summary.json
+            ${{ runner.temp }}/kernel-effects/summary-effects.txt
+          if-no-files-found: error

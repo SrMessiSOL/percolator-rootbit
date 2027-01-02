@@ -1,0 +1,15 @@
+# Program.OnlyListed. A successful dispatch consumed the first byte.
+program listed_selector
+input size:u64 opcode:u8
+account balances mut owned selected:u64
+ensures balances.selected == opcode
+ensures balances.selected <= 27
+ensures size > 0
+require size > 0
+require opcode <= 27
+require opcode != 1
+require opcode != 3
+require opcode != 18
+require opcode != 20
+balances.selected = opcode
+accept

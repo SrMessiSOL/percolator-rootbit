@@ -1,0 +1,14 @@
+{
+  "family": "offer-call",
+  "roles": [
+    "dex",
+    "bid",
+    "ask",
+    "buyer",
+    "seller"
+  ],
+  "group": "trade_books",
+  "handler": "2c4eabe5b07cf7daa79c8d121b1043b8aec192e53d81e2cd4584dfad468ed9d2",
+  "shared": "0ed4bee075d327fffae091a3f0d89a302c8f40a561631a1690cc5dc8b70e69c9",
+  "schema": "648c38438f0eb28c45f67161f9d47490a3742a3cbe082d22dca08da6ad4d85ae"
+}

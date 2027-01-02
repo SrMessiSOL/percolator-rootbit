@@ -1,0 +1,9 @@
+# Inspect the final two counters after the takeover scan.
+program offer_call_length
+input byte_count:u64
+account balances mut owned requests:u64 markets:u64
+ensures balances.requests == 1
+ensures byte_count == 1 + balances.markets * 8
+require balances.requests == 1
+require byte_count == 1 + balances.markets * 8
+accept

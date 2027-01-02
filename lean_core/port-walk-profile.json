@@ -1,0 +1,36 @@
+{
+  "family":"passed-walk",
+  "names": {
+    "remaining":"books", "Dex":"exchange", "Portfolio":"portfolio", "Market":"market",
+    "Market.marketId":"mid", "Market.dex":"dex", "Portfolio.dex":"exchange",
+    "Portfolio.capital":"capital", "Portfolio.totalLockedMm":"locked", "Portfolio.totalMm":"mm", "Portfolio.totalIm":"im"
+  },
+  "layout": {
+    "Dex":{"fields":{},"gaps":{"vaultBump":"tail"}},
+    "Portfolio":{
+      "fields":{"reserved":"pad","dex":"exchange","capital":"capital","totalLockedMm":"locked","totalMm":"mm","totalIm":"im"},
+      "gaps":{"owner":"roles"}
+    },
+    "Market":{
+      "fields":{
+        "status":"status","reserved":"flags","maxFrontBps":"front","marketId":"mid","dex":"dex",
+        "imBps":"im","mmBps":"mm","liqFeeBps":"liquidation","tradeFeeBps":"fee_rate",
+        "maxMoveBps":"move_limit","maxOi":"max_oi","minMm":"minimum","maxStaleness":"age",
+        "fundingCfg":"config","markPrice":"mark","lastOracleSlot":"last","premiumEwma":"premium",
+        "kLong":"long_k","kShort":"short_k","oiLong":"long_oi","oiShort":"short_oi",
+        "rawBasisLong":"long_raw","rawBasisShort":"short_raw","activeLegs":"legs",
+        "realizedPool":"pool","insurance":"insurance","totalPosPnl":"gains","insFronted":"lent",
+        "buffer":"buffer","windDownSlot":"wind_down_slot"
+      },
+      "gaps":{"oracleAuth":"parties","rewardAccrued":"tail","minBufferBps":"reserve"}
+    }
+  },
+  "errors":{"instruction":30,"rent":31,"size":32,"overflow":34},
+  "inputs":{"side":["side",false],"units":["units",false],"entryK":["entry",false],"unpaid":["unpaid",true],"lock":["cash",true]},
+  "outputs":{"entryK":"index","unpaid":"unpaid","mm":"mm","im":"im","lock":"lock"},
+  "sums": {
+    "Leg.lockedMm":["locks","total"],
+    "Leg.cachedMm":["margins","fee"],
+    "Leg.cachedIm":["initials","requirement"]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "family": "offer-call",
+  "roles": [
+    "dex",
+    "loser",
+    "taker",
+    "owner"
+  ],
+  "group": "takeover_books",
+  "handler": "8a284d81835c6fb68b750924b9cfa9b6fdbe9d8d65eed2a9119eb76f71a51e43",
+  "shared": "0ed4bee075d327fffae091a3f0d89a302c8f40a561631a1690cc5dc8b70e69c9",
+  "schema": "648c38438f0eb28c45f67161f9d47490a3742a3cbe082d22dca08da6ad4d85ae"
+}

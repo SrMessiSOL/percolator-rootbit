@@ -53,7 +53,7 @@ def takeover_cases(dex, market, loser, owner, other, pid, balance, now):
         first = order(count=count, at=at)
         data = {dex: bytearray(b"PDEX" + bytes(76))}
         for j, key in enumerate(books[:count]):
-            m = bytearray(456)
+            m = bytearray(472)
             pack_into("<4s4xQ32s", m, 0, b"MKTP", j + 1, bytes(dex))
             pack_into("<14Q", m, 208, 380, 80, fee, 17, 500, 10**13, minimum, 100, 500 << 32,
                       mark, now, 2**62 + 100, 2**62 + 321, 2**62 - 876)

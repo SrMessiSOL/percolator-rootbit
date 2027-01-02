@@ -1,0 +1,32 @@
+# All twelve words of the selected 96-byte position, in wire order.
+program claim_clear
+input slot:u8
+account balances mut owned flags:u64 serial:u64 market0:u64 market1:u64 market2:u64 market3:u64 basis:u64 index_value:u64 gain:u64 maintenance:u64 initial:u64 locked:u64
+
+ensures balances.flags == 0
+ensures balances.serial == 0
+ensures balances.market0 == 0
+ensures balances.market1 == 0
+ensures balances.market2 == 0
+ensures balances.market3 == 0
+ensures balances.basis == 0
+ensures balances.index_value == 0
+ensures balances.gain == 0
+ensures balances.maintenance == 0
+ensures balances.initial == 0
+ensures balances.locked == 0
+
+require slot < 8
+balances.flags = 0
+balances.serial = 0
+balances.market0 = 0
+balances.market1 = 0
+balances.market2 = 0
+balances.market3 = 0
+balances.basis = 0
+balances.index_value = 0
+balances.gain = 0
+balances.maintenance = 0
+balances.initial = 0
+balances.locked = 0
+accept

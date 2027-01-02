@@ -1,0 +1,18 @@
+# Sane. Any distinct other members remain covered when the visited
+# contributions change. Equality for a complete enumeration is preserved.
+program sane_holdings
+input next_part:u64 others:u64
+account balances mut owned total:u64 part:u64
+
+ensures balances.total >= others + balances.part
+ensures balances.total + old(balances.part) == old(balances.total) + balances.part
+
+require balances.total >= balances.part
+prove safe(balances.total - balances.part) == 1
+let untouched:u64 = balances.total - balances.part
+require untouched >= others
+require untouched <= 18446744073709551615 - next_part
+prove safe(untouched + next_part) == 1
+balances.total = untouched + next_part
+balances.part = next_part
+accept

@@ -1,0 +1,17 @@
+# Op 2 MarginRule. Both ceilings are supplied by the checked arithmetic cuts.
+program headline_price_margin
+input change:u64 maintenance:u64 liquidation:u64 square_ceil:u64 fee_ceil:u64
+account balances mut owned move_limit:u64 mm:u64 fee:u64 swing:u64
+
+ensures balances.move_limit <= 1500
+ensures balances.mm >= balances.swing + balances.fee + fee_ceil
+ensures balances.swing >= 5 * balances.move_limit
+ensures balances.fee == liquidation
+
+require change <= 1500
+balances.move_limit = change
+balances.mm = maintenance
+balances.fee = liquidation
+balances.swing = 5 * change + square_ceil
+require balances.swing + liquidation + fee_ceil <= maintenance
+accept

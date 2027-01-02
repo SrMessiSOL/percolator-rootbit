@@ -1,0 +1,22 @@
+# Leave.step uses the resolved amount. The canonical wire word is Withdraw.ALL.
+program exit_path_leave
+input word:u64 sent:u64 still_owed:u64
+account balances mut owned capital:u64 vault:u64 tokens:u64
+account owner_key signer
+
+ensures signed(owner_key) == 1
+ensures balances.capital == 0
+ensures balances.tokens == old(balances.tokens) + old(balances.capital)
+ensures balances.vault + old(balances.capital) == old(balances.vault)
+ensures balances.tokens <= 18446744073709551615 - still_owed
+
+require word == 18446744073709551615
+require sent == balances.capital
+require sent > 0
+require sent <= balances.vault
+require balances.tokens <= 18446744073709551615 - still_owed
+require sent <= 18446744073709551615 - still_owed - balances.tokens
+balances.tokens = balances.tokens + sent
+balances.vault = balances.vault - sent
+balances.capital = 0
+accept

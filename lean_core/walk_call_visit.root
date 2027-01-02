@@ -1,0 +1,16 @@
+# The first matching slot, with both the market number and key checked.
+program walk_call_visit
+input exchange:pubkey linked:pubkey rent:u64 marker:u64 mid:u64 selected:u64 market_key:pubkey position_key:pubkey
+account balances mut owned previous:u64 offset:u64
+
+ensures balances.previous > old(balances.previous)
+ensures balances.offset <= 672
+require rent > 0
+require marker == 1347701581
+require linked == exchange
+require mid > balances.previous
+require selected < 8
+require position_key == market_key
+balances.previous = mid
+balances.offset = selected * 96
+accept

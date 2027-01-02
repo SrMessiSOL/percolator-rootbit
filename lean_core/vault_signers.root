@@ -1,0 +1,24 @@
+# Never.VaultFallsOnlyForSigners for a strict vault debit.
+# For a portfolio the locked amount participates in owedBy. For a pot it
+# is zero, and held is the pot selected by the instruction.
+program vault_signers
+input paid:u64
+account balances mut owned controller:pubkey held:u64 locked:u64 vault:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures old(balances.controller) == authority.key
+ensures balances.controller == old(balances.controller)
+ensures balances.locked == old(balances.locked)
+ensures balances.vault < old(balances.vault)
+ensures old(balances.vault) - balances.vault <= old(balances.held) + old(balances.locked) - balances.held - balances.locked
+
+require balances.controller == authority.key
+require paid > 0
+require paid <= balances.held
+require paid <= balances.vault
+prove safe(balances.held - paid) == 1
+balances.held = balances.held - paid
+prove safe(balances.vault - paid) == 1
+balances.vault = balances.vault - paid
+accept

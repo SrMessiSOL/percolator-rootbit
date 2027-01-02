@@ -1,0 +1,31 @@
+# Contract-to-basis conversion, opening (0) or closing (1).
+program offer_call_basis
+input closing:u8 amount:u64 held:u64 raw:u64 side_basis:u64 side_oi:u64 low:u64 high:u64
+account balances mut owned units:u64
+if closing == 1
+    if amount == held
+        balances.units = raw
+        prove balances.units == raw
+    else
+        require side_oi > 0
+        require high == 0
+        balances.units = low
+        prove balances.units == low
+    end
+else
+    if amount == 0
+        balances.units = 0
+        prove balances.units == 0
+    else
+        if side_basis == side_oi
+            balances.units = amount
+            prove balances.units == amount
+        else
+            require side_oi > 0
+            require high == 0
+            balances.units = low
+            prove balances.units == low
+        end
+    end
+end
+accept

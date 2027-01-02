@@ -1,0 +1,15 @@
+# Takeover.Works on a taker without a prior row in the hit market.
+program taker_ready
+input fee:u64 own_margin:u64 taken_margin:u64 new_mm:u64
+account balances mut owned cash:u64 held:u64 opened:u64
+ensures balances.opened == new_mm
+ensures balances.held == old(balances.held)
+ensures balances.cash + balances.held + balances.opened == old(balances.cash) + old(balances.held) + fee
+ensures own_margin + taken_margin <= balances.cash + balances.held + balances.opened
+require balances.held <= own_margin
+require own_margin + taken_margin <= balances.cash + balances.held
+require new_mm <= taken_margin
+balances.cash = balances.cash + fee
+balances.cash = balances.cash - new_mm
+balances.opened = new_mm
+accept

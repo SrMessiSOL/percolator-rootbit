@@ -1,8 +1,8 @@
 program create_market
 checked integers
-input tag:u8 im:u64 mm:u64 liq:u64 trade:u64 move:u64 oi:u64 age:u64 minimum:u64 funding:u64 front:u64 reward:pubkey insurer:pubkey provider:pubkey refund:pubkey
+input tag:u8 im:u64 mm:u64 liq:u64 trade:u64 move:u64 oi:u64 age:u64 minimum:u64 funding:u64 front:u64 reward:pubkey insurer:pubkey provider:pubkey refund:pubkey min_buffer:u64
 account dex mut owned magic:u32 flags:u32 quote:pubkey vault:pubkey serial:u64
-account market signer mut owned magic:u32 status:u8 reserved:u8 front:u16 serial:u64 exchange:pubkey updater:pubkey reward:pubkey insurer:pubkey provider:pubkey refund:pubkey im:u64 mm:u64 liq:u64 trade:u64 move:u64 oi:u64 minimum:u64 age:u64 funding:u64 price:u64 last:u64 premium:u64 long_k:u64 short_k:u64 empty:opaque128 owed:u64
+account market signer mut owned magic:u32 status:u8 reserved:u8 front:u16 serial:u64 exchange:pubkey updater:pubkey reward:pubkey insurer:pubkey provider:pubkey refund:pubkey im:u64 mm:u64 liq:u64 trade:u64 move:u64 oi:u64 minimum:u64 age:u64 funding:u64 price:u64 last:u64 premium:u64 long_k:u64 short_k:u64 empty:opaque128 owed:u64 wind_down_slot:u64 min_buffer:u64
 account mint
 account oracle
 require tag == 2 else 30
@@ -29,6 +29,7 @@ require oi > 0 else 103
 require oi <= 10000000000000 else 103
 require trade <= 1000 else 103
 require front <= 10000 else 103
+require min_buffer <= 10000 else 103
 if funding != 0
     let most:u64 = (funding / 4294967296) % 65536
     require most >= 1 else 103
@@ -72,5 +73,7 @@ for word in 0..16
     store64(market.empty, word * 8, 0)
 done
 market.owed = 4611686018427387904
+market.wind_down_slot = 0
+market.min_buffer = min_buffer
 log64(2, now, number, 0, 0)
 accept

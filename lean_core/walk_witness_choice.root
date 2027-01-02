@@ -1,0 +1,23 @@
+# PortfolioText.OneOfThemWorks. Each credit comes from one position's
+# released lock and paid gain. Reserve counts what remains in those locks
+# and in the visited markets. The debt word saturates, but free never can.
+program walk_witness_choice
+input c0:u64 c1:u64 c2:u64 c3:u64 c4:u64 c5:u64 c6:u64 c7:u64 reserve:u64 vault:u64 debt:u64
+account balances mut owned capital:u64 free:u64 spare:u64 chosen:u8
+
+ensures balances.free == old(balances.capital) + c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7
+ensures balances.free + reserve <= vault
+ensures balances.free < 18446744073709551615
+ensures balances.spare <= balances.free
+balances.free = balances.capital + c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7
+require vault < 18446744073709551615
+let held:u64 = balances.free + reserve
+require held <= vault
+balances.spare = 0
+if debt > balances.free
+    balances.chosen = 12
+else
+    balances.chosen = 10
+    balances.spare = balances.free - debt
+end
+accept

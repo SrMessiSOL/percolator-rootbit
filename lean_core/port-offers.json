@@ -1,0 +1,56 @@
+{
+  "modules": [
+    {
+      "handler": "Percolator/Core/Impl/Trade.lean",
+      "profile": "port-trade.json",
+      "output": "trade.root",
+      "support": {
+        "TradeRecords": "Percolator/Core/Impl/TradeRecords.lean",
+        "TradeFill": "Percolator/Core/Impl/TradeFill.lean",
+        "Portfolio": "Percolator/Core/Impl/Portfolio.lean",
+        "Settle": "Percolator/Core/Impl/Settle.lean",
+        "TradeStep": "Percolator/Core/Impl/TradeStep.lean",
+        "TradeBook": "Percolator/Core/Impl/TradeBook.lean",
+        "TradeMoney": "Percolator/Core/Impl/TradeMoney.lean",
+        "TradeSides": "Percolator/Core/Impl/TradeSides.lean",
+        "Funding": "Percolator/Core/Impl/Funding.lean",
+        "Takeover": "Percolator/Core/Impl/Takeover.lean"
+      }
+    },
+    {
+      "handler": "Percolator/Core/Impl/TakeoverProgram.lean",
+      "profile": "port-takeoverprogram.json",
+      "output": "takeoverprogram.root",
+      "support": {
+        "TradeRecords": "Percolator/Core/Impl/TradeRecords.lean",
+        "TradeFill": "Percolator/Core/Impl/TradeFill.lean",
+        "Portfolio": "Percolator/Core/Impl/Portfolio.lean",
+        "Settle": "Percolator/Core/Impl/Settle.lean",
+        "TradeStep": "Percolator/Core/Impl/TradeStep.lean",
+        "TradeBook": "Percolator/Core/Impl/TradeBook.lean",
+        "TradeMoney": "Percolator/Core/Impl/TradeMoney.lean",
+        "TradeSides": "Percolator/Core/Impl/TradeSides.lean",
+        "Funding": "Percolator/Core/Impl/Funding.lean",
+        "Takeover": "Percolator/Core/Impl/Takeover.lean"
+      }
+    },
+    {
+      "handler": "Percolator/Core/Impl/TradeWithMatcher.lean",
+      "profile": "port-tradewithmatcher.json",
+      "output": "tradewithmatcher.root",
+      "support": {
+        "TradeRecords": "Percolator/Core/Impl/TradeRecords.lean",
+        "TradeFill": "Percolator/Core/Impl/TradeFill.lean",
+        "Portfolio": "Percolator/Core/Impl/Portfolio.lean",
+        "Settle": "Percolator/Core/Impl/Settle.lean",
+        "TradeStep": "Percolator/Core/Impl/TradeStep.lean",
+        "TradeBook": "Percolator/Core/Impl/TradeBook.lean",
+        "TradeMoney": "Percolator/Core/Impl/TradeMoney.lean",
+        "TradeSides": "Percolator/Core/Impl/TradeSides.lean",
+        "Funding": "Percolator/Core/Impl/Funding.lean",
+        "Takeover": "Percolator/Core/Impl/Takeover.lean",
+        "wire": "Percolator/MatcherRequest.lean"
+      }
+    }
+  ]
+}

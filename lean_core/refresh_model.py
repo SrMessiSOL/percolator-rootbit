@@ -91,7 +91,7 @@ def refresh(call, state, pid, writable):
     positions, change = {}, {}
     try:
         for market in markets:
-            if not valid(state[market], pid, 456, b"MKTP"):
+            if not valid(state[market], pid, 472, b"MKTP"):
                 return None
             m = state[market].data
             mid = word(m, 8)

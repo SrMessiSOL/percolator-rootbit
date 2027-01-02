@@ -1,0 +1,16 @@
+# Never 6, the unsigned party in Takeover. The row key and number are unchanged.
+program growth_loser
+input removed:u64
+account balances mut owned side:u64 units:u64
+
+ensures balances.units <= old(balances.units)
+require removed <= balances.units
+prove safe(balances.units - removed) == 1
+balances.units = balances.units - removed
+if balances.units == 0
+    balances.side = 0
+    prove balances.side == 0
+else
+    prove balances.side == old(balances.side)
+end
+accept

@@ -1,0 +1,22 @@
+{
+  "program": "start_wind_down",
+  "roles": {
+    "mkt": "market"
+  },
+  "fields": {
+    "status": "status",
+    "maxStaleness": "max_age",
+    "lastOracleSlot": "last_slot",
+    "windDownSlot": "wind_down_slot"
+  },
+  "gaps": [
+    "rules",
+    "pricing",
+    "rest",
+    "reserve"
+  ],
+  "alias_symbol": "PErr.aliasedAccounts",
+  "alias_code": 109,
+  "instruction_error": 30,
+  "rent_error": 31
+}

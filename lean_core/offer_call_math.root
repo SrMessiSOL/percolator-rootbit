@@ -1,0 +1,18 @@
+# One checked arithmetic guard on its actual operand words.
+program offer_call_math
+input operation:u8 operand:u64
+account balances mut owned value:u64
+if operation == 1
+    balances.value = balances.value + operand
+    prove balances.value == old(balances.value) + operand
+else
+    if operation == 2
+        balances.value = balances.value - operand
+        prove balances.value + operand == old(balances.value)
+    else
+        require operation == 3
+        require operand > 0
+        prove operand != 0
+    end
+end
+accept

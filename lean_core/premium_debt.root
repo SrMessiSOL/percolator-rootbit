@@ -1,0 +1,40 @@
+# TradeText.PremiumMoves. Record the premium of the old interval before
+# the new rate starts. An empty market owes nothing.
+program premium_debt
+input fee:u64 moved:u64 raw_long:u64 raw_short:u64 old_rate:u64 area:u64
+account balances mut owned owed:u64
+
+ensures balances.owed >= 4287686018427387904
+ensures balances.owed <= 4935686018427387904
+require balances.owed >= 4395686018427387904
+require balances.owed <= 4827686018427387904
+require area <= 108000000000000000
+if fee == 0
+    prove balances.owed == old(balances.owed)
+else
+    if moved == 0
+        prove balances.owed == old(balances.owed)
+    else
+        var occupied:u64 = raw_long
+        if occupied == 0
+            occupied = raw_short
+        end
+        if occupied == 0
+            prove raw_long == 0
+            prove raw_short == 0
+            balances.owed = 4611686018427387904
+            prove balances.owed == 4611686018427387904
+        else
+            if old_rate >= 4611686018427387904
+                prove safe(balances.owed + area) == 1
+                balances.owed = balances.owed + area
+                prove balances.owed == old(balances.owed) + area
+            else
+                prove safe(balances.owed - area) == 1
+                balances.owed = balances.owed - area
+                prove balances.owed + area == old(balances.owed)
+            end
+        end
+    end
+end
+accept

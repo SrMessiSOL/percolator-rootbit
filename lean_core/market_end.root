@@ -1,0 +1,25 @@
+# Never 2d. These are the six quantities in Ended. The recipient is
+# checked separately against the stored rent key by OwnerOps.CloseMkt.
+program market_end
+input status:u8 legs:u64 gains:u64 pool:u64 cross:u64 buffer:u64 rewards:u64
+account balances mut owned length:u64
+
+ensures balances.length == 0
+ensures status == 2
+ensures legs == 0
+ensures gains == 0
+ensures pool == 0
+ensures cross == 0
+ensures buffer == 0
+ensures rewards == 0
+
+require balances.length == 472
+require status == 2
+require legs == 0
+require gains == 0
+require pool == 0
+require cross == 0
+require buffer == 0
+require rewards == 0
+balances.length = 0
+accept

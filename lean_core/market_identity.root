@@ -1,0 +1,46 @@
+# Never 2a to 2c. Fix one DEX, an address and a positive market number.
+# number is zero when the address holds no market of this DEX. rule is
+# any one byte of the immutable fields. event 1 opens here, 2 elsewhere,
+# 3 removes the market here, 0 leaves the projection alone.
+program market_identity
+input watched:u64 snapshot:u8 event:u8 new_rule:u8
+account balances mut owned next_id:u64 number:u64 rule:u8
+
+ensures balances.next_id >= old(balances.next_id)
+ensures balances.next_id > watched
+ensures balances.number < balances.next_id
+
+require event <= 3
+require watched > 0
+require watched < balances.next_id
+require balances.number < balances.next_id
+if balances.number == watched
+    require balances.rule == snapshot
+end
+
+if event == 1
+    require balances.number == 0
+    balances.number = balances.next_id
+    balances.rule = new_rule
+    prove balances.number > watched
+    require balances.next_id < 18446744073709551615
+    prove safe(balances.next_id + 1) == 1
+    balances.next_id = balances.next_id + 1
+    prove balances.number == old(balances.next_id)
+else
+    if event == 2
+        require balances.next_id < 18446744073709551615
+        prove safe(balances.next_id + 1) == 1
+        balances.next_id = balances.next_id + 1
+    end
+end
+if event == 3
+    balances.number = 0
+    balances.rule = 0
+end
+
+if balances.number == watched
+    prove old(balances.number) == watched
+    prove balances.rule == snapshot
+end
+accept

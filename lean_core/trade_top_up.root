@@ -1,0 +1,23 @@
+# Trade.NoHiddenLoss. One final visit reallocates cash without changing equity.
+program trade_top_up
+input margin:u64
+account balances mut owned capital:u64 locked:u64 unpaid:u64
+
+ensures balances.capital + balances.locked == old(balances.capital) + old(balances.locked)
+ensures balances.locked <= margin
+ensures balances.unpaid == old(balances.unpaid)
+require balances.locked <= margin
+prove safe(margin - balances.locked) == 1
+let need:u64 = margin - balances.locked
+if balances.capital >= need
+    prove safe(balances.capital - need) == 1
+    balances.capital = balances.capital - need
+    balances.locked = margin
+    prove balances.locked == margin
+else
+    prove safe(balances.locked + balances.capital) == 1
+    balances.locked = balances.locked + balances.capital
+    balances.capital = 0
+    prove balances.capital == 0
+end
+accept

@@ -1,0 +1,40 @@
+# One side with a live position. The shared division comes from the price call.
+program settled_price_side
+input units:u64 raw:u64 quotient:u64 fraction:u64 wins:u8
+account balances mut owned index:u64 residue:u64 drop:u64
+
+ensures balances.residue < raw
+ensures balances.drop <= quotient + 1
+ensures balances.drop <= quotient + fraction
+ensures old(balances.index) <= balances.index + balances.drop
+
+require units > 0
+require units <= raw
+require raw <= 10000000000000000
+require fraction < raw
+require wins <= 1
+
+if balances.residue >= raw
+    balances.residue = raw - 1
+end
+balances.drop = 0
+if wins == 1
+    balances.index = balances.index + quotient
+    let room:u64 = raw - balances.residue
+    if fraction >= room
+        balances.index = balances.index + 1
+        balances.residue = fraction - room
+    else
+        balances.residue = balances.residue + fraction
+    end
+else
+    balances.drop = quotient
+    if fraction > balances.residue
+        balances.drop = balances.drop + 1
+        balances.residue = raw - (fraction - balances.residue)
+    else
+        balances.residue = balances.residue - fraction
+    end
+    balances.index = balances.index - balances.drop
+end
+accept

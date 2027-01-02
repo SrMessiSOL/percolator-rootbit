@@ -1,0 +1,12 @@
+# Check the target lock and the initial margin shortfall after a takeover.
+program offer_call_credit
+input target:u64 credit:u64
+account balances mut owned capital:u64 locked:u64 initial:u64
+ensures balances.locked == target
+ensures balances.initial <= balances.capital + balances.locked + credit
+let paid:u64 = balances.capital + balances.locked
+require balances.locked == target
+if paid < balances.initial
+    require balances.initial - paid <= credit
+end
+accept

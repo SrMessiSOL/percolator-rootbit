@@ -6,7 +6,7 @@ account bid mut owned prefix marker:u32 reserved:u32 exchange:pubkey holder:pubk
 account ask mut owned prefix marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64
 account buyer signer
 account seller signer
-account trade_books remaining group 16 market owned marker:u32 status:u8 pad:u8 lending:u16 number:u64 exchange:pubkey authorities:opaque160 im_bps:u64 mm_bps:u64 liquidation:u64 fee:u64 move_limit:u64 max_oi:u64 minimum:u64 age:u64 funding:u64 mark:u64 last:u64 premium:u64 long_index:u64 short_index:u64 longs:u64 shorts:u64 long_basis:u64 short_basis:u64 active:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 reserved:opaque32 since:u64 owed:u64
+account trade_books remaining group 16 market owned marker:u32 status:u8 pad:u8 lending:u16 number:u64 exchange:pubkey authorities:opaque160 im_bps:u64 mm_bps:u64 liquidation:u64 fee:u64 move_limit:u64 max_oi:u64 minimum:u64 age:u64 funding:u64 mark:u64 last:u64 premium:u64 long_index:u64 short_index:u64 longs:u64 shorts:u64 long_basis:u64 short_basis:u64 active:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 buffer:u64 rewards:u64 reserved:opaque32 since:u64 owed:u64 wind_down_terms:opaque16
 require wire_len() >= 1 + len(trade_books) * 18 else 50
 require tag == 11 else 50
 require dex.marker == 1480934480 else 32

@@ -1,0 +1,39 @@
+# TakeoverText.Hit with mark 1000000, minimum margin 1, 1000 bps
+# maintenance and 100 bps liquidation. The uncut rounding allowance
+# is 6 and on the cut side it is 8. Certify both ceiling quotients.
+program pieces_amount
+input requested:u64 held:u64 lock:u64 maintenance:u64 rounding:u64 minimum:u64 enough:u64
+account balances mut owned needed:u64 quantity:u64
+ensures balances.quantity <= requested
+ensures balances.quantity <= balances.needed
+ensures balances.needed <= held
+
+require requested > 0
+require held > 0
+require maintenance > lock
+if rounding != 6
+    require rounding == 8
+end
+require minimum >= 10
+require (minimum - 1) * 900 < rounding * 10000
+require rounding * 10000 <= minimum * 900
+let money:u64 = maintenance - lock + rounding
+require (enough - 1) * 900 < money * 10000
+require money * 10000 <= enough * 900
+var target:u64 = enough
+if target < minimum
+    target = minimum
+end
+balances.needed = held
+if target < held
+    if held - target > minimum
+        balances.needed = target
+    end
+end
+balances.quantity = balances.needed
+if requested < balances.needed
+    require requested >= minimum
+    require held - requested >= minimum * 2
+    balances.quantity = requested
+end
+accept

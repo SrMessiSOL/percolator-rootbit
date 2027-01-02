@@ -1,0 +1,32 @@
+# TakerIsReady. A single hit replaces the loser's row and fills
+# an empty taker slot. The fee is paid from the old row's lock.
+program offer_state_takeover
+input fee:u64 old_lock:u64 old_mm:u64 old_im:u64 take_mm:u64 take_im:u64 left_mm:u64 left_im:u64
+account balances mut owned cash_t:u64 lock_t:u64 mm_t:u64 im_t:u64 cash_l:u64 lock_l:u64 mm_l:u64 im_l:u64
+ensures balances.cash_t + balances.lock_t == old(balances.cash_t) + old(balances.lock_t) + fee
+ensures balances.cash_l + balances.lock_l + fee == old(balances.cash_l) + old(balances.lock_l)
+ensures balances.lock_t == balances.mm_t
+ensures balances.im_t <= balances.cash_t + balances.lock_t
+ensures balances.mm_l + old_mm == old(balances.mm_l) + left_mm
+ensures balances.im_l + old_im == old(balances.im_l) + left_im
+require balances.lock_t == balances.mm_t
+require balances.cash_l == 0
+balances.cash_t = balances.cash_t + fee
+balances.cash_t = balances.cash_t - take_mm
+balances.lock_t = balances.lock_t + take_mm
+balances.mm_t = balances.mm_t + take_mm
+balances.im_t = balances.im_t + take_im
+require balances.im_t <= balances.cash_t + balances.lock_t
+let available:u64 = old_lock - fee
+var keep:u64 = available
+if keep > left_mm
+    keep = left_mm
+end
+balances.cash_l = available - keep
+balances.lock_l = balances.lock_l - old_lock
+balances.lock_l = balances.lock_l + keep
+balances.mm_l = balances.mm_l - old_mm
+balances.mm_l = balances.mm_l + left_mm
+balances.im_l = balances.im_l - old_im
+balances.im_l = balances.im_l + left_im
+accept

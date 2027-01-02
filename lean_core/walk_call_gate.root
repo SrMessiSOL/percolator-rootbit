@@ -1,0 +1,18 @@
+# Debt is saturated on each visit. A saturated tie is refused by Refresh.
+program walk_call_gate
+input tag:u8
+account balances mut owned free:u64 debt:u64 spare:u64 previous:u64
+
+ensures balances.spare <= balances.free
+ensures balances.previous == 0
+balances.previous = 0
+if tag == 10
+    require balances.debt < 18446744073709551615
+    require balances.debt <= balances.free
+    balances.spare = balances.free - balances.debt
+else
+    require tag == 12
+    require balances.free <= balances.debt
+    balances.spare = 0
+end
+accept

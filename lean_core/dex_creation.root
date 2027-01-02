@@ -1,0 +1,80 @@
+# Audit.InitDex.ExactlyThisDex and the rent payment in ExactlyAnEmptyVault.
+# The marker is zero extended. Cash and reserve are committed lamports.
+program dex_creation
+input tag:u8 count:u64 size:u64 program_key:pubkey token_address:pubkey classic_token:pubkey system_address:pubkey system_key:pubkey native_mint:pubkey canonical:pubkey dex_signed:u8 dex_write:u8 dex_owner:pubkey dex_size:u64 dex_rent:u64 payer_signed:u8 payer_write:u8 payer_owner:pubkey payer_size:u64 vault_write:u8 vault_owner:pubkey vault_size:u64 mint_owner:pubkey mint_size:u64 mint_rent:u64 initialized:u8 freeze_option:u64 bump:u8 precision:u8 allow_freeze:u8 quote_mint:pubkey vault_key:pubkey missing:u64
+account balances signer mut owned marker:u64 vault_bump:u8 decimals:u8 consent:u8 reserved:u8 quote:pubkey vault_address:pubkey serial:u64 cash:u64 reserve:u64
+account payer signer
+
+ensures signed(balances) == 1
+ensures signed(payer) == 1
+ensures balances.marker == 1480934480
+ensures balances.vault_bump == bump
+ensures balances.decimals == precision
+ensures balances.consent == allow_freeze
+ensures balances.reserved == 0
+ensures balances.quote == quote_mint
+ensures balances.vault_address == vault_key
+ensures balances.serial == 1
+ensures balances.cash + missing == old(balances.cash)
+ensures balances.reserve == old(balances.reserve) + missing
+
+require tag == 0
+require count == 6
+require size == 2
+require token_address == classic_token
+require system_address == system_key
+require balances.key != payer.key
+require balances.key != quote_mint
+require balances.key != vault_key
+require balances.key != token_address
+require balances.key != system_address
+require payer.key != quote_mint
+require payer.key != vault_key
+require payer.key != token_address
+require payer.key != system_address
+require quote_mint != vault_key
+require quote_mint != token_address
+require quote_mint != system_address
+require vault_key != token_address
+require vault_key != system_address
+require token_address != system_address
+require dex_signed == 1
+require dex_write == 1
+require dex_owner == program_key
+require dex_size == 80
+require dex_rent > 0
+require mint_owner == classic_token
+require mint_size == 82
+require mint_rent > 0
+require quote_mint != native_mint
+require initialized == 1
+if allow_freeze == 0
+    require freeze_option == 0
+end
+require payer_signed == 1
+require payer_write == 1
+if missing > 0
+    require payer_owner == system_key
+    require payer_size == 0
+end
+require vault_write == 1
+require vault_owner == system_key
+require vault_size == 0
+require vault_key == canonical
+require balances.marker == 0
+require allow_freeze <= 1
+require balances.cash >= missing
+require balances.reserve <= 18446744073709551615 - missing
+balances.marker = 1480934480
+balances.vault_bump = bump
+balances.decimals = precision
+balances.consent = allow_freeze
+balances.reserved = 0
+balances.quote = quote_mint
+balances.vault_address = vault_key
+balances.serial = 1
+prove safe(balances.cash - missing) == 1
+balances.cash = balances.cash - missing
+prove safe(balances.reserve + missing) == 1
+balances.reserve = balances.reserve + missing
+accept

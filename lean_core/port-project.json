@@ -1,0 +1,19 @@
+{
+  "records": "Percolator/Records.lean",
+  "constants": "Percolator/Layout.lean",
+  "dispatcher": "Percolator/Core/Program.lean",
+  "modules": [
+    {"handler":"Percolator/Core/Impl/InitDex.lean","profile":"port-create-token.json","output":"init_dex.root"},
+    {"handler":"Percolator/Core/Impl/CreateMarket.lean","profile":"port-constructor-profile.json","output":"create_market.root"},
+    {"handler":"Percolator/Core/Impl/NewPortfolio.lean","profile":"port-create-profile.json","output":"new_portfolio.root"},
+    {"handler":"Percolator/Core/Impl/Deposit.lean","profile":"port-credit-collateral.json","output":"deposit_collateral.root"},
+    {"handler":"Percolator/Core/Impl/Deposit.lean","profile":"port-credit-pots.json","output":"deposit_pot.root"},
+    {"handler":"Percolator/Core/Impl/ClearPosition.lean","profile":"port-search.json","output":"clear_position.root"},
+    {"handler":"Percolator/Core/Impl/StartWindDown.lean","profile":"port-clock-profile.json","output":"start_wind_down.root"},
+    {"handler":"Percolator/Core/Impl/Resolve.lean","profile":"port-flow.json","support":"Percolator/Core/Impl/HandOn.lean","output":"resolve_market.root"},
+    {"handler":"Percolator/Core/Impl/Claim.lean","profile":"port-indexed.json","support":"Percolator/Core/Impl/HandOn.lean","output":"claim_resolved.root"},
+    {"handler":"Percolator/Core/Impl/ClosePortfolio.lean","profile":"port-close-account-profile.json","output":"close_portfolio.root","linked":true},
+    {"handler":"Percolator/Core/Impl/SetMatcher.lean","profile":"port-profile.json","output":"set_matcher.root"},
+    {"handler":"Percolator/Core/Impl/CloseMarket.lean","profile":"port-close-market-profile.json","output":"close_market.root","linked":true}
+  ]
+}

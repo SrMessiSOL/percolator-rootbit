@@ -1,0 +1,833 @@
+name: Unified Core and historical controls
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  linked-clients:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 542e5aa8ab029565c204ae90226eac12cf3fa593
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Rebuild the CLI project on the linked-client compiler and replay the signed sample
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/build_port.py lean-reference --allow-partial -o "$RUNNER_TEMP/latest"
+          python -I - <<'PY'
+          from pathlib import Path
+          import os,sys,hashlib,json
+          path=Path("port/lean_core").resolve()
+          sys.path.insert(0,str(path))
+          import integrated as c
+          output=Path(os.environ["RUNNER_TEMP"],"latest")
+          info=json.loads((output/"build.json").read_text())
+          image=(output/"partial.elf").read_bytes()
+          assert info["compiler"]=="542e5aa8ab029565c204ae90226eac12cf3fa593"
+          assert info["manual"]==[11,15,23] and not info["complete"]
+          digest=hashlib.sha256(image).hexdigest()
+          print("Linked-client build",len(image),digest,flush=True)
+          expected="75b707b2f642bcf606517263afee20149c0746a46d03d6180636df294624dada"
+          assert digest==info["elf_sha256"]==expected
+          peer=c.check.reference(path/"fixtures/core-521fd3c.elf")
+          c.check.run_sample([image,peer],strict=True,limits=c.trading)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: linked-client-build
+          path: ${{ runner.temp }}/latest/
+          if-no-files-found: warn
+  shared-pda-cpi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 2ef03425c13421145b0fc24e2ad89785360d8352
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Rebuild the CLI project on the unified PDA/CPI compiler and replay the signed sample
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/build_port.py lean-reference --allow-partial -o "$RUNNER_TEMP/latest"
+          python -I - <<'PY'
+          from pathlib import Path
+          import os,sys,hashlib,json
+          path=Path("port/lean_core").resolve()
+          sys.path.insert(0,str(path))
+          import integrated as c
+          output=Path(os.environ["RUNNER_TEMP"],"latest")
+          info=json.loads((output/"build.json").read_text())
+          image=(output/"partial.elf").read_bytes()
+          assert info["compiler"]=="2ef03425c13421145b0fc24e2ad89785360d8352"
+          assert info["manual"]==[11,15,23] and not info["complete"]
+          digest=hashlib.sha256(image).hexdigest()
+          print("Unified PDA/CPI build",len(image),digest,flush=True)
+          expected="75b707b2f642bcf606517263afee20149c0746a46d03d6180636df294624dada"
+          assert digest==info["elf_sha256"]==expected
+          peer=c.check.reference(path/"fixtures/core-521fd3c.elf")
+          c.check.run_sample([image,peer],strict=True,limits=c.trading)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: shared-pda-cpi-build
+          path: ${{ runner.temp }}/latest/
+          if-no-files-found: warn
+  offers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 2ef03425c13421145b0fc24e2ad89785360d8352
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Check typed fills and independent extension methods
+        run: python -I port/tests/test_fill_scalar.py lean-reference
+      - name: Check PerAnswer writes and callback bindings
+        if: success() || failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/fill"
+          python -I port/tests/test_offer_step.py lean-reference "$RUNNER_TEMP/fill"
+      - name: Exercise settlement, clearance and header updates in LiteSVM
+        if: success() || failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/fill"
+          python -I port/tests/test_offer_end.py lean-reference "$RUNNER_TEMP/fill"
+      - name: Exercise matcher framing, nonce and response checks
+        if: success() || failure()
+        run: python -I port/tests/test_offer_match.py lean-reference
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: success() || failure()
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-latest
+          persist-credentials: false
+      - name: Report upstream dispatch and accounting changes separately from the baseline
+        if: success() || failure()
+        run: python -I port/tests/check_upstream.py lean-reference lean-latest "$RUNNER_TEMP/fill/upstream.json"
+      - name: Compare paired header updates and named close exports across both references
+        if: success() || failure()
+        run: |
+          python -I port/tests/test_header_updates.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/header-updates"
+          python -I port/tests/test_named_close.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/named-close"
+      - name: Check the new portfolio Walk decisions and conditional writes
+        if: success() || failure()
+        run: python -I port/tests/test_walk_updates.py lean-latest rootbit "$RUNNER_TEMP/fill/walk-updates"
+      - name: Type-check the upstream inventory and require refusal on missing selectors
+        if: success() || failure()
+        run: python -I port/tests/test_project_candidate.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/cumulative"
+      - name: Check bitwise simplifications over independent scalar programs
+        if: success() || failure()
+        run: python -I port/tests/test_compact_bits.py
+      - name: Lower the composite handlers and compile their typed IR
+        if: success() || failure()
+        run: python -I port/tests/test_offer_project.py lean-reference "$RUNNER_TEMP/fill"
+      - name: Link without partial mode on the unified compiler
+        if: success() || failure()
+        run: python -I port/lean_core/build_port.py lean-reference -o "$RUNNER_TEMP/fill/project"
+      - name: Check generated lookup, group coverage and update order against independent predicates
+        run: python -I port/lean_core/source_offer.py "$RUNNER_TEMP/fill/project"
+      - name: Compare signed histories, account bytes and CPIs on the generated ELF
+        if: success() || failure()
+        run: |
+          python -I - <<'PY'
+          from pathlib import Path
+          import os,sys,hashlib,json
+          path=Path("port/lean_core").resolve()
+          sys.path.insert(0,str(path))
+          import integrated as c
+          output=Path(os.environ["RUNNER_TEMP"],"fill/project")
+          info=json.loads((output/"build.json").read_text())
+          assert info["compiler"]=="2ef03425c13421145b0fc24e2ad89785360d8352"
+          assert info["manual"]==[] and info["complete"] and set(info["generated"])==c.SELECTORS
+          image=(output/"program.elf").read_bytes()
+          assert hashlib.sha256(image).hexdigest()==info["elf_sha256"]
+          peer=c.check.reference(path/"fixtures/core-521fd3c.elf")
+          c.check.run_sample([image,peer],strict=True,limits=c.trading)
+          receipts,covered=c.economic_path(image,peer,budget_checks=True)
+          assert covered==c.SELECTORS and len(receipts)==86
+          print("All 23 selectors in continuous history",flush=True)
+          c.replay_extended(image,peer)
+          c.summary("Settlement",c.settlement_cases.compare(image,peer),57,40)
+          c.summary("Economic variants",c.settlement_cases.compare_variants(image,peer),384,227)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: offer-build
+          path: ${{ runner.temp }}/fill/
+          if-no-files-found: warn
+  project-promises:
+    needs: offers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          path: rootbit-verifier
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: offer-build
+          path: ${{ runner.temp }}/fill
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit-verifier/tools/security/z3.lock -r rootbit-verifier/tools/security/litesvm.lock
+      - name: Prove fixed ABI scopes at PC zero against this run's CLI image
+        run: bash port/lean_core/certify_project.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: project-certificates
+          path: ${{ runner.temp }}/fill/cli-certificates/
+          if-no-files-found: error
+  projected-core:
+    needs: offers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 2ef03425c13421145b0fc24e2ad89785360d8352
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: offer-build
+          path: ${{ runner.temp }}/fill
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Rebuild the strict program and link only the supported portion of the new dispatch table
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+        run: python -I port/tests/test_generated_policy.py "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/cumulative/generated"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: candidate-projection
+          path: ${{ runner.temp }}/fill/cumulative/projection.*
+          if-no-files-found: error
+  walks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Lower and check the owner-bound CPI and quote transport
+        run: |
+          mkdir "$RUNNER_TEMP/offer"
+          python -I port/tests/test_offer_cpi.py lean-reference "$RUNNER_TEMP/offer"
+      - name: Lower the shared Scalar logic and test independent inputs and mutations
+        if: success() || failure()
+        run: python -I port/tests/test_offer_scalar.py lean-reference
+      - name: Compile positioned first-pass callbacks for all three OfferCall entry points
+        if: success() || failure()
+        run: python -I port/tests/test_offer_calc.py lean-reference "$RUNNER_TEMP/offer"
+      - name: Exercise both passes and the original callbacks with the shared emitter
+        if: success() || failure()
+        run: python -I port/tests/test_walk_project.py lean-reference "$RUNNER_TEMP/walks"
+      - name: Prove Walk ordering, capped debt decision and terminal sums under stated callback assumptions
+        if: success() || failure()
+        run: python -I port/lean_core/source_walk.py "$RUNNER_TEMP/walks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: walk-build
+          path: |
+            ${{ runner.temp }}/walks/
+            ${{ runner.temp }}/offer/
+          if-no-files-found: warn
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          fetch-depth: 2
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Generate Rootbit source from the pinned Lean DSL
+        run: |
+          set -euo pipefail
+          test "$(git -C lean-reference rev-parse HEAD)" = c181504fb2c70973228c80f42039c1ab40f8b41e
+          test "$(git -C lean-reference rev-parse HEAD^)" = 521fd3c22984bb6dfc2274e93d0501729fb761ca
+          test "$(git -C lean-reference diff --name-only HEAD^ HEAD)" = $'AUDIT.md\nOPS.md'
+
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/SetMatcher.lean \
+            --dispatcher lean-reference/Percolator/Core/Program.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-profile.json -o "$RUNNER_TEMP/generated-set-matcher.root"
+          cmp "$RUNNER_TEMP/generated-set-matcher.root" port/lean_core/set_matcher.root
+          python -I port/tests/test_port_cli.py "$RUNNER_TEMP/generated-synthetic.root"
+          python -I port/tools/port_cli.py lean-reference/Percolator/Core/Impl/StartWindDown.lean \
+            --dispatcher lean-reference/Percolator/Core/Program.lean \
+            --records lean-reference/Percolator/Records.lean \
+            --constants lean-reference/Percolator/Layout.lean \
+            --profile port/lean_core/port-clock-profile.json -o "$RUNNER_TEMP/generated-start-wind-down.root"
+          cmp "$RUNNER_TEMP/generated-start-wind-down.root" port/lean_core/start_wind_down.root
+          python -I port/tests/test_clock_port.py "$RUNNER_TEMP/generated-clock-synthetic.root"
+          python -I port/lean_core/cpi_receipts.py
+          echo 'Generated Lean handler equals the checked-in source byte for byte; CPI model obligations discharged.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Generate independent registration and close handlers
+        if: success() || failure()
+        run: python -I port/tests/test_record_port.py lean-reference "$RUNNER_TEMP/generated-records"
+      - name: Check payout arithmetic and boundary mutations
+        if: success() || failure()
+        run: python -I port/lean_core/backing_invariants.py
+      - name: Check universal CreateMarket arithmetic and writes at source level
+        if: success() || failure()
+        run: python -I port/lean_core/source_market.py
+      - name: Generate and validate classic SPL deposit handlers
+        if: success() || failure()
+        run: python -I port/tests/test_credit_port.py lean-reference rootbit
+      - name: Prove source admission, field effects and token transfer arguments for deposits
+        if: success() || failure()
+        run: python -I port/lean_core/source_credit.py
+      - name: Verify closure conditions and wind-down history model
+        if: success() || failure()
+        run: |
+          python -I port/lean_core/source_close.py
+          python -I port/lean_core/wind_history.py
+      - name: Generate and validate token account creation
+        if: success() || failure()
+        run: python -I port/tests/test_token_port.py lean-reference rootbit
+      - name: Generate a checked record constructor
+        if: success() || failure()
+        run: python -I port/tests/test_constructor.py lean-reference
+      - name: Generate and check terminal redistribution
+        if: success() || failure()
+        run: python -I port/tests/test_flow_port.py lean-reference rootbit
+      - name: Generate indexed ratio credit and record reset
+        if: success() || failure()
+        run: python -I port/tests/test_indexed_port.py lean-reference
+      - name: Rebuild first-match indexed record closure
+        if: success() || failure()
+        run: python -I port/tests/test_search_port.py lean-reference rootbit
+      - name: Extract checked Walk fragments and report unresolved callbacks
+        if: success() || failure()
+        run: python -I port/tests/test_walk.py lean-reference
+      - name: Prove Walk index packing and temporary word preservation
+        if: success() || failure()
+        run: python -I port/lean_core/walk_order.py
+      - name: Check linked variants with the unified compiler
+        if: success() || failure()
+        working-directory: port/lean_core
+        run: |
+          set -euo pipefail
+          python -I - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          import os, sys
+          sys.path.insert(0, str(Path.cwd()))
+          import integrated as core
+          from certify_linked_clock import FIELD_SHA
+          dest = Path(os.environ['RUNNER_TEMP'], 'unified-report')
+          dest.mkdir()
+          routes, options = core.plan()
+          for ranges, name, expected in [(False, 'core', core.ELF_SHA), (True, 'field-core', FIELD_SHA)]:
+              options['field_ranges'] = ranges
+              image = core.check.bundle(routes, **options)
+              digest = sha256(image).hexdigest()
+              print(name, len(image), digest, flush=True)
+              report = core.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
+              assert report['elf_sha256'] == digest
+              core.inventory(report['handlers'])
+              (dest / (name + '.elf')).write_bytes(image)
+          assert sha256((dest/'core.elf').read_bytes()).hexdigest() == core.ELF_SHA
+          assert sha256((dest/'field-core.elf').read_bytes()).hexdigest() == FIELD_SHA
+          PY
+      - name: Validate the generated project by rebuilding the entire linked ELF
+        if: success() || failure()
+        run: python -I port/tests/test_port_project.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Check OfferCall account order, row decoding and unresolved callbacks
+        if: success() || failure()
+        run: python -I port/tests/test_offer.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Prove first-match search, position reset and balance updates at source level
+        if: success() || failure()
+        run: python -I port/lean_core/source_search.py "$RUNNER_TEMP/unified-report/project/clear_position.root"
+      - name: Prove indexed claim source effects and ledger conservation
+        if: success() || failure()
+        run: python -I port/lean_core/source_claim.py "$RUNNER_TEMP/unified-report"
+      - name: Generate and replay a conditional signed payout
+        if: success() || failure()
+        run: python -I port/tests/test_debit_port.py lean-reference "$RUNNER_TEMP/generated-debit" "$RUNNER_TEMP/unified-report/core.elf"
+      - name: Re-link conditional payout and check the full history on two Rootbit images
+        if: success() || failure()
+        run: python -I port/tests/test_linked_debit.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Check independent signed backing withdrawals
+        if: success() || failure()
+        run: python -I port/tests/test_guarded_port.py lean-reference "$RUNNER_TEMP/generated-guarded" "$RUNNER_TEMP/unified-report/core.elf"
+      - name: Re-link all generated signed payouts into the whole program
+        if: success() || failure()
+        run: python -I port/tests/test_linked_guarded.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Verify dispatch, independent source obligations and linked writes
+        if: success() || failure()
+        run: python -I port/lean_core/selector_evidence.py lean-reference "$RUNNER_TEMP/unified-report" "$RUNNER_TEMP"
+      - name: Independent transition model on both Rootbit code generation profiles
+        if: success() || failure()
+        working-directory: port/lean_core
+        run: |
+          set -euo pipefail
+          python -I - <<'PY'
+          from pathlib import Path
+          import os, sys
+          sys.path.insert(0, str(Path.cwd()))
+          import integrated as core
+          dest = Path(os.environ['RUNNER_TEMP'], 'unified-report')
+          images = [(dest / (name + '.elf')).read_bytes() for name in ['core', 'field-core']]
+          core.check.check_invariants()
+          core.check.run_sample(images, strict=True, limits=core.trading, peer="Rootbit field ranges")
+          receipts, covered = core.economic_path(*images)
+          assert covered == core.SELECTORS and len(receipts) == 86
+          print('Two Rootbit profiles exercised all 23 selectors. This step does not load Lean.')
+          PY
+      - name: Inspect smaller component layout and digest
+        if: success() || failure()
+        working-directory: port/lean_core
+        run: python -I -c "import sys, os; sys.path.insert(0, os.getcwd()); import check; check.compile_core()"
+      - name: Check the exact reference ELF before differential testing
+        id: reference
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          ref=port/lean_core/fixtures/core-521fd3c.elf
+          test "$(stat -c%s "$ref")" = 255712
+          echo "2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89  $ref" | sha256sum -c -
+      - name: Verify signed transactions and CPI against the certified Lean reference
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/integrated.py --output "$RUNNER_TEMP/core-rootbit.elf" --costs "$RUNNER_TEMP/unified-report/costs.csv" | tee "$RUNNER_TEMP/unified-report/linked.txt"
+          cmp "$RUNNER_TEMP/core-rootbit.elf" "$RUNNER_TEMP/unified-report/core.elf"
+          python -I port/tests/test_init_dex.py
+          python -I port/tests/test_matcher.py
+          python -I port/tests/test_matcher_slots.py --image "$RUNNER_TEMP/core-rootbit.elf"
+          cat "$RUNNER_TEMP/unified-report/linked.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run differential histories independently on the field-ranges build
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        working-directory: port/lean_core
+        run: |
+          set -euo pipefail
+          python -I - <<'PY' > "$RUNNER_TEMP/unified-report/field-replay.txt"
+          import os,sys
+          from pathlib import Path
+          sys.path.insert(0,os.getcwd())
+          import integrated as c
+          elf=Path(os.environ["RUNNER_TEMP"], "unified-report", "field-core.elf").read_bytes()
+          lean=c.check.reference(Path("fixtures/core-521fd3c.elf"))
+          c.check.run_sample([elf,lean],strict=True,limits=c.trading)
+          PY
+          tail -25 "$RUNNER_TEMP/unified-report/field-replay.txt"
+      - name: Preserve the separate 18-operation comparison on the new market ABI
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/check.py --lean-elf port/lean_core/fixtures/core-521fd3c.elf > "$RUNNER_TEMP/unified-report/component.txt"
+          tail -10 "$RUNNER_TEMP/unified-report/component.txt"
+      - name: Test generated lookup transfer with both executable references
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/tests/test_lookup_port.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
+      - name: Compare combined CLI project with control, Lean and model
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/tests/test_combined_project.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
+      - name: Build directly with the CLI and check strict refusal and policy propagation
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/tests/test_build_project.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Recheck independent fixed-ABI contracts from entry PC zero on the exact partial CLI ELF
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/certify_project.py rootbit "$RUNNER_TEMP/unified-report"
+      - name: Prove the three generated signed payout sources against independent transfer rules
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/source_payout.py "$RUNNER_TEMP/unified-report/combined/project"
+      - name: Verify initialization and account creation under the declared external CPI contract
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/source_init.py "$RUNNER_TEMP/unified-report/project"
+      - name: Verify the active leg lookup and signed collateral transfer
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/source_lookup.py "$RUNNER_TEMP/unified-report/combined/project"
+      - name: Check price admission, writes and funding scenarios on the translated program
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/source_price.py "$RUNNER_TEMP/unified-report/combined/project"
+      - name: Match generated handlers to upstream review pages and implementation hashes
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/lean_core/audit_index.py lean-reference "$RUNNER_TEMP/unified-report"
+      - name: Generate and replay a record update with tuple-valued calls
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: python -I port/tests/test_tuple.py lean-reference "$RUNNER_TEMP/unified-report" port/lean_core/fixtures/core-521fd3c.elf
+      - name: Check the common emission path against the unified CLI and SDK branch
+        if: success() || failure()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: 8e9d1820617833bec9a7260a8fb23917e7ae7504
+          path: unified-cli
+          persist-credentials: false
+      - name: Independently rebuild both images with the shared release candidate
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          export ROOTBIT_HOME="$GITHUB_WORKSPACE/unified-cli"
+          test "$(git -C "$ROOTBIT_HOME" rev-parse HEAD)" = 8e9d1820617833bec9a7260a8fb23917e7ae7504
+          python -I - <<'PY'
+          from pathlib import Path
+          import os,sys,hashlib
+          sys.path.insert(0,str(Path('port/lean_core').resolve()))
+          import integrated as c
+          report=Path(os.environ["RUNNER_TEMP"],"unified-report")
+          routes,options=c.plan()
+          for ranges,name in [(False,"core"),(True,"field-core")]:
+              options["field_ranges"]=ranges
+              image=c.check.bundle(routes,**options)
+              digest=hashlib.sha256(image).hexdigest()
+              print("Current shared emitter",name,len(image),digest,flush=True)
+              trace=c.check.check_bundle(routes,image,reads=True,fixed_regions=True,direct_fields=True,**options)
+              assert trace["elf_sha256"]==digest
+              c.inventory(trace["handlers"])
+              assert image==(report/(name+".elf")).read_bytes(), "compiler revisions emitted different bytes"
+          PY
+      - name: Reproduce the full partial build on the unified SDK and CLI branch
+        if: (success() || failure()) && steps.reference.outcome == 'success'
+        run: |
+          set -euo pipefail
+          export ROOTBIT_HOME="$GITHUB_WORKSPACE/unified-cli"
+          python -I port/lean_core/build_port.py lean-reference --allow-partial -o "$RUNNER_TEMP/unified-report/cli-sdk"
+          cmp "$RUNNER_TEMP/unified-report/cli-sdk/partial.elf" "$RUNNER_TEMP/unified-report/combined/candidate.elf"
+      - name: Bind scoped evidence to the exact ELF and report open obligations
+        run: python -I port/lean_core/evidence_summary.py "$RUNNER_TEMP/unified-report"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: unified-core-${{ github.sha }}
+          path: ${{ runner.temp }}/unified-report/
+          if-no-files-found: warn
+  current:
+    name: Generate the full 24-operation Core project
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      digest: ${{ steps.link.outputs.digest }}
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: c181504fb2c70973228c80f42039c1ab40f8b41e
+          path: lean-reference
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-latest
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned solver and VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Check the public policy, paired fields and typed IR
+        run: python -I port/tests/test_bounty_close.py lean-reference lean-latest rootbit "$RUNNER_TEMP/fill/bounty"
+      - name: Generate, link and independently check all operations
+        if: success() || failure()
+        id: link
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/fill/project"
+          python -I port/lean_core/build_port.py lean-reference --candidate lean-latest -o "$dest"
+          echo "digest=$(sha256sum "$dest/program.elf" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "8fbc00eabf74dbf0906be76ce949e99c8fb818725da3f4e6e6e10fabb9fd1e38  $dest/program.elf" | sha256sum -c -
+          cmp "$dest/inventory.json" "$RUNNER_TEMP/fill/bounty/generated/inventory.json"
+          for src in "$dest"/*.root; do cmp "$src" "$RUNNER_TEMP/fill/bounty/generated/$(basename "$src")"; done
+      - name: Bind all generated rows to the current upstream audit guide
+        run: python -I port/lean_core/audit_index.py lean-latest "$RUNNER_TEMP/fill/project" --current
+      - name: Establish OnlyListed on the actual linked dispatch prefix
+        run: python -I port/lean_core/certify_dispatch.py lean-latest "$RUNNER_TEMP/fill/project"
+      - name: Check the updated settlement and thin-position control flow
+        run: python -I port/lean_core/source_walk_close.py lean-latest "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/walk-close.json"
+      - name: Prove fee boundaries and conditional lock bounds for selector 12
+        run: python -I port/lean_core/source_thin_lock.py lean-latest "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/thin-lock.json"
+      - name: Confirm the previous strict build is byte-identical on this compiler
+        if: success() || failure()
+        run: |
+          python -I port/lean_core/build_port.py lean-reference -o "$RUNNER_TEMP/baseline"
+          echo "fd602ab3bfd56dccb312eaf13187fcd0977f734f42d965d8ecf6399d5ba128ad  $RUNNER_TEMP/baseline/program.elf" | sha256sum -c -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: current-core
+          path: ${{ runner.temp }}/fill/
+          if-no-files-found: error
+  current-sources:
+    needs: current
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/percolator-lean
+          ref: abe5eed176d2a18e48cf4c430c3c76d571fc74ee
+          path: lean-latest
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: current-core
+          path: ${{ runner.temp }}/fill
+      - name: Check the supplied image and install pinned dependencies
+        run: |
+          PROJECT="$RUNNER_TEMP/fill/project"
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+          echo "${{ needs.current.outputs.digest }}  $PROJECT/program.elf" | sha256sum -c -
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit/tools/security/z3.lock -r rootbit/tools/security/litesvm.lock
+      - name: Prove collateral, insurance and buffer credits including the new bankruptcy reset
+        run: python -I port/lean_core/source_credit.py "$PROJECT"
+      - name: Prove collateral debit, flag reset and conditional lookup obligations
+        if: success() || failure()
+        run: python -I port/lean_core/source_lookup.py "$PROJECT"
+      - name: Recheck signed payouts on the new sources
+        if: success() || failure()
+        run: python -I port/lean_core/source_payout.py "$PROJECT"
+      - name: Recheck exchange initialization
+        if: success() || failure()
+        run: python -I port/lean_core/source_init.py "$PROJECT"
+      - name: Recheck price updates and the six funding families
+        if: success() || failure()
+        run: python -I port/lean_core/source_price.py "$PROJECT"
+      - name: Recheck indexed position clearing
+        if: success() || failure()
+        run: python -I port/lean_core/source_search.py "$PROJECT/clear_position.root"
+      - name: Recheck resolved claim effects and balance conservation
+        if: success() || failure()
+        run: python -I port/lean_core/source_claim.py "$RUNNER_TEMP/fill"
+      - name: Recheck grouped trade, takeover and matcher traversal on current exports
+        if: success() || failure()
+        run: python -I port/lean_core/source_offer.py "$PROJECT"
+      - name: Check arbitrary finite sequences of SPL transfers and aborts
+        if: success() || failure()
+        run: python -I port/lean_core/history_transfers.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/history-transfers.json"
+      - name: Check both portfolio walks and the conservation of paid money
+        if: success() || failure()
+        run: python -I port/lean_core/history_walk_funds.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/walk-funds.json"
+      - name: Check trades, takeover fees, unpaid gains and lock top-ups
+        if: success() || failure()
+        run: python -I port/lean_core/history_trades.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/history-trades.json"
+      - name: Check clearing, resolution and claims
+        if: success() || failure()
+        run: python -I port/lean_core/history_resolution.py lean-latest "$PROJECT" "$RUNNER_TEMP/fill/history-resolution.json"
+      - name: Compose mixed histories under the local accounting premises
+        run: python -I port/lean_core/history_funds.py "$RUNNER_TEMP/fill"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: current-source-reports
+          path: |
+            ${{ runner.temp }}/fill/*-source.json
+            ${{ runner.temp }}/fill/history-transfers.json
+            ${{ runner.temp }}/fill/walk-funds.json
+            ${{ runner.temp }}/fill/history-trades.json
+            ${{ runner.temp }}/fill/history-resolution.json
+            ${{ runner.temp }}/fill/mixed-history.json
+            ${{ runner.temp }}/fill/project/offer-control.json
+          if-no-files-found: error
+  current-promises:
+    needs: [current, current-sources]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PROJECT24_COMPILER: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
+      PROJECT24_ELF_SHA256: ${{ needs.current.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: port
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
+          path: rootbit-verifier
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: current-core
+          path: ${{ runner.temp }}/fill
+      - name: Install pinned solver and local VM
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r rootbit-verifier/tools/security/z3.lock -r rootbit-verifier/tools/security/litesvm.lock
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/rootbit
+          ref: a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
+          path: rootbit
+          persist-credentials: false
+      - name: Prove all three retirement policies using the producing revision in isolated processes
+        run: python -I port/lean_core/certify_linked_bounty.py rootbit rootbit "$RUNNER_TEMP/fill/project" "$RUNNER_TEMP/fill/cli-certificates/retirements" --all-closes
+      - name: Reprove fixed ABI scopes at PC zero in the 24-operation ELF
+        if: success() || failure()
+        run: bash port/lean_core/certify_project.sh
+      - name: Collect the conditional history reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: current-source-reports
+          path: ${{ runner.temp }}/fill/reports
+      - name: Bind accounting and machine reports to the same build
+        run: |
+          set -euo pipefail
+          python -I port/lean_core/current_evidence.py "$RUNNER_TEMP/fill" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: current-certificates
+          path: ${{ runner.temp }}/fill/cli-certificates/
+          if-no-files-found: error

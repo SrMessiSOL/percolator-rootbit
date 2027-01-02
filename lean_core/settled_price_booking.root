@@ -1,0 +1,21 @@
+# The magnitude of a loss before division is whole * 10^10 + leftover.
+# A single update contributes at most 15000000001000000 scaled units.
+program settled_price_booking
+input updates:u64 whole:u64 leftover:u64
+account balances mut owned loss:u64
+
+ensures balances.loss * 10000000000 >= whole * 10000000000 + leftover
+ensures balances.loss * 10000000000 < whole * 10000000000 + leftover + 10000000000
+ensures balances.loss <= updates * 15000000001000000
+ensures balances.loss <= 18446744073709551615
+
+require updates <= 1229
+require leftover < 10000000000
+let budget:u64 = updates * 15000000001000000
+require whole <= budget
+balances.loss = whole
+if leftover > 0
+    require whole < budget
+    balances.loss = balances.loss + 1
+end
+accept

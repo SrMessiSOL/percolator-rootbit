@@ -1,0 +1,21 @@
+# NoGainCut carries the unused headroom to the next holder.
+# Sum pending positive price results without netting losses.
+program exit_pending
+input rise:u64 fall:u64
+account balances mut owned owed:u64 pending:u64 gain:u64
+ensures balances.pending + rise == old(balances.pending)
+ensures balances.gain + old(balances.owed) == old(balances.gain) + balances.owed
+ensures balances.owed <= 18446744073709551615 - balances.pending
+require balances.gain <= balances.owed
+require rise <= balances.pending
+require balances.owed <= 18446744073709551615 - balances.pending
+balances.pending = balances.pending - rise
+balances.owed = balances.owed + rise
+balances.gain = balances.gain + rise
+var taken:u64 = fall
+if taken > balances.gain
+    taken = balances.gain
+end
+balances.gain = balances.gain - taken
+balances.owed = balances.owed - taken
+accept

@@ -1,0 +1,27 @@
+# Never 10. Track one DEX address and an arbitrary market or portfolio.
+# 0 preserves the relation, 1 initializes the DEX, 2 creates a record,
+# 3 closes it. The flags indicate presence in the sense of Audit.Accounts.
+program real_dex
+input event:u8
+account balances mut owned dex_exists:u8 names_dex:u8
+
+ensures balances.dex_exists >= old(balances.dex_exists)
+ensures balances.names_dex <= balances.dex_exists
+
+require event <= 3
+require balances.dex_exists <= 1
+require balances.names_dex <= balances.dex_exists
+if event == 1
+    require balances.dex_exists == 0
+    balances.dex_exists = 1
+end
+if event == 2
+    require balances.dex_exists == 1
+    require balances.names_dex == 0
+    balances.names_dex = 1
+end
+if event == 3
+    require balances.names_dex == 1
+    balances.names_dex = 0
+end
+accept

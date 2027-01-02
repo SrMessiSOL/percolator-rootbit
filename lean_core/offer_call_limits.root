@@ -1,0 +1,18 @@
+# Post-fill raw sides always obey the cap. Additional limits for openings.
+program offer_call_limits
+input opened:u64 notional:u64 maximum:u64
+account balances mut owned left_units:u64 right_units:u64 oi_long:u64 oi_short:u64
+
+ensures balances.left_units <= 10000000000000000
+ensures balances.right_units <= 10000000000000000
+require balances.left_units <= 10000000000000000
+require balances.right_units <= 10000000000000000
+if opened != 0
+    require balances.oi_long <= maximum
+    require balances.oi_short <= maximum
+    require balances.oi_long <= 10000000000000
+    require balances.oi_short <= 10000000000000
+    require notional <= 100000000000000000
+    prove notional <= 100000000000000000
+end
+accept

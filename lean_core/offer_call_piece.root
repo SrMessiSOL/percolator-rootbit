@@ -1,0 +1,38 @@
+# TakeoverWords.needed and .qty at the one nonzero request.
+program offer_call_piece
+input asked:u64 held:u64 smallest:u64 enough:u64
+account balances mut owned needed:u64 quantity:u64
+
+ensures balances.needed <= held
+ensures balances.quantity <= asked
+ensures balances.quantity <= balances.needed
+
+var bound:u64 = enough
+if bound < smallest
+    bound = smallest
+end
+var leftover:u64 = 0
+if bound <= held
+    prove safe(held - bound) == 1
+    leftover = held - bound
+end
+if leftover <= smallest
+    balances.needed = held
+else
+    balances.needed = bound
+end
+if asked <= balances.needed
+    balances.quantity = asked
+else
+    balances.quantity = balances.needed
+end
+require held > 0
+require balances.quantity > 0
+if balances.quantity != balances.needed
+    require smallest <= balances.quantity
+    require smallest <= held - balances.quantity
+    require smallest <= held - balances.quantity - smallest
+    prove smallest <= balances.quantity
+end
+accept
+

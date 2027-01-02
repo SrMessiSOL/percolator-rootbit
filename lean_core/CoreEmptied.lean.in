@@ -1,0 +1,54 @@
+/- Source projection of the linked close_emptied.root @digest@.
+   Inputs are the audit's decoded accounts and signed message. The reference
+   post-state is used to check the predicted recipient, credit and frame.
+   The projection trusts the source reader and the semantics of close. -/
+set_option autoImplicit false
+namespace Rootbit.Core.Emptied
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Audit Percolator.Core.Audit.CloseEmptiedText
+
+theorem layout :
+    Rec.Portfolio.accountSize = @size@ ∧ Rec.Portfolio.bankruptOff = @bankrupt@ ∧
+    Rec.Portfolio.capitalOff = @capital@ ∧ Rec.Portfolio.totalLockedMmOff = @locked@ ∧
+    Rec.Portfolio.totalMmOff = @maintenance@ ∧ Rec.Portfolio.totalImOff = @initial@ ∧
+    Rec.Portfolio.size = @base@ ∧ Rec.Leg.size = @stride@ ∧ Rec.Leg.activeOff = 0 ∧ MAX_LEGS = @count@ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+private def room (old rent : UInt64) : Prop := old.toNat ≤ @max@ - rent.toNat
+
+private theorem room_iff (old rent : UInt64) :
+    room old rent ↔ Fits (old.toNat + rent.toNat) := by
+  have small : rent.toNat < 2 ^ 64 := rent.toNat_lt
+  unfold room Fits
+  omega
+
+def guards (d : Call) : Prop :=
+  let a := d.pfl.old
+  byteArrayRead d.ix 0 = 27 ∧
+  d.metas.length = 2 ∧ d.Distinct ∧ d.ix.size = 1 ∧ d.pfl.writable ∧ d.taker.writable ∧
+  (a.lamports ≠ 0 ∧ a.owner = d.pid ∧ a.data.size = @size@ ∧ byteArrayReadU32 a.data @magic@ = @marker@) ∧
+  -- The reader requires the bytes 1, 0, 0, 0 at offsets 4 through 7.
+  byteArrayReadU32 a.data @bankrupt@ = 1 ∧
+  byteArrayReadU64 a.data @capital@ = 0 ∧ byteArrayReadU64 a.data @locked@ = 0 ∧
+  byteArrayReadU64 a.data @maintenance@ = 0 ∧ byteArrayReadU64 a.data @initial@ = 0 ∧
+  (∀ j < @count@, (positionIn a.data j).active = 0) ∧ room d.taker.old.lamports a.lamports
+
+theorem guards_iff (d : Call) : guards d ↔ d.Allowed := by
+  simp only [guards, room_iff]
+  exact ⟨fun h => h.2, fun h => ⟨d.opcode.2, h⟩⟩
+
+theorem accepts (d : Call) : guards d ↔ d.ok :=
+  (guards_iff d).trans ⟨CloseEmptiedText.works d, CloseEmptiedText.onlyIf d⟩
+
+def credit (d : Call) : Nat := d.taker.old.lamports.toNat + d.pfl.old.lamports.toNat
+
+theorem refund (d : Call) (pass : guards d) :
+    d.pfl.Closed ∧ d.taker.new.lamports.toNat = credit d ∧
+    d.taker.new = { d.taker.old with lamports := d.taker.new.lamports } ∧
+    d.OnlyChanges [d.pfl.key, d.taker.key] :=
+  CloseEmptiedText.effect d ((accepts d).mp pass)
+
+#print axioms Rootbit.Core.Emptied.layout
+#print axioms Rootbit.Core.Emptied.guards_iff
+#print axioms Rootbit.Core.Emptied.accepts
+#print axioms Rootbit.Core.Emptied.refund
+end Rootbit.Core.Emptied

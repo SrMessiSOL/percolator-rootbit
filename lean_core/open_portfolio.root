@@ -1,0 +1,27 @@
+# Audit.Cranks.NewPfl. Use the DEX and the signing owner of the new record.
+program open_portfolio
+input record_rent:u64 record_marker:u64 record_length:u64 dex_marker:u64 dex_rent:u64 exchange:pubkey
+account balances signer mut owned dex:pubkey trader:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64
+account beneficiary signer
+
+ensures signed(balances) == 1
+ensures signed(beneficiary) == 1
+ensures balances.dex == exchange
+ensures balances.trader == beneficiary.key
+ensures balances.capital == 0
+ensures balances.locked == 0
+ensures balances.maintenance == 0
+ensures balances.initial == 0
+
+require dex_rent > 0
+require dex_marker == 1480934480
+require record_rent > 0
+require record_marker == 0
+require record_length == 904
+balances.dex = exchange
+balances.trader = beneficiary.key
+balances.capital = 0
+balances.locked = 0
+balances.maintenance = 0
+balances.initial = 0
+accept

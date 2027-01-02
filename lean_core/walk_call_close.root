@@ -1,0 +1,42 @@
+# Op 12 checked closure. Fall back to a survivor for a thin leg
+# with neither loss nor buffer after adding the lock.
+program walk_call_close
+input attempt:u8 missing:u64 stake:u64 mark:u64 elapsed:u64 age:u64 had:u64 converted:u64 raw:u64 units:u64
+account balances mut owned state:u64 pool:u64 cross:u64 lent:u64 buffer:u64 legs:u64 closed:u64
+
+ensures balances.closed >= old(balances.closed)
+ensures balances.legs + balances.closed == old(balances.legs) + old(balances.closed)
+if attempt == 1
+    if balances.state != 1
+        require balances.state == 0
+        require mark > 0
+        require elapsed <= age
+    end
+    balances.buffer = balances.buffer + stake
+    var taken:u64 = missing
+    if taken > balances.buffer
+        taken = balances.buffer
+    end
+    balances.buffer = balances.buffer - taken
+    var returned:u64 = taken
+    if returned > balances.lent
+        returned = balances.lent
+    end
+    balances.lent = balances.lent - returned
+    balances.cross = balances.cross + returned
+    balances.pool = balances.pool + (taken - returned)
+    require had >= converted
+    require raw >= units
+    require balances.legs > 0
+    if balances.buffer == 0
+        if missing != 0
+            balances.state = 1
+            balances.legs = balances.legs - 1
+            balances.closed = balances.closed + 1
+        end
+    else
+        balances.legs = balances.legs - 1
+        balances.closed = balances.closed + 1
+    end
+end
+accept

@@ -1,0 +1,114 @@
+import Percolator.Core.Proofs.Cranks
+
+/- Generated from start_wind_down.root (SHA-256 @sha256@).
+   Source guards and the decoded record update on the audit's input domain.
+   The Python reader, the loader's interpretation of declarations and the
+   clock reading are trusted here. No statement about Rootbit execution. -/
+set_option autoImplicit false
+
+namespace Rootbit.Core.StartWindDown
+open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Audit.Cranks
+
+theorem layout :
+    Rec.Market.size = @size@ ∧ Rec.Market.statusOff = @status@ ∧
+    Rec.Market.maxStalenessOff = @max_age@ ∧ Rec.Market.lastOracleSlotOff = @last_slot@ ∧
+    Rec.Market.windDownSlotOff = @wind_down_slot@ :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+-- Checked unsigned subtraction is defined only after the first guard.
+private def elapsed (last age now : Nat) : Prop :=
+  last ≤ now ∧ age < now - last
+
+private theorem elapsed_iff (last age now : Nat) :
+    elapsed last age now ↔ last + age < now := by
+  unfold elapsed
+  omega
+
+def loaded (d : WindDown) : Prop :=
+  let a := d.mkt.old
+  byteArrayRead d.ix 0 = @tag@ ∧
+  d.metas.length = 1 ∧ d.ix.size = 1 ∧ d.mkt.writable ∧
+  (a.lamports ≠ @empty@ ∧ a.owner = d.pid ∧ a.data.size = @size@ ∧
+    byteArrayReadU32 a.data @magic@ = @marker@)
+
+def guards (d : WindDown) : Prop :=
+  let a := d.mkt.old
+  loaded d ∧ byteArrayRead a.data @status@ = @active@ ∧
+  elapsed (byteArrayReadU64 a.data @last_slot@).toNat
+    (byteArrayReadU64 a.data @max_age@).toNat d.c.slot.toNat
+
+theorem guards_iff (d : WindDown) : guards d ↔ WindDown.Allowed d := by
+  simp only [guards, elapsed_iff]
+  constructor
+  · rintro ⟨⟨_, len, size, write, isMarket⟩, active, old⟩
+    exact ⟨len, size, write, isMarket, active, old⟩
+  · rintro ⟨len, size, write, isMarket, active, old⟩
+    exact ⟨⟨d.opcode.2, len, size, write, isMarket⟩, active, old⟩
+
+def update (d : WindDown) : Rec.Market :=
+  { Rec.Market.readBytes d.mkt.old.data with status := @next@, windDownSlot := d.c.slot }
+
+theorem update_eq (d : WindDown) :
+    update d = { d.mkt.before with status := STATUS_WINDDOWN, windDownSlot := d.c.slot } :=
+  rfl
+
+-- Discharge the reference premises using the reviewed Cranks proofs.
+-- The post-state here is the reference state on the same typed input.
+theorem accepts (d : WindDown) : guards d ↔ d.ok :=
+  (guards_iff d).trans (windDown_works d).symm
+
+theorem record_agrees (d : WindDown) (accepted : guards d) :
+    d.mkt.after = update d ∧ d.mkt.OnlyDataChanges ∧
+    Percolator.Core.Audit.MarketAt d.mkt.new d.pid ∧ d.OnlyChanges [d.mkt.key] := by
+  obtain ⟨same, rest⟩ := windDown_effect d ((accepts d).mp accepted)
+  exact ⟨same.trans (update_eq d).symm, rest⟩
+
+theorem example_of_upstream : ∃ d : WindDown, guards d := by
+  obtain ⟨d, ok⟩ := windDown_example
+  exact ⟨d, (accepts d).mpr ok⟩
+
+-- Use the checked unsigned operations emitted in the source. The
+-- subtraction is evaluated only when the first comparison succeeds.
+def stale (last age now : UInt64) : Bool :=
+  if last ≤ now then decide (age < now - last) else false
+
+private theorem stale_iff (last age now : UInt64) :
+    stale last age now = true ↔ elapsed last.toNat age.toNat now.toNat := by
+  unfold stale elapsed
+  by_cases le : last ≤ now
+  · rw [ite_eq_left le, decide_eq_true_iff, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub_of_le _ _ le]
+    exact ⟨fun h => ⟨UInt64.le_iff_toNat_le.mp le, h⟩, fun h => h.2⟩
+  · have late : ¬ last.toNat ≤ now.toNat := le
+    simp only [ite_eq_right le, Bool.false_eq_true, late, false_and]
+
+def step (m : Rec.Market) (now : UInt64) : Option Rec.Market :=
+  if m.status = @active@ ∧ stale m.lastOracleSlot m.maxStaleness now = true then
+    some { m with status := @next@, windDownSlot := now }
+  else none
+
+theorem step_iff (d : WindDown) (out : Rec.Market) :
+    (loaded d ∧ step d.mkt.before d.c.slot = some out) ↔ (guards d ∧ update d = out) := by
+  unfold step
+  have choose {P : Prop} [Decidable P] {m : Rec.Market} :
+      (if P then some m else none) = some out ↔ P ∧ m = out := by
+    by_cases h : P <;> simp [h]
+  rw [choose, stale_iff]
+  exact ⟨fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩, fun h => ⟨h.1.1, h.1.2, h.2⟩⟩
+
+theorem step_matches (d : WindDown) (out : Rec.Market) :
+    (loaded d ∧ step d.mkt.before d.c.slot = some out) ↔ (d.ok ∧ d.mkt.after = out) := by
+  rw [step_iff]
+  constructor
+  · rintro ⟨pass, eq⟩
+    exact ⟨(accepts d).mp pass, (record_agrees d pass).1.trans eq⟩
+  · rintro ⟨ok, eq⟩
+    have pass := (accepts d).mpr ok
+    exact ⟨pass, (record_agrees d pass).1.symm.trans eq⟩
+
+#print axioms Rootbit.Core.StartWindDown.step_matches
+#print axioms Rootbit.Core.StartWindDown.guards_iff
+#print axioms Rootbit.Core.StartWindDown.update_eq
+#print axioms Rootbit.Core.StartWindDown.accepts
+#print axioms Rootbit.Core.StartWindDown.record_agrees
+#print axioms Rootbit.Core.StartWindDown.example_of_upstream
+end Rootbit.Core.StartWindDown

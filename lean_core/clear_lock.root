@@ -1,0 +1,62 @@
+# ClearPosition.MyMoneyIsFree on the selected row and portfolio sums.
+program clear_lock
+input released:u64 tag:u8 market_rent:u64 portfolio_rent:u64 portfolio_size:u64 market_marker:u64 portfolio_marker:u64 status:u8 selected_key:pubkey market_key:pubkey side:u8 entry_index:u64 long_index:u64 short_index:u64 long_oi:u64 short_oi:u64 long_raw:u64 short_raw:u64 legs:u64 cut:u64
+account balances mut owned capital:u64 locked:u64 maintenance:u64 initial:u64 row_lock:u64 row_mm:u64 row_im:u64 gain:u64 units:u64
+
+ensures balances.capital == old(balances.capital) + old(balances.row_lock)
+ensures balances.locked + old(balances.row_lock) == old(balances.locked)
+ensures balances.maintenance + old(balances.row_mm) == old(balances.maintenance)
+ensures balances.initial + old(balances.row_im) == old(balances.initial)
+ensures balances.row_lock == 0
+ensures balances.row_mm == 0
+ensures balances.row_im == 0
+ensures balances.gain == old(balances.gain)
+ensures balances.units == 0
+
+# The source search selects the first occupied row with this market ID.
+require tag == 13
+require market_rent > 0
+require portfolio_rent > 0
+require portfolio_size == 904
+require market_marker == 1347701581
+require portfolio_marker == 1330398800
+require market_key == selected_key
+require status <= 1
+require side != 0
+require legs > 0
+var interest:u64 = short_oi
+var basis:u64 = short_raw
+if side == 1
+    require entry_index == long_index
+    interest = long_oi
+    basis = long_raw
+else
+    require entry_index == short_index
+end
+require basis >= balances.units
+var held:u64 = balances.units
+if basis > interest
+    held = cut
+end
+require interest >= held
+if status == 0
+    require held == 0
+end
+require released == balances.row_lock
+require balances.capital <= 18446744073709551615 - released
+require balances.locked >= released
+require balances.maintenance >= balances.row_mm
+require balances.initial >= balances.row_im
+prove safe(balances.capital + released) == 1
+balances.capital = balances.capital + released
+prove safe(balances.locked - released) == 1
+balances.locked = balances.locked - released
+prove safe(balances.maintenance - balances.row_mm) == 1
+balances.maintenance = balances.maintenance - balances.row_mm
+prove safe(balances.initial - balances.row_im) == 1
+balances.initial = balances.initial - balances.row_im
+balances.row_lock = 0
+balances.row_mm = 0
+balances.row_im = 0
+balances.units = 0
+accept

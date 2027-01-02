@@ -1,0 +1,17 @@
+# One ordered visit. Sample the request only for a nonzero quantity.
+program offer_call_market
+input market_dex:pubkey marker:u64 number:u64 quantity:u64
+account balances mut owned previous:u64 offered:u64
+
+ensures balances.previous > old(balances.previous)
+ensures balances.offered <= 8
+require balances.offered <= 8
+require market_dex == balances.key
+require marker == 1347701581
+require number > balances.previous
+balances.previous = number
+if quantity != 0
+    require balances.offered < 8
+    balances.offered = balances.offered + 1
+end
+accept

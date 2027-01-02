@@ -1,0 +1,27 @@
+# Never 5. Unpaid gains count only when paid out of realized funds.
+program trade_cash_gains
+input left_paid:u64 right_paid:u64
+account balances mut owned pool:u64 insurance:u64 left_lock:u64 right_lock:u64
+
+ensures balances.pool + balances.insurance + balances.left_lock + balances.right_lock == old(balances.pool) + old(balances.insurance) + old(balances.left_lock) + old(balances.right_lock)
+require left_paid <= 18446744073709551615 - right_paid
+prove safe(left_paid + right_paid) == 1
+let paid:u64 = left_paid + right_paid
+if balances.pool >= paid
+    prove safe(balances.pool - paid) == 1
+    balances.pool = balances.pool - paid
+else
+    prove safe(paid - balances.pool) == 1
+    let front:u64 = paid - balances.pool
+    require balances.insurance >= front
+    prove safe(balances.insurance - front) == 1
+    balances.insurance = balances.insurance - front
+    balances.pool = 0
+end
+require balances.left_lock <= 18446744073709551615 - left_paid
+require balances.right_lock <= 18446744073709551615 - right_paid
+prove safe(balances.left_lock + left_paid) == 1
+balances.left_lock = balances.left_lock + left_paid
+prove safe(balances.right_lock + right_paid) == 1
+balances.right_lock = balances.right_lock + right_paid
+accept

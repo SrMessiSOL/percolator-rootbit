@@ -36,8 +36,8 @@ class Matcher(unittest.TestCase):
                       register_alloc=True, errors=errors, trailing_inputs={s for t, s in routes if t == 23})
         cls.image = bundle(routes, **policy)
         cls.report = check_bundle(routes, cls.image, reads=True, **policy)
-        cls.lean = (matcher.HERE / "fixtures/core-54c7ebe.elf").read_bytes()
-        if sha256(cls.lean).hexdigest() != "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf":
+        cls.lean = (matcher.HERE / "fixtures/core-521fd3c.elf").read_bytes()
+        if sha256(cls.lean).hexdigest() != "2a94fa018410792e97ab8cd5bef1de4267a45a4d18a7608510ac08040ef2ff89":
             raise ValueError("wrong Lean Core revision")
 
     def test_linked_handlers(self):

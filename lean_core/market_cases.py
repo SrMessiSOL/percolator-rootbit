@@ -1,4 +1,4 @@
-"""Signed scenarios for the 54c7ebe market and classical SPL wire contracts."""
+"""Signed scenarios for the 521fd3c market and classical SPL wire contracts."""
 
 from dataclasses import replace
 from struct import pack
@@ -34,7 +34,7 @@ def market_cases(dex, portfolio, owner, other, market, pid, balance, slot, *, no
             dex: account(b"PDEX" + bytes([bump, 6, 0, 0]) + bytes(mint) + bytes(vault) + pack("<Q", serial)),
             owner: account(b"", Pubkey.default()),
             other: account(b"", Pubkey.default()),
-            market: account(bytes(4) + b"\x9f" * 452),
+            market: account(bytes(4) + b"\x9f" * 468),
             portfolio: account(b"PFLO" + bytes(4) + bytes(dex) + bytes(owner) + bytes(832)),
             mint: account(bytes(44) + bytes([6, 1]) + bytes(36), TOKEN),
             source: token(owner, 200),
@@ -48,12 +48,16 @@ def market_cases(dex, portfolio, owner, other, market, pid, balance, slot, *, no
         return
 
     def terms(im=1000, mm=600, liq=40, trade=7, move=100, oi=500, age=100, minimum=1,
-              funding=0, front=0, reward=owner, insurance=owner, provider=other, rent=owner):
+              funding=0, front=0, reward=owner, insurance=owner, provider=other, rent=owner, min_buffer=0):
         data = pack("<B10Q", 2, im, mm, liq, trade, move, oi, age, minimum, funding, front)
-        return replace(create, data=data + b"".join(map(bytes, (reward, insurance, provider, rent))))
+        data += b"".join(map(bytes, (reward, insurance, provider, rent)))
+        return replace(create, data=data + pack("<Q", min_buffer))
 
     zero = Pubkey.default()
     yield "create dirty market", [terms()], None, initialized()
+    yield "maximum buffer share", [terms(min_buffer=10000)], None, initialized()
+    yield "excess buffer share", [terms(min_buffer=10001)], 0, initialized()
+    yield "legacy terms without share", [replace(terms(), data=terms().data[:209])], 0, initialized()
     yield "last serial and maximal terms", [terms(im=10000, mm=8700, move=1200, liq=0,
         trade=1000, oi=10**13, age=1512000, minimum=10**17, funding=(1000 << 32) + (1 << 62),
         front=10000)], None, initialized(U64 - 1)
@@ -92,21 +96,26 @@ def market_cases(dex, portfolio, owner, other, market, pid, balance, slot, *, no
         yield f"create oracle alias {index}", [call], 0, initialized()
 
     def live(status=1, gains=0, pool=13, insurance=17, buffer=19, rewards=23,
-             mask=7, occupied=None):
+             mask=7, occupied=None, since=0):
         state = initialized()
-        data = bytearray(b"MKTP" + bytes([status]) + b"\xa5" * 451)
+        data = bytearray(b"MKTP" + bytes([status]) + b"\xa5" * 467)
+        data[6:8] = bytes(2)
         data[16:48] = bytes(dex)
         for bit, pos in enumerate((80, 112, 144)):
             data[pos:pos + 32] = bytes(31) + bytes([(mask >> bit) & 1])
         data[264:272] = pack("<Q", 30)
         data[288:296] = pack("<Q", slot - 31)
         data[320:408] = pack("<11Q", 0, 0, 0, 0, 0, pool, insurance, gains, 11, buffer, rewards)
+        data[456:472] = pack("<2Q", since, 0)
         if occupied is not None:
             data[occupied + 7] = 1
         state[market] = account(data)
         return state
 
-    yield "wind down then resolve", [down, resolve], None, live(status=0)
+    yield "wind down then resolve", [down, resolve], 1, live(status=0)
+    yield "first eligible resolution slot", [resolve], None, live(since=slot - 1)
+    yield "wind down started this slot", [resolve], 0, live(since=slot)
+    yield "future wind down slot", [resolve], 0, live(since=slot + 1)
     yield "resolve twice", [resolve, resolve], 1, live()
     for mask in range(8):
         yield f"distribute mask {mask}", [resolve], None, live(mask=mask)
@@ -183,6 +192,41 @@ def market_cases(dex, portfolio, owner, other, market, pid, balance, slot, *, no
     def withdrawal(tag, amount=10, signer=owner):
         return Call(pack("<BQ", tag, amount), (dex, market, signer, source, mint, vault, TOKEN),
                     (signer,), (market, source, vault))
+
+    def insured(*, status=0, held=27, rate=5000, cash=2, owed=9, lent=3):
+        state = payout_state(9, held=held, status=status)
+        data = bytearray(state[market].data)
+        data[6:8] = pack("<H", rate)
+        data[360:392] = pack("<4Q", cash, held, owed, lent)
+        state[market] = account(data)
+        return state
+
+    # At 50% the market can pay 2 + (27 + 3) // 2 - 3 = 14.
+    # Taking 10 leaves exactly 9, taking 11 leaves only 8.
+    yield "insurance exact backing", [withdrawal(9, 10)], None, insured()
+    yield "insurance backing short", [withdrawal(9, 11)], 0, insured()
+    yield "resolved insurance release", [withdrawal(9, 27)], None, insured(status=2)
+    yield "wind down keeps insurance", [withdrawal(9, 27)], 0, insured(status=1)
+    yield "underfunded insurance cannot fall", [withdrawal(9, 1)], 0, insured(owed=15)
+    yield "saturated insurance basis", [withdrawal(9)], None, insured(held=U64, lent=U64, rate=10000)
+    yield "unrepresentable payout funds", [withdrawal(9, 1)], 0, insured(held=1, rate=10000, cash=U64, lent=0)
+
+    def buffered(longs, shorts, mark=1_000_001, rate=4000):
+        state = payout_state(25)
+        data = bytearray(state[market].data)
+        data[280:288] = pack("<Q", mark)
+        data[320:336] = pack("<2Q", longs, shorts)
+        data[464:472] = pack("<Q", rate)
+        state[market] = account(data)
+        return state
+
+    # ceil(2 * 1.000001) = 3, then ceil(3 * 40%) = 2, not 1.
+    for side, books in (("long", (2, 1)), ("short", (1, 2))):
+        yield f"buffer exact backing {side}", [withdrawal(25, 25)], None, buffered(*books)
+        yield f"buffer backing short {side}", [withdrawal(25, 26)], 0, buffered(*books)
+    yield "buffer released at zero positions", [withdrawal(25, 27)], None, buffered(0, 0, rate=10000)
+    yield "unrepresentable open worth", [withdrawal(25)], 0, buffered(U64, 0, rate=0)
+    yield "backing failure reverses CPI", [withdrawal(25, 25), withdrawal(25, 1)], 1, buffered(2, 1)
 
     for tag in (9, 21, 25):
         call = withdrawal(tag)

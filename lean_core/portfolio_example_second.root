@@ -1,0 +1,31 @@
+# The examples have no lending, liquidation fee or bankruptcy buffer.
+program portfolio_example_second
+input tag:u8 due:u64 kept:u64 margin:u64 used:u64 paid:u64
+account balances mut owned free:u64 spare:u64 missing:u64 locked:u64 pool:u64
+
+ensures balances.pool + balances.free + paid == old(balances.pool) + old(balances.free) + used
+ensures balances.free + due == old(balances.free) + balances.missing
+var spent:u64 = due
+if spent > balances.free
+    spent = balances.free
+end
+balances.free = balances.free - spent
+balances.missing = due - spent
+balances.pool = balances.pool + used + spent - paid
+balances.locked = kept
+if tag == 10
+    require balances.missing == 0 else 116
+    var topup:u64 = margin - kept
+    if topup > balances.spare
+        topup = balances.spare
+    end
+    balances.spare = balances.spare - topup
+    balances.locked = kept + topup
+else
+    require tag == 12 else 30
+    if balances.missing > 0
+        require kept == 0 else 116
+        balances.spare = balances.spare + 1
+    end
+end
+accept

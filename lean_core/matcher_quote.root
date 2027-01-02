@@ -1,0 +1,25 @@
+# TradeOp23.OnlyGoodAnswers and Asked.each, one row of the reply.
+program matcher_quote
+input buys:u8 reduce_only:u8 requested:u64 bound_price:u64 held:u64
+account balances mut owned quantity:u64 price:u64
+
+ensures balances.quantity > 0
+ensures balances.quantity <= requested
+ensures balances.price > 0
+ensures balances.price <= 1000000000000
+require balances.quantity > 0
+require balances.quantity <= requested
+require balances.price > 0
+require balances.price <= 1000000000000
+if buys == 0
+    require bound_price <= balances.price
+    prove balances.price >= bound_price
+else
+    require balances.price <= bound_price
+    prove balances.price <= bound_price
+end
+if reduce_only != 0
+    require balances.quantity <= held
+    prove balances.quantity <= held
+end
+accept

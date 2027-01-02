@@ -1,0 +1,27 @@
+# Headline 4e. A visit shifts funds between cash and the loan.
+program cross_total
+input active:u8 advance:u64 repaid:u64
+account balances mut owned cash:u64 lent:u64
+
+ensures balances.cash + balances.lent == old(balances.cash) + old(balances.lent)
+ensures advance <= old(balances.cash)
+
+require advance <= balances.cash
+require repaid <= balances.lent
+if active == 0
+    require advance == 0
+end
+prove safe(balances.cash - advance) == 1
+prove safe(balances.lent - repaid) == 1
+balances.cash = balances.cash - advance
+balances.lent = balances.lent - repaid
+require repaid <= 18446744073709551615 - balances.cash
+require advance <= 18446744073709551615 - balances.lent
+prove safe(balances.cash + repaid) == 1
+prove safe(balances.lent + advance) == 1
+balances.cash = balances.cash + repaid
+balances.lent = balances.lent + advance
+if active == 0
+    prove balances.cash >= old(balances.cash)
+end
+accept

@@ -1,0 +1,30 @@
+# Concrete PayIn, PotPayout and Withdraw witnesses. The same request,
+# balances and token accounts are used for the two signature cases.
+program transfer_example
+input opcode:u8 incoming:u8 signature:u8 asked:u64
+account balances mut owned record:u64 source:u64 destination:u64 moved:u64
+
+ensures signature == 1
+ensures balances.moved > 0
+ensures balances.source + balances.moved == old(balances.source)
+ensures balances.destination == old(balances.destination) + balances.moved
+
+require signature == 1
+require incoming <= 1
+balances.moved = asked
+if opcode == 21
+    if asked == 0
+        balances.moved = balances.record
+    end
+end
+require balances.moved > 0
+if incoming == 1
+    balances.record = balances.record + balances.moved
+    prove balances.record == old(balances.record) + balances.moved
+else
+    balances.record = balances.record - balances.moved
+    prove old(balances.record) == balances.record + balances.moved
+end
+balances.source = balances.source - balances.moved
+balances.destination = balances.destination + balances.moved
+accept

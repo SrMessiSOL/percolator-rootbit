@@ -1,7 +1,7 @@
 program retire_market
 checked integers
 input tag:u8
-account market mut owned magic:u32 status:u8 header:opaque171 rent_to:pubkey settings:opaque144 active_legs:u64 pool:u64 insurance:u64 positive_pnl:u64 fronted:u64 buffer:u64 accrued:u64 reserved:opaque48
+account market mut owned magic:u32 status:u8 header:opaque171 rent_to:pubkey settings:opaque144 active_legs:u64 pool:u64 insurance:u64 positive_pnl:u64 fronted:u64 buffer:u64 accrued:u64 reserved:opaque48 wind_down_terms:opaque16
 account destination mut
 require market.lamports != 0 else 31
 require market.magic == 1347701581 else 100

@@ -1,0 +1,31 @@
+# One market in the scan of TakeoverText.Works. Gains saturate, count does not.
+program takeover_path_flags
+input active:u64 mark:u64 slot:u64 updated:u64 age:u64 held:u64 gain:u64
+account balances mut owned flags:u64 gains:u64
+
+ensures balances.flags == old(balances.flags) + 65536
+ensures balances.gains >= old(balances.gains)
+
+require balances.flags <= 1048576
+var elapsed:u64 = 0
+if slot >= updated
+    elapsed = slot - updated
+end
+if active == 1
+    if held != 0
+        require mark != 0
+        require elapsed <= age
+        prove elapsed <= age
+    end
+    if mark != 0
+        if elapsed <= age
+            if gain <= 18446744073709551615 - balances.gains
+                balances.gains = balances.gains + gain
+            else
+                balances.gains = 18446744073709551615
+            end
+        end
+    end
+end
+balances.flags = balances.flags + 65536
+accept

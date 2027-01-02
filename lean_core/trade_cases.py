@@ -21,7 +21,7 @@ def trade_cases(dex, market, bid, buyer, seller, pid, balance, now):
     def trial(name, calls, fail=None, *, positions=(0, 0), places=(0, 0), cap=(10000, 10000),
               updates=(), fees=0, since=now, premium=0, speed=0, status=0, last=now):
         zero = 2**62
-        m = bytearray(456)
+        m = bytearray(472)
         pack_into("<4sB3xQ32s", m, 0, b"MKTP", status, 1, bytes(dex))
         pack_into("<14Q", m, 208, 380, 80, 1, fees, 500, 10**13, 1, 100, (500 << 32) + (speed << 48),
                   1_000_000, last, zero + premium, zero, zero)

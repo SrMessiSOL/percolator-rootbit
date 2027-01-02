@@ -29,6 +29,8 @@ def close(market, position, row, slot):
     threshold = remaining * 1000 & MAX
     too_far = raw > threshold or (remaining and word(market, opposite + 16) > threshold)
     active = market[4] == 0 and left and not (contracts and too_far)
+    if not active and market[4] == 0:
+        pack_into("<Q", market, 456, slot)
     market[4] = 0 if active else 1
     pack_into("<Q", market, 392, left)
     pack_into("<Q", market, 352, bounded(word(market, 352) - 1))
@@ -56,7 +58,7 @@ def liquidate(call, state, pid, writable, slot):
     previous = 0
     try:
         for key in markets:
-            if not valid(state[key], pid, 456, b"MKTP"):
+            if not valid(state[key], pid, 472, b"MKTP"):
                 return None
             market = bytearray(state[key].data)
             mid = word(market, 8)

@@ -1,0 +1,25 @@
+# Portfolio projection of the full walk. Spent includes forfeited lock.
+# Unlocked and filled only move value between the two portfolio fields.
+program walk_cash_portfolio
+input unlocked:u64 spent:u64 gains:u64 paid:u64 filled:u64
+account balances mut owned capital:u64 locked:u64
+
+ensures balances.capital + paid + filled == old(balances.capital) + unlocked + gains
+ensures balances.locked + spent + unlocked == old(balances.locked) + filled
+ensures balances.capital + balances.locked + spent + paid == old(balances.capital) + old(balances.locked) + gains
+
+require spent <= balances.locked
+balances.locked = balances.locked - spent
+require unlocked <= balances.locked
+require balances.capital <= 18446744073709551615 - unlocked
+balances.locked = balances.locked - unlocked
+balances.capital = balances.capital + unlocked
+require balances.capital <= 18446744073709551615 - gains
+balances.capital = balances.capital + gains
+require paid <= balances.capital
+balances.capital = balances.capital - paid
+require filled <= balances.capital
+require balances.locked <= 18446744073709551615 - filled
+balances.capital = balances.capital - filled
+balances.locked = balances.locked + filled
+accept

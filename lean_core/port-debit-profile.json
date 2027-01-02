@@ -1,0 +1,13 @@
+{
+  "family": "debit",
+  "program": "claim_reward",
+  "roles": {
+    "dex":"dex", "mkt":"market", "auth":"authority", "dest":"destination",
+    "mint":"mint", "vault":"vault", "token":"spl"
+  },
+  "fields": {
+    "dex": {"vaultBump":"vault_bump", "decimals":"decimals", "quoteMint":"quote", "vaultPda":"vault_address"},
+    "mkt": {"dex":"exchange", "rewardRecipient":"reward_key", "rewardAccrued":"rewards"}
+  },
+  "errors": {"entry":109, "alias":109, "instruction":30, "rent":31}
+}

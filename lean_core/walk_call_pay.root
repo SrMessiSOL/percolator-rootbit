@@ -1,0 +1,42 @@
+# Positions.payable. The ceiling is the quotient of the credit calculation.
+program walk_call_pay
+input status:u8 ceiling:u64 ceiling_high:u64
+account balances mut owned pool:u64 cross:u64 lent:u64 owed:u64 gain:u64 paid:u64
+
+ensures balances.gain + balances.paid == old(balances.gain)
+ensures balances.owed + balances.paid == old(balances.owed)
+ensures balances.pool + balances.cross + balances.paid == old(balances.pool) + old(balances.cross)
+require ceiling_high == 0
+var room:u64 = 0
+if ceiling >= balances.lent
+    room = ceiling - balances.lent
+end
+if room > balances.cross
+    room = balances.cross
+end
+let funds:u64 = balances.pool + room
+balances.paid = 0
+if status == 0
+    if balances.owed <= funds
+        balances.paid = balances.gain
+    else
+        var others:u64 = 0
+        if balances.owed >= balances.gain
+            others = balances.owed - balances.gain
+        end
+        if balances.pool > others
+            balances.paid = balances.pool - others
+        end
+    end
+end
+balances.gain = balances.gain - balances.paid
+balances.owed = balances.owed - balances.paid
+var from_pool:u64 = balances.paid
+if from_pool > balances.pool
+    from_pool = balances.pool
+end
+let advance:u64 = balances.paid - from_pool
+balances.pool = balances.pool - from_pool
+balances.cross = balances.cross - advance
+balances.lent = balances.lent + advance
+accept

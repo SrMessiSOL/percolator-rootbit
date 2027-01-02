@@ -1,0 +1,23 @@
+# One list cell. A zero balance contributes nothing to asking or paidTo.
+program exit_history_leave
+input same:u8
+account balances mut owned cash:u64 flag:u64 vault:u64 watched:u64 calls:u64
+
+ensures balances.cash == 0
+ensures balances.vault + old(balances.cash) == old(balances.vault)
+ensures balances.watched >= old(balances.watched)
+ensures balances.calls <= 1
+
+balances.calls = 0
+if balances.cash != 0
+    require balances.cash <= balances.vault
+    balances.calls = 1
+    balances.vault = balances.vault - balances.cash
+    if same == 1
+        require balances.cash <= 18446744073709551615 - balances.watched
+        balances.watched = balances.watched + balances.cash
+    end
+    balances.cash = 0
+    balances.flag = 0
+end
+accept

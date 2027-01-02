@@ -1,0 +1,16 @@
+# One cached margin from checked wide quotients. Preserve narrowing failures.
+program walk_call_margin
+input units:u64 minimum:u64 value_high:u64 share_high:u64 share:u64 cushion:u64
+account balances mut owned margin:u64
+
+ensures balances.margin <= minimum + share + cushion
+require value_high == 0
+require share_high == 0
+balances.margin = share + cushion
+if balances.margin < minimum
+    balances.margin = minimum
+end
+if units == 0
+    balances.margin = 0
+end
+accept

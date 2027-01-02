@@ -1,0 +1,84 @@
+# Cranks.Price.Works on a decoded request. Budget, notional and distance
+# come from the price calculation. Both divisions use the same signed gain.
+program price_call
+input tag:u8 signature:u8 marker:u64 funds:u64 status:u8 updater:pubkey price:u64 slot:u64 distance:u64 budget:u64 notional:u64 long_raw:u64 short_raw:u64 long_parts:u64 short_parts:u64 long_quot:u64 short_quot:u64 long_frac:u64 short_frac:u64 wins:u8
+account balances mut owned mark:u64 last:u64 long_k:u64 short_k:u64 rem_long:u64 rem_short:u64
+account authority signer
+
+ensures signed(authority) == 1
+ensures balances.mark == price
+ensures balances.last == slot
+ensures balances.rem_long < long_parts
+ensures balances.rem_short < short_parts
+
+require tag == 4
+require signature == 1
+require marker == 1347701581
+require funds > 0
+require status == 0
+require updater == authority.key
+require slot > balances.last
+require price > 0
+require price <= 1000000000000
+require notional <= 100000000000000000
+require long_raw <= 10000000000000000
+require short_raw <= 10000000000000000
+if long_raw + short_raw > 0
+    require distance <= budget
+end
+
+require wins <= 1
+require long_parts > 0
+require short_parts > 0
+require long_frac < long_parts
+require short_frac < short_parts
+if balances.rem_long >= long_parts
+    balances.rem_long = long_parts - 1
+end
+if balances.rem_short >= short_parts
+    balances.rem_short = short_parts - 1
+end
+if wins == 1
+    require long_quot <= 18446744073709551615 - balances.long_k
+    balances.long_k = balances.long_k + long_quot
+    let long_room:u64 = long_parts - balances.rem_long
+    if long_frac >= long_room
+        require balances.long_k < 18446744073709551615
+        balances.long_k = balances.long_k + 1
+        balances.rem_long = long_frac - long_room
+    else
+        balances.rem_long = balances.rem_long + long_frac
+    end
+    require short_quot <= balances.short_k
+    balances.short_k = balances.short_k - short_quot
+    if short_frac > balances.rem_short
+        require balances.short_k > 0
+        balances.short_k = balances.short_k - 1
+        balances.rem_short = short_parts - (short_frac - balances.rem_short)
+    else
+        balances.rem_short = balances.rem_short - short_frac
+    end
+else
+    require long_quot <= balances.long_k
+    balances.long_k = balances.long_k - long_quot
+    if long_frac > balances.rem_long
+        require balances.long_k > 0
+        balances.long_k = balances.long_k - 1
+        balances.rem_long = long_parts - (long_frac - balances.rem_long)
+    else
+        balances.rem_long = balances.rem_long - long_frac
+    end
+    require short_quot <= 18446744073709551615 - balances.short_k
+    balances.short_k = balances.short_k + short_quot
+    let short_room:u64 = short_parts - balances.rem_short
+    if short_frac >= short_room
+        require balances.short_k < 18446744073709551615
+        balances.short_k = balances.short_k + 1
+        balances.rem_short = short_frac - short_room
+    else
+        balances.rem_short = balances.rem_short + short_frac
+    end
+end
+balances.mark = price
+balances.last = slot
+accept
