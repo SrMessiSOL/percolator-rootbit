@@ -7,7 +7,7 @@ import Std.Tactic.BVDecide
    position validity, capital, carried counts, credits or available cash. -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 1800000
+set_option maxHeartbeats 400000
 namespace Percolator.Core.Impl.TradeWithMatcher
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.Query LeanSVM.Verify.DslArith Percolator
 open Percolator.Core.Impl.TradeFill (Position pick)

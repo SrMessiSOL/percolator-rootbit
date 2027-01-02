@@ -88,6 +88,30 @@ def matrix():
             yield "shared-buy", [100]*n, [0]*(n-1) + [100], (1,)
             yield "all-traded", [100]*n, [100]*n, (1,)
 
+    # Carried gains on the first market, a buy on the second. The first is
+    # required for both portfolios even though its order quantity is zero.
+    for label in CLAIMS:
+        yield label, [100, 0], [0, 100], (1,)
+
+
+CLAIMS = {
+    "claims-equal": (12, 12, 12), "claims-different": (16, 8, 12),
+    "claims-taker": (24, 0, 12), "claims-maker": (0, 24, 12),
+    "claims-empty-pool": (12, 12, 0), "claims-funded": (12, 12, 24),
+}
+
+
+def claim_state(accounts, claims):
+    gain_t, gain_m, cash = claims
+    market = m.MARKETS[0]
+    row = bytearray(accounts[market].data)
+    pack_into("<3Q", row, 360, cash, 0, gain_t + gain_m)
+    accounts[market] = Account(RENT, bytes(row), m.PID)
+    for key, gain in ((m.TAKER, gain_t), (m.MAKER, gain_m)):
+        data = bytearray(accounts[key].data)
+        pack_into("<Q", data, 136 + 64, gain)
+        accounts[key] = Account(RENT, bytes(data), m.PID)
+
 
 def split_state(markets, positions, nonce=0, quoted=()):
     """Alternating initial positions face external counterparties.
@@ -123,7 +147,7 @@ def replay(banks, fixture, case, initial, orders, turns):
     for t, step in enumerate(turns):
         values = [step*q for q in orders]
         ix = m.instruction(markets, values, case == "rollback" and t == 1)
-        if case in {"split-buy", "shared-buy", "split-held"}:
+        if case in {"split-buy", "shared-buy", "split-held"} or case in CLAIMS:
             raw = bytearray(ix.data)
             for i, qty in enumerate(values):
                 if not qty:
@@ -136,6 +160,9 @@ def replay(banks, fixture, case, initial, orders, turns):
     failed = case in {"rollback", "ninth"}
     error = TransactionErrorInstructionError(len(turns)-1, ARG) if failed else None
     expected = before if failed else fixture(markets, positions, len(turns), values)
+    if case in CLAIMS:
+        claim_state(before, CLAIMS[case])
+        claim_state(expected, CLAIMS[case])
     tx = m.signed(ixs, banks[0].latest_blockhash())
     wire = len(bytes(tx))
     assert wire <= m.WIRE
@@ -181,15 +208,13 @@ def main(paths):
         active = sum(bool(q) for q in orders)
         first = next((1 if q > 0 else -1 for q in orders if q), 0)
         data.append([case, n, active, first, wire, calls, int(failed), *cus])
-        if (case == "open" and active == first == 1) or case in ("empty", "same-buy", "held", "held-and-buy"):
-            summary[case, n] = cus
-            print(case, n, *cus)
-        if case in ("split-buy", "split-held", "shared-buy", "all-traded"):
+        if ((case == "open" and active == first == 1) or case in
+                ("empty", "same-buy", "held", "held-and-buy", "split-buy", "split-held", "shared-buy", "all-traded")):
             summary[case, n] = cus
             print(case, n, *cus)
         if j == 759:
             assert sum(r[6] for r in data) == 208 and sum(r[5] for r in data) == 1424
-    assert len(data) == 854 and sum(r[6] for r in data) == 208
+    assert len(data) == 860 and sum(r[6] for r in data) == 208
     with open("measurements.csv", "w", newline="") as out:
         w = csv.writer(out, lineterminator="\n")
         w.writerow(["case", "markets", "orders", "first_direction", "bytes", "cpis",
@@ -208,7 +233,7 @@ def main(paths):
         for case, n in [("split-buy", 15), ("split-held", 16), ("shared-buy", 8), ("all-traded", 8)]:
             a, b = (summary[case, k][i] for k in (1, n))
             lines.append(f"| {name} | {case} | {a:,} | {n} | {b:,} |")
-    lines += ["", "854 signed v0 cases per binary. 646 successes and 208 expected rejections.",
+    lines += ["", "860 signed v0 executions per binary. 652 successes and 208 expected rejections.",
               "The held control varies existing positions with market count. It is a separate workload."]
     if len(names) == 2:
         for tag, rows in [("original matrix", data[:760]), ("supplemental controls", data[760:])]:
