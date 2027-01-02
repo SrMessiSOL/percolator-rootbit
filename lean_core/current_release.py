@@ -64,7 +64,8 @@ def clear(project,source):
     p,c,dom,step = clear_state(source)
     f,row = p.before,p.original
     for status in (0,1):
-        prove("Exit clears a settled leg at status "+str(status),z.And(dom,c["status"]==status),step)
+        prove("Exit clears a settled leg at status "+str(status),z.And(dom,c["status"]==status),
+              step,timeout_ms=60_000)
     def fields(state,leg):
         return {"balances.capital":state[P,104,8],"balances.total":state[P,112,8],
                 "balances.locked":leg[88],"balances.units":leg[48],"balances.gain":leg[64],

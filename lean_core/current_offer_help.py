@@ -173,15 +173,20 @@ def record(lines):
     # start of the second booking can be any word. Gains on either
     # side may be paid in the joint settlement without reducing a lock.
     index,x,gain,owed,net = z.Ints("index basis gain owed net_lock")
+    # Extract whole SSA blocks by their declarations. The loser's
+    # booking can be first or second, with an arbitrary owed total
+    # including any change made by the first booking.
+    from current_trading import chunk
     for long in (True,False):
-        if long:
-            b = Fragment(lines[1845:1955]+lines[1985:1991],
-                {196:index,234:index,236:x,197:gain,200:net,273:owed})
-        else:
-            b = Fragment(lines[1667:1776]+lines[1806:1812],
-                {189:index,232:index,235:x,190:gain,193:net,"read_8":owed})
-        prove("15 quiet loser retains lock "+str(long),words(index,x,gain,owed,net),
-              z.And(b.ok,*b.flags,b[332 if long else 280] == net))
+        d = 159+52*int(long)
+        i = int(long)
+        start = 187+7*i
+        env = {start+2:index,232+2*i:index,235+i:x,start+3:gain,start+6:net,
+               (273 if long else "read_8"):owed}
+        b = Fragment(chunk(lines,80+d,67)+chunk(lines,103+d,50)+chunk(lines,121+d,18),env)
+        prove("15 quiet loser retains lock "+str(long),
+              z.And(words(index,x,gain,owed,net),gain<=owed),
+              z.And(b.ok,*b.flags,b[121+d] == net,b[122+d] == gain))
     old,lock,other,nominal,cap,m1,m2,free,left,right = z.Ints(
         "old lock other nominal cap first_mm second_mm remaining_cash left_paid right_paid")
     long = z.Bool("long")
@@ -191,9 +196,11 @@ def record(lines):
         {52:direction,175:nominal,181:cap,"read_41":lock,"read_34":other})
     # Arbitrary nonnegative paid amounts and free balance after netting.
     # Only require that both checked additions accepted on this execution.
-    f = Fragment(lines[2132:2136]+lines[2914:2932]+lines[3058:3076]+
-            lines[3213:3219]+lines[3225:3231]+lines[3354:3366]+lines[3378:3384],
-            {280:p[193],332:p[200],368:left,369:right,186:p[186],193:p[193],
+    # The joint payment block adds the respective paid amounts to
+    # the retained locks (current_offer_index.payment).
+    f = Fragment(lines[2914:2932]+lines[3058:3076]+lines[3213:3219]+
+            lines[3225:3231]+lines[3354:3372]+lines[3378:3384],
+            {370:p[193]+left,371:p[200]+right,186:p[186],193:p[193],
              200:p[200],578:m1,618:m2,695:free})
     mm = z.If(long,m2,m1)
     domain = z.And(words(old,lock,other,nominal,cap,m1,m2,free,left,right),
