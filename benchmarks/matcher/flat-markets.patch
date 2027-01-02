@@ -1,0 +1,39 @@
+--- a/Percolator/Core/Impl/TradeWithMatcher.lean
++++ b/Percolator/Core/Impl/TradeWithMatcher.lean
+@@ -108,17 +108,25 @@
+ `counts`, `credT` and `credM`. A traded market gets its credit after the fill. -/
+ @[inline] def lookCalc (capT capM qty slot counts credT credM : UInt64) (m : MarketAsk) (p q : Position) :
+     Scalar (UInt64 × UInt64 × UInt64) := do
+-  upToDate m q capM
+-  let stale := staleOf m slot
+-  let inT := pick (p.long ||| p.short ||| qty) 1 0
+-  let inM := pick (q.long ||| q.short ||| qty) 1 0
+-  let counts := counts ||| ((stale &&& inT) <<< 32) ||| ((stale &&& inM) <<< 33)
+-  if qty == 0 then
+-    upToDate m p capT
+-    let t ← creditOf m p.unpaid
+-    let k ← creditOf m q.unpaid
+-    return (counts, ← checkedAdd credT t, ← checkedAdd credM k)
+-  else return (counts, credT, credM)
++  -- No exposure, debt to either trader, or cached margins on either side.
++  -- Both credit calculations have identical inputs. Keep the pool arithmetic
++  -- and checked additions, including their possible errors.
++  if (qty ||| p.long ||| p.short ||| p.unpaid ||| p.mm ||| p.im ||| p.lock |||
++      q.long ||| q.short ||| q.unpaid ||| q.mm ||| q.im ||| q.lock) == 0 then
++    let c ← creditOf m 0
++    return (counts, ← checkedAdd credT c, ← checkedAdd credM c)
++  else
++    upToDate m q capM
++    let stale := staleOf m slot
++    let inT := pick (p.long ||| p.short ||| qty) 1 0
++    let inM := pick (q.long ||| q.short ||| qty) 1 0
++    let counts := counts ||| ((stale &&& inT) <<< 32) ||| ((stale &&& inM) <<< 33)
++    if qty == 0 then
++      upToDate m p capT
++      let t ← creditOf m p.unpaid
++      let k ← creditOf m q.unpaid
++      return (counts, ← checkedAdd credT t, ← checkedAdd credM k)
++    else return (counts, credT, credM)
+ 
+ /-- One traded market of the request: the six words of a `MatcherAsk` (`Percolator.MatcherRequest`), which is what
+ matchers read. `flags` holds its `takerBuys`, `oldPrice` and `makerSide`, a byte each. -/
