@@ -89,6 +89,74 @@ def lists():
           tokens+paid<=MAX)
 
 
+def last_direction(native,p,admissible):
+    """Consume the exact untouched suffix at 13, then supply 16.
+
+    Track one arbitrary market through the list. The remaining rows
+    may have either direction, be flat or absent. The empty directional
+    suffix says nothing about unpaid gains. CountsAreExact is required
+    at this Exit cut, never as a hypothesis of KeepsSane.
+    """
+    from current_records import MKTP
+
+    name = "market"
+    old = lambda off:p.before[name,off,8]
+    out = lambda off:p.after[name,off,8]
+    k = p.meta[name]["key"]
+    units = p.original[48]
+    s = p.side
+    rest = z.IntVector("unprocessed",3)
+    # A list with no sided position has no raw units. This is separate
+    # from the converse, which no release step needs.
+    def shape(l,r,n):
+        return z.And(words(l,r,n),z.Implies(n==0,z.And(l==0,r==0)))
+    long,short,legs = z.Ints("next_long next_short next_legs")
+    u,t = z.Ints("head_units head_side")
+    prove("Exit remaining directions empty",z.BoolVal(True),shape(0,0,0))
+    cols = lambda side,raw:(z.If(side==1,raw,0),z.If(side==2,raw,0),z.If(side==0,0,1))
+    head = cols(t,u)
+    sums = [x+y for x,y in zip((long,short,legs),head,strict=True)]
+    prove("Exit remaining directions cons",
+          z.And(shape(long,short,legs),0<=t,t<=2,words(u,*sums)),shape(*sums))
+    domain = z.And(admissible,p.before[name,4,1]==1,
+           old(320)<=old(336),old(328)<=old(344),shape(*rest),
+           *(old(off)==x+y for off,x,y in zip((336,344,352),rest,cols(s,units),strict=True)))
+    clear = native("count_market",k,dict(erased=1),dict(long_raw=old(336),
+            short_raw=old(344),legs=old(352),side=s,units=units))
+    facts = z.And(p.ok,clear.admit,clear.side==0,clear.units==0,
+           out(320)<=out(336),out(328)<=out(344),
+           *(z.And(out(off)==x,x==y) for off,x,y in zip((336,344,352),rest,
+                (clear.long_raw,clear.short_raw,clear.legs),strict=True)))
+    prove("Exit 13 leaves precisely the other directions",domain,facts,timeout_ms=60_000)
+    # Every still live market sees either the same directional suffix
+    # or the tail just proved. Flat and absent heads require no clear.
+    l,r,n = z.Ints("residual_long residual_short residual_count")
+    i,j = z.Ints("open_long open_short")
+    empty = z.And(shape(l,r,n),words(i,j),i<=l,j<=r,n==0)
+    prove("Exit exact terminal directional suffix",empty,z.And(i==0,j==0,l==0,r==0))
+    # The only market writes on 13 are in [320,360). Instantiate the
+    # resolve call with the five actual outputs, rather than five zeros.
+    require(all(q!=name or (320<=offset and offset+width<=360)
+                for q,offset,width in p.written),"13 changed a resolution input")
+    since,now,pool,cross,lent,buffer,reward,due,num,den = z.Ints(
+           "since later pool cross loan buffer fees unpaid numerator denominator")
+    tags = dict(zip(("cross_key","buffer_key","reward_key"),z.Ints("a b c")))
+    final = z.And(domain,facts,rest[2]==0,
+        words(since,now,pool,cross,lent,buffer,reward,due,num,den),
+        since<now,pool+cross+buffer+reward<MAX,
+        *(z.Or(v==0,v==1) for v in tags.values()))
+    resolved = native("resolve_ratio",k,dict(tag=16,role_count=1,ix_bytes=1,market_bytes=472,
+        market_rent=p.meta[name]["lamports"],is_writable=1,is_owned=1,marker=MKTP,
+        slot=now,oi_long=out(320),oi_short=out(328),basis_long=out(336),basis_short=out(344),
+        positions=out(352),**tags),dict(status=p.before[name,4,1],wind_down_slot=since,
+        pool=pool,cross=cross,lent=lent,buffer=buffer,rewards=reward,gains=due,
+        numerator=num,denominator=den))
+    prove("Exit final 13 hands all five written counters to 16",final,
+          z.And(resolved.admit,resolved.status==2,resolved.lent==0,
+            resolved.gains==due,resolved.denominator==due,
+            resolved.numerator==z.If(pool<due,pool,due)),timeout_ms=60_000)
+
+
 def pending_claim(native,clear,clear_domain,claim,read,claim_domain,claim_step,share):
     """Send the actual slot and surviving words through 13 and 17."""
     from current_records import MKTP
@@ -226,6 +294,7 @@ def unsigned_sources(project,history,native):
     visited = {o:z.If(wipe,0,v) for o,v in original.items()}
     check("walk identity through any visit",words(header,*parts),same(original,visited))
     clear,_,clear_domain,_ = clear_state(sources[13])
+    last_direction(native,clear,clear_domain)
     prove("Exit actual surviving key after 13",clear_domain,same(clear.original,clear.row),
           timeout_ms=45000)
     claim,read,domain,effect,share = claim_state(sources[17])
@@ -512,7 +581,7 @@ def owner_calls(project, native):
 def verify(project,history):
     native = Native(project,history)
     specs = {}
-    for label in ("sane_history","exit_history","withdraw"):
+    for label in ("sane_history","exit_history","withdraw","counts","exit_join"):
         report = json.loads((project/("current-"+label+".json")).read_bytes())
         hashes = report["source_sha256"]
         if label=="withdraw":
@@ -530,7 +599,7 @@ def verify(project,history):
     require(joined["source_sha256"]==native.hashes,"Exit quotient binding")
     unsigned_sources(project,history,native)
     owner_calls(project,native)
-    return dict(scope=__doc__,targets=["Exit.EverybodyCanLeave","Exit.AlwaysCanClose",
+    return dict(scope=__doc__,targets=["Exit.NobodyStuckEver","Exit.EverybodyCanLeave","Exit.AlwaysCanClose",
                 "Exit.EverybodyLeavesADeadMarket","Exit.EverybodyLeavesTheDex"],
                 contracts=[s for f,s in specs.items() if f in native.used],
                 source_sha256=native.hashes,uses=native.used,

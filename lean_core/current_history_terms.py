@@ -2,7 +2,7 @@
 
 For each relation R, prove R(a,b) and the prefix invariant imply both
 admission and preservation by the next native program. Reconstruct
-R at the decoded operation's inputs and outputs, checking AST identity
+R at the decoded operation's inputs and outputs, checking AST identity up to equality symmetry
 against the verified observation. Apply the same substitution to the
 entire implication. An independent existential choice of post-state,
 a successful example or a digest match alone cannot supply this cut.
@@ -43,7 +43,12 @@ def consequence(native,name,a,b):
         t = native("history_members",a["balances.key"],
             dict(removed=x,added=y,pick_old=p,pick_new=q,next_limit=m),
             dict(limit=l,total=watch+rest+x,selected=watch+p))
-        return d,z.And(t.admit,t.limit==m,t.selected==watch+q,
+        # CountsAreExact starts at zero for a new market. Recover
+        # equality for a complete enumeration without requiring it
+        # for arbitrary subsets in either statement of Sane.
+        exact = (z.Implies(watch+rest+x==l,t.total==t.limit)
+                 if name in ("count_market","count_trade") else True)
+        return d,z.And(t.admit,exact,t.limit==m,t.selected==watch+q,
                        t.total==watch+rest+y,t.selected<=t.total,t.total<=t.limit)
     def extend(before,after,charge):
         # Keep the mathematical tally and the saturating representation
@@ -90,6 +95,29 @@ def consequence(native,name,a,b):
         yield z.And(d,selected>=0,selected+a["claim"]<=old("outstanding")),q
 
 
+def same_observation(lhs,rhs,label):
+    # Python can dispatch x == IntVal(0) to the subclass on the
+    # right, whereas substituting zero in an existing x == y leaves
+    # it on the right. Only permit symmetry at the result equalities.
+    # Never swap sides of a guard, change a value or drop a conjunct.
+    if z.eq(lhs,rhs):
+        return
+    require(z.is_or(lhs) and z.is_or(rhs),"history alternatives "+label)
+    flips = 0
+    for p,q in zip(lhs.children(),rhs.children(),strict=True):
+        require(z.is_and(p) and z.is_and(q) and p.num_args()==q.num_args()==2 and
+                z.eq(p.arg(0),q.arg(0)),"history guard "+label)
+        left,right = p.arg(1),q.arg(1)
+        require(z.is_and(left) and z.is_and(right),"history outputs "+label)
+        for x,y in zip(left.children(),right.children(),strict=True):
+            if not z.eq(x,y):
+                require(z.is_eq(x) and z.is_eq(y) and z.eq(x.arg(0),y.arg(1))
+                        and z.eq(x.arg(1),y.arg(0)),"history output "+label)
+                flips += 1
+    require(flips>0,"unexplained source difference "+label)
+    print("History equality symmetry",label,flips,flush=True)
+
+
 def instantiate(project,native):
     proved,results = {},defaultdict(list)
     for name,label,before,after,agrees in HISTORY.pop(project,[]):
@@ -109,7 +137,7 @@ def instantiate(project,native):
         mapping = [(v,val(before[k])) for k,v in a.items()]
         mapping.extend((v,val(after[k])) for k,v in b.items())
         application = z.substitute(lemma,*mapping)
-        require(z.eq(application.arg(0),agrees),"history source mismatch "+label)
+        same_observation(application.arg(0),agrees,label)
         results[name].append(label)
     expected = dict(
         sane_holdings=["Sane gains "+str(t) for t in (10,11,12,13,15,17,23)],

@@ -373,14 +373,14 @@ Missing entries contribute zero. Excess coverage is allowed. The vault
 clause uses OnlyItSigns.
 
 [Specialization](current_history_terms.py) takes the formulas from the
-successful observations before they are serialized. It checks the exact
-antecedent of each instantiated implication and applies the substitution
+successful observations before they are serialized. It checks the
+antecedent of each instantiated implication up to equality symmetry and applies the substitution
 to the native transition as well. The list in `current-history_path.json`
 includes the single and paired counts, outstanding gains, payments,
 locks, buffer and vault transfers. Tallies use mathematical natural sums
 even when the native remaining guarantee has already reached zero.
 
-[The exit proof](current_exit_closure.py) links the pending slot to claim,
+[The exit proof](current_exit_closure.py) links the five counters that 13 writes to the admission of 16, the pending slot to claim,
 the unsigned frame to the owner phase and the ALL withdrawal to close. It
 uses a common map for repeated recipients. It relies on the unsigned
 release witnesses and reached-record premises. The history checks still

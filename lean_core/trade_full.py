@@ -130,7 +130,66 @@ def conversions(alt,qty,holdings,read,posted):
                   (minus(seller_l,take[0]),plus(seller_s,issue[1])))
 
 
-def rebuild(e,i):
+def watched_rule(tag):
+    """Specialize the same watched-group transfer at every typed pair.
+
+    Do not assume that the second trader books at the first trader's
+    denominator or that bookedBy is the actual payment. The rule below
+    is uniform in the two nonnegative charges computed on the initial
+    book. In particular it applies if an entry index is retained.
+    """
+    from pathlib import Path
+    from backing_invariants import least, words
+    from current_backed import sub
+    from current_history_terms import branch
+
+    debt,l,r,rise_a,fall_a,rise_b,fall_b,amount,disabled = z.Ints(
+        "incoming left right rise_a fall_a rise_b fall_b available disabled")
+    args = [debt,l,r,rise_a,fall_a,rise_b,fall_b,amount,disabled]
+    x,y = z.Bools("selected_first selected_second")
+    other,spare = z.Ints("unchanged_members unselected_other")
+    def pick(a,b):
+        return z.If(x,a,0)+z.If(y,b,0)
+    once,a,_ = booking(debt,l,rise_a,fall_a)
+    both,b,_ = booking(once,r,rise_b,fall_b)
+    paid = z.If(disabled==ONE,ZERO,z.If(both<=amount,a+b,ZERO))
+    d = both-paid
+    left = smaller(a,ZERO+paid)
+    next_l,next_r = minus(a,left),minus(b,minus(ZERO+paid,left))
+    group = other+pick(l,r)
+    following = other+pick(next_l,next_r)
+    scope = z.And(words(*args),other>=0,spare>=0,l+r+other+spare<=debt)
+    delta = z.And(words(d,next_l,next_r),debt+next_l+next_r==d+l+r)
+    prove("Typed pair conserves the unvisited book "+str(tag),scope,delta,timeout_ms=60000)
+    rule = branch(Path(__file__).parent,"history_members",
+        {"balances.key":ZERO,"balances.limit":debt,"balances.total":l+r+other+spare,
+         "balances.selected":group,"removed":l+r,"added":next_l+next_r,
+         "pick_old":pick(l,r),"pick_new":pick(next_l,next_r),"next_limit":d},
+        {"balances.limit":d,"balances.total":next_l+next_r+other+spare,
+         "balances.selected":following})
+    prove("Typed pair to history_members "+str(tag),z.And(scope,delta),rule,
+          timeout_ms=60000)
+    # The payment block in current_tallied_chain proves this alternative
+    # over the receipts, payment and loan, for the same two orientations.
+    start,end,u,v = z.Ints("original_funds final_funds booked_a booked_b")
+    condition = z.And(start>=0,end>=0,z.Or(end>=start,d<=end),u>=0,v>=0)
+    charge = pick(sub(l,u)+sub(u,next_l),sub(r,v)+sub(v,next_r))
+    backed = least(start,group)<=least(end,following)+charge
+    prove("Typed pair watched payment "+str(tag),z.And(scope,delta,rule,condition),
+          backed,timeout_ms=60000)
+    def apply(data,outputs):
+        substitutions = list(zip(args,data,strict=True))
+        for expr,value in zip((d,next_l,next_r),outputs,strict=True):
+            same(z.substitute(expr,*substitutions),value,"typed history reads published debt and gains")
+        # Bind the proof conclusion to precisely the two physical stores.
+        new_l,new_r = outputs[1:]
+        actual = least(start,other+pick(data[1],data[2]))<=least(end,other+pick(new_l,new_r))+pick(
+            sub(data[1],u)+sub(u,new_l),sub(data[2],v)+sub(v,new_r))
+        same(z.substitute(backed,*substitutions),actual,"typed watched post-state")
+    return apply
+
+
+def rebuild(e,i,apply):
     # Replay the economic projections, including both directions of
     # the returned fill.  Never use a freely chosen price or quantity
     # for the matcher and never debit a second copy of the market.
@@ -173,11 +232,13 @@ def rebuild(e,i):
         return z.If((read(25+7*j)/Z(256))%Z(256)!=Z(code),ZERO,read(26+7*j))
     holdings = [tuple(orient(units(j,c),units(1-j,c)) for c in (1,2)) for j in (0,1)]
     adds,changed = conversions(alt,qty,holdings,read,posted)
+    motion = []
     gains = []
     for j,s in enumerate("TM"):
         longs,shorts = holdings[j]
         index = z.If(longs!=ZERO,read(0),read(3))
         rise,fall = move(plus(longs,shorts),old(27,j),index)
+        motion.extend([rise,fall])
         same(pick(106+52*j),rise,"rounded positive index result "+s)
         same(pick(109+52*j),fall,"rounded negative index result "+s)
         owed,gain,loss = booking(owed,old(28,j),rise,fall)
@@ -208,6 +269,8 @@ def rebuild(e,i):
     first = smaller(gains[0],ZERO+paid)
     values["realizedT"],values["realizedM"] = first,minus(ZERO+paid,first)
     unpaid = [minus(gains[j],values["realized"+s]) for j,s in enumerate("TM")]
+    apply([read(8),old(28,0),old(28,1),*motion,amount,off],
+          [posted("totalPosPnl"),*unpaid])
     raw_sides = []
     for j,s in enumerate("TM"):
         role = roles(e.tag)[j]
@@ -262,10 +325,11 @@ def bind(e,full,base,model=None):
     # Reconstruct each operand independently of the carries and header
     # tests.  No calling program equality on an abstract amount suffices.
     x,item,_ = model if model is not None else schema(e.tag)
+    apply = watched_rule(e.tag)
     actual = EMPTY
     for i in range(16):
         scanned(e,i)
-        gate,leaves = rebuild(e,i)
+        gate,leaves = rebuild(e,i,apply)
         require(set(x)==set(leaves),"not every economic leaf was reconstructed")
         current = {k:instantiate(v,x,leaves) for k,v in item.items()}
         for k in ("mm","im","kept"):
