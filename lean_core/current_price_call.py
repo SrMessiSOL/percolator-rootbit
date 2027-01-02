@@ -144,7 +144,7 @@ class Chain:
         self.known = [domain]
         self.expected,self.results = {},{}
 
-    def check(self,name,law,allowed,*facts,keep=(),carry=None):
+    def check(self,name,law,allowed,*facts,keep=(),carry=None,bounds=None):
         p = self.p
         base = z.And(*self.known,law,p.links[name])
         label = "Price.Works "+name
@@ -157,16 +157,38 @@ class Chain:
             cuts = z.And(*facts[:2])
             prove(label+" division outputs",prefix,cuts)
             wins = p.reg(127)==int(name=="long")
-            # Keep the original guards, both index writes and the exact
-            # remainder. Split only on exhaustive Boolean alternatives.
-            # A carry on a one-unit side is impossible, so don't split
-            # the raw==0 case out of either of these satisfiable domains.
-            require(z.is_bool(carry),"missing index carry")
+            # Remove the nested low-word products from the two final
+            # writes by congruence.  The two middle SSA links bind the
+            # quotient and the low-word difference we just proved.
+            # Check both equalities and the substitution on the actual
+            # link expressions before using the smaller set of premises.
+            require(z.is_bool(carry) and z.is_bool(bounds),"missing index inputs")
+            links = p.links[name].children()
+            require(len(links)==6,"index SSA arity")
+            changes = []
+            for link,cut in zip(links[2:4],facts[:2]):
+                require(z.is_eq(link) and z.is_eq(cut) and link.arg(0).eq(cut.arg(0)),
+                        "unexpected index SSA result")
+                changes.append((link.arg(1),cut.arg(1)))
+            writes = z.And(*links[-2:])
+            small = z.substitute(writes,*changes)
+            prove(label+" division substitution",z.And(p.links[name],cuts),small)
+            prove(label+" movement bounds",prefix,bounds)
+            # A stronger local lemma: discard all unrelated funding,
+            # previous-side and wide-product constraints, after checking
+            # that the full invocation implies every remaining premise.
+            local = z.And(cuts,bounds,allowed,small)
+            prove(label+" movement inputs",z.And(prefix,cuts,small,bounds),local)
             result = z.And(*facts,*keep)
             for side in (True,False):
                 for crossing in (True,False):
-                    branch = z.And(prefix,cuts,wins==side,carry==crossing)
-                    prove(label+" results "+str((side,crossing)),branch,result,
+                    direction = z.And(wins==side,carry==crossing)
+                    suffix = str((side,crossing))
+                    reach = z.SolverFor("QF_LIA")
+                    reach.set(timeout=60_000)
+                    reach.add(prefix,cuts,direction)
+                    require(reach.check()==z.sat,label+" unreachable or unknown branch "+suffix)
+                    prove(label+" results "+suffix,z.And(local,direction),result,
                           timeout_ms=60_000)
         elif facts or keep:
             prove(label+" results",z.And(base,allowed),z.And(*facts,*keep))
@@ -397,6 +419,8 @@ def verify(project,history):
         previous = least(res,units-1)
         chain.check(name,division_law,words(index),r(146+off)==q,r(149+off)==fraction,
                     credit>=0,credit<units,carry=z.If(win,fraction>=units-previous,fraction>previous),
+                    bounds=z.And(words(raw,k,res,r(127),q,fraction),r(127)<=1,
+                                 raw<=10**16,fraction<units),
                     keep=(r(173+off)==index,r(167+off)==credit,words(r(173+off),r(167+off))))
         stores.extend([p.after_word(304+addr)==index,p.after_word(424+addr)==credit])
         interface.extend([words(q,fraction),fraction<units])

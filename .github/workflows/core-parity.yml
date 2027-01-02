@@ -124,6 +124,8 @@ jobs:
         working-directory: upstream
         run: |
           lake build --wfail +Percolator.Core.Proofs.WithdrawMargin +Percolator.Core.Proofs.CloseAnytime \
+            +Percolator.Core.Proofs.GainsTable +Percolator.Core.Proofs.DeadSideEnds \
+            +Percolator.Core.Proofs.EverybodyOutDeadMarket +Percolator.Core.Proofs.EverybodyOutDex \
             +Percolator.Core.Proofs.Cranks \
             +Percolator.Core.Proofs.CloseEmptied +Percolator.Core.Proofs.OwnerExamples \
             +Percolator.Core.Proofs.PotPayoutExample

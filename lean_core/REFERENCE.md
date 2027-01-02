@@ -413,8 +413,18 @@ original Lean history constructors. MatchesOnBooks requires a matching
 successful Core step on a state with Sane, exact counts and the conditional
 vault guarantees. The induction recovers those inputs from each preceding
 prefix using the upstream HistoryOps theorems, including reaping and time.
-Instantiating MatchesOnBooks with the generated Rootbit entrypoint is an
-open obligation. The scalar and row checks do not discharge it.
+The dispatcher proof reads the first byte on a successful invocation and
+reduces the forward direction to RowAgrees for each actual handler. For
+NoRug, the same accepted run must preserve the committed accounts and
+ordered CPI calls, including the signed withdrawal seen as an Attempt.
+The three Tallied inductions preserve the same endpoints and exact charges.
+Exit needs the reverse direction as well. ExitStep.Back asks for the
+successful unsigned steps, owner payments, sweep and closure used in the
+seven witness constructions. The specialized statements are checked against
+the audit and use the original reference proofs.
+
+The Rootbit entrypoint, RowAgrees for its rows and the reverse witnesses
+remain open. The scalar and row checks do not discharge those hypotheses.
 
 ### Evidence
 
