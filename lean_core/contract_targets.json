@@ -459,6 +459,13 @@
     "TradeOp23.OnlyIf",
     "TakeoverText.OnlyIf"
   ],
+  "offer_rounding.root": [
+    "TradeOp11.WhatItDoes",
+    "TradeOp23.WhatItDoes",
+    "TakeoverText.TakesWhatIsNeeded",
+    "TakeoverText.OnlyThisPositionMoves",
+    "TakeoverText.OthersKeepTheirs"
+  ],
   "offer_route.root": [
     "TradeOp11.TradingWorks",
     "TradeOp11.ReducingAtTheMarkWorks",

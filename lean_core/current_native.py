@@ -113,8 +113,9 @@ def handler(tag,project,meta,inventory):
         info["state"] = check_trace(tag,t)
     except Exception as e:
         errors.append(e)
-    import current_offer_index, current_arithmetic, current_offer_bounds
-    for label,module in (("index",current_offer_index),("memory",current_offer_bounds),("arithmetic",current_arithmetic)):
+    import current_offer_index, current_arithmetic, current_offer_bounds, current_offer_units
+    for label,module in (("index",current_offer_index),("units",current_offer_units),
+                         ("memory",current_offer_bounds),("arithmetic",current_arithmetic)):
         try:
             info[label] = module.verify(tag,t,source)
         except Exception as e:
