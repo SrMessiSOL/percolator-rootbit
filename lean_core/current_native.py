@@ -114,10 +114,34 @@ def handler(tag,project,meta,inventory):
     except Exception as e:
         errors.append(e)
     import current_offer_index, current_arithmetic, current_offer_bounds, current_offer_units
+    import current_offer_traversal, current_trade_admission, current_takeover_admission
+    admission = current_takeover_admission if tag==15 else current_trade_admission
     for label,module in (("index",current_offer_index),("units",current_offer_units),
-                         ("memory",current_offer_bounds),("arithmetic",current_arithmetic)):
+                         ("memory",current_offer_bounds),("arithmetic",current_arithmetic),
+                         ("traversal",current_offer_traversal),("economic",admission)):
         try:
             info[label] = module.verify(tag,t,source)
+        except Exception as e:
+            errors.append(e)
+    if tag!=15:
+        try:
+            import current_trade_scan
+            info["first"] = current_trade_scan.verify(tag,t,source,project)
+        except Exception as e:
+            errors.append(e)
+    if "traversal" in info and "economic" in info and (tag==15 or "first" in info):
+        try:
+            structural = set(info["traversal"]["guard_sites"])
+            report = info["economic"]
+            economic = (set(report["fixed_sites"]+report["economic"]["sites"])
+                        if tag==15 else set(report["sites"]+info["first"]["sites"]))
+            sites = {e.line for e in t.events if e.op=="require"}
+            require(structural|economic==sites,("incomplete admission binding",tag,
+                    sorted(sites-(structural|economic)),sorted((structural|economic)-sites)))
+            require(info["traversal"]["instances"]==sum(e.op=="require" and e.line in structural
+                    for e in t.events),"incomplete traversal expansion")
+            info["explicit_sites"] = len(sites)
+            print("Admission operands",tag,len(sites),"require sites",flush=True)
         except Exception as e:
             errors.append(e)
     if "arithmetic" in info and "memory" in info:
