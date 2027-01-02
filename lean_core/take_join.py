@@ -197,7 +197,7 @@ def fill_guard(e, row, line):
 
 
 def register(e, row, number):
-    """Read a let or a single if/else join under the actual fill gate."""
+    """Read a let or a single if/else join under its declaration path."""
     name = "step_fn2_calc"+str(number)
     if e.get("let", name, row):
         return e.one("let", name, row).value
@@ -207,7 +207,9 @@ def register(e, row, number):
     require(z.is_and(test), ("15 unconditional first branch", number))
     alternative = writes[1].value if len(writes) == 2 else e.one("var", name, row).value
     term = z.If(test.arg(test.num_args()-1), writes[0].value, alternative)
-    e.local(row, number, term, e.one("let", "step_tail_0", row).path)
+    # A temporary may exist only in a subbranch of an enabled fill.
+    # The quotient at 741, for example, reads 740 only if 737 is zero.
+    e.local(row, number, term, e.one("var", name, row).path)
     return term
 
 

@@ -296,6 +296,24 @@ and traversal. They do not establish an end-to-end guard from raw inputs.
   computation of intermediate values. A supplied CPI response is an input.
   The external matcher is outside Core.
 
+### Binding the three sufficient conditions
+
+The typed trace in `bounded.json` contains a separate report per selector.
+The [reservation check](current_reservations.py) instantiates both searches
+on their actual byte arrays. It checks the first match, fallback address and
+four key words on both portfolios. The low byte stays set until finish even
+when a fill closes the position. The proof uses the rank in the ordered list
+of passed markets, Sane at entry and the room implied by the relevant call.
+
+The [paired induction](trade_join.py) and [operands](trade_full.py) follow
+each of the 16 candidate visits, the two party orientations and the eight
+finish visits. The closing implications use the aggregate of the same row
+expressions. The mark-price reduction has its own premise. For 15 the
+[scan](take_join.py), [eligible gains](take_gain.py) and [economic checks](take_full.py)
+follow the single hit into the quantity and both purses. These proofs use
+the projected record, division, margin and settlement lemmas. They do not
+provide a single implication from the original call predicates to all guards.
+
 ### Record and history checks
 
 The [price contract](price_authority.root) checks both alternatives of
@@ -343,6 +361,31 @@ count. The coverage check uses the pre-distribution pool on resolution and
 the floor of the fixed-ratio payment on a claim. A complete history proof
 still needs a list containing every relevant portfolio exactly once and
 preservation of the state assumptions by every permitted transition.
+
+### Composing decoded entries
+
+[history_members.root](history_members.root) removes the old contributions
+and adds their replacements, separately for a watched group and a finite
+superset containing the writers. Entries may have overlapping writers in
+any order. The [induction](current_history_path.py) partitions the keys by
+the two writer sets and one fixed membership, including the empty prefix.
+Missing entries contribute zero. Excess coverage is allowed. The vault
+clause uses OnlyItSigns.
+
+[Specialization](current_history_terms.py) takes the formulas from the
+successful observations before they are serialized. It checks the exact
+antecedent of each instantiated implication and applies the substitution
+to the native transition as well. The list in `current-history_path.json`
+includes the single and paired counts, outstanding gains, payments,
+locks, buffer and vault transfers. Tallies use mathematical natural sums
+even when the native remaining guarantee has already reached zero.
+
+[The exit proof](current_exit_closure.py) links the pending slot to claim,
+the unsigned frame to the owner phase and the ALL withdrawal to close. It
+uses a common map for repeated recipients. It relies on the unsigned
+release witnesses and reached-record premises. The history checks still
+need all the conditions of Sane and each required witness to hold on the
+same reachable chain. No history flag is inferred from the list of proofs.
 
 ### Evidence
 

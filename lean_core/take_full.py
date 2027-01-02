@@ -381,18 +381,24 @@ def verify(tag, t, source):
     division_laws()
     for i in range(16):
         scan, fill = (Visit(e, proofs, (i,), before) for before in (True, False))
-        for v in (scan, fill):
-            saturating(v)
-            lending(v)
-            for role in range(2):
-                if v.scan:
-                    selection(v, role)
-                margin(v, role)
-        thresholds(fill)
-        for long in (True, False):
-            initial_positions(fill, long)
-            split(fill, long)
-        trading(fill)
+        # Report independent obligations at this visit together. A
+        # failed block must not provide any premise for another block.
+        jobs = [(saturating, v, ()) for v in (scan, fill)]
+        jobs += [(lending, v, ()) for v in (scan, fill)]
+        jobs += [(selection, scan, (r,)) for r in range(2)]
+        jobs += [(margin, v, (r,)) for v in (scan, fill) for r in range(2)]
+        jobs += [(thresholds, fill, ()), (trading, fill, ())]
+        jobs += [(test, fill, (long,)) for test in (initial_positions, split)
+                 for long in (True, False)]
+        failures = []
+        for test, visit, args in jobs:
+            try:
+                test(visit, *args)
+            except Exception as exc:
+                exc.add_note(f"{test.__name__} scan={visit.scan} row={i} arguments={args}")
+                failures.append(exc)
+        if failures:
+            raise ExceptionGroup("15 economic implications", failures)
         # The remaining checked guards are substituted together with
         # their live header and cash results by take_join.verify.
         linked = {955, 984, 985, 987, 1008, 1046, 1074, 1421, 3502, 3504, 3517}

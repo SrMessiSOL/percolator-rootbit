@@ -16,6 +16,11 @@ from rb.verify import paths, verify
 from backing_invariants import prove, require
 
 
+# Consumers specialize an induction rule using these exact source
+# terms in the same verification process. No serialization of ASTs.
+HISTORY = {}
+
+
 def observations(project, name, count, before, after, signer, domain, label, *, signed_record=False,
                  admission=None):
     path = Path(__file__).with_name(name+".root")
@@ -52,7 +57,11 @@ def observations(project, name, count, before, after, signer, domain, label, *, 
         prove(label+" Rootbit admission both ways",z.And(inputs,bounds),
               z.Or(*admitted)==accepted)
     agrees = z.Or(*alternatives)
-    prove(label+" Rootbit observations", z.And(domain, bounds), agrees)
+    prove(label+" Rootbit observations", z.And(domain, bounds), agrees,
+          timeout_ms=60_000 if name=="count_market" else 10_000)
+    if name in ("sane_holdings","count_market","count_trade","vault_record",
+                "lock_floor","buffer_floor","gain_funds"):
+        HISTORY.setdefault(project,[]).append((name,label,dict(before),dict(after),agrees))
     (project/path.name).write_bytes(raw)
     return dict(file=path.name, sha256=sha256(raw).hexdigest(), verification=report,
                 label=label, admission_checked=admission is not None, fields=sorted(after), signers=sorted(expected_signers))

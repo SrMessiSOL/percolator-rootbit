@@ -22,7 +22,7 @@ from current_backed import sub
 from current_core import TAGS
 from current_exit_history import Native, Z
 from current_no_rug import relation
-from current_sane_history import GAINS, KEEPS, STAYS
+from current_sane_history import BUFFER, GAINS, KEEPS, LOCK, STAYS
 from current_trading import observe
 
 
@@ -197,11 +197,14 @@ def verify(project,history):
                     item["verification"]["accepting_paths"],"unproved "+item["file"])
             native.checked[item["file"]] = name,item["sha256"]
     spec = bind(project,native)
+    from current_history_terms import instantiate
+    source_rules = instantiate(project,native)
     partition(native)
     refs = {}
     cases = changes(project,native,refs)
     single(project,native,refs)
     require(refs.items()<=bound.items(),"missing history projection "+str(refs.items()-bound.items()))
-    return dict(contracts=[spec],targets=[KEEPS,STAYS,GAINS],scope=__doc__,
+    return dict(contracts=[spec],targets=[KEEPS,STAYS,GAINS,LOCK,BUFFER],scope=__doc__,
         source_sha256=hashes,relations=refs,uses=native.used,transitions=cases,
+        source_rules=source_rules,
         formal_equivalence=False,history_proved=False)
