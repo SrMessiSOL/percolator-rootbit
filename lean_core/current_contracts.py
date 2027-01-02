@@ -183,6 +183,7 @@ def collect(project, lean):
     import current_route
     import current_exit_paid
     import current_offer_limits, current_sane_link, current_exit_link
+    import current_history_path, current_exit_closure
     import current_offer_rounding, current_offer_help, current_exit_join, current_history_chain, current_tallied_chain
     import current_offer_state, current_sane_history, current_exit_history
     import current_release, current_lock, current_walk_call, current_offer_call, current_headers
@@ -274,7 +275,8 @@ def collect(project, lean):
                           (current_exit_history,(project,history))])
     checks_to_run.extend([(current_sane_link,(project,history)), (current_exit_link,(project,history))])
     checks_to_run.extend((module,(project,history)) for module in
-                         (current_offer_limits,current_offer_rounding,current_offer_help,current_exit_join,current_history_chain,current_tallied_chain))
+                         (current_offer_limits,current_offer_rounding,current_offer_help,current_exit_join,current_history_chain,
+                          current_history_path,current_tallied_chain,current_exit_closure))
     for module,args in checks_to_run:
         label = module.__name__
         try:

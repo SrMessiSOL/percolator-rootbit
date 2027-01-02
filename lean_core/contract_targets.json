@@ -237,6 +237,11 @@
   "headline_price_step.root": [
     "Headline.OneStepPerUpdate"
   ],
+  "history_members.root": [
+    "Headline.KeepsSane",
+    "Headline.StaysSane",
+    "NoRugText.GainsStayBacked"
+  ],
   "index_carry.root": [
     "Cranks.Price.Effect",
     "Cranks.Price.UpdatesAddUp",

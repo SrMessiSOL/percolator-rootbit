@@ -115,12 +115,14 @@ def handler(tag,project,meta,inventory):
         errors.append(e)
     import current_offer_index, current_arithmetic, current_offer_bounds, current_offer_units
     import current_offer_traversal, current_trade_admission, current_takeover_admission
-    import current_sane_offer, current_offer_setup
+    import current_sane_offer, current_offer_setup, take_join, trade_join
+    join = take_join if tag==15 else trade_join
     admission = current_takeover_admission if tag==15 else current_trade_admission
     for label,module in (("index",current_offer_index),("units",current_offer_units),
                          ("memory",current_offer_bounds),("arithmetic",current_arithmetic),
                          ("traversal",current_offer_traversal),("economic",admission),
-                         ("sane_offer",current_sane_offer),("loader",current_offer_setup)):
+                         ("sane_offer",current_sane_offer),("loader",current_offer_setup),
+                         ("entry_join",join)):
         try:
             info[label] = module.verify(tag,t,source)
         except Exception as e:

@@ -228,10 +228,22 @@ class Fill(Chain):
         selected = self.run("reached_subset",self.market,
               dict(untouched=self.others,touched=a+b,included=picked(a,b),next_limit=end.owed),
               dict(limit=self.m.owed,part=self.x.gain+self.y.gain,selected=amount))
+        # A finite superset may have any amount outside the selection.
+        # Keep excess accounting capacity separate from actual gains.
+        extra = z.FreshInt("remaining_unwatched")
+        self.facts.append(z.And(extra>=0,extra<=self.tail-self.others))
+        carried = self.run("history_members",self.market,
+              dict(removed=self.x.gain+self.y.gain,added=a+b,
+                   pick_old=picked(self.x.gain,self.y.gain),pick_new=picked(a,b),
+                   next_limit=end.owed),
+              dict(limit=self.m.owed,total=self.x.gain+self.y.gain+self.others+extra,
+                   selected=amount))
         charge = picked(ca,cb)
         old = least(self.m.funds(self.limit),amount)
-        new = least(end.funds(self.limit),selected.selected)
+        new = least(end.funds(self.limit),carried.selected)
         self.cut(str(self.tag)+" "+GAINS+" group from the two finished stores",
+            carried.selected==selected.selected,carried.total==a+b+self.others+extra,
+            carried.total<=carried.limit,carried.limit==end.owed,
             selected.selected==self.others+picked(a,b),selected.limit==end.owed,
             selected.selected<=end.owed,words(old,new),charge>=0,old<=new+charge)
         ticket = self.extend(GAINS,self.market,old,new,charge,z.BoolVal(True))
@@ -272,7 +284,7 @@ def verify(project,history):
     native = Native(project,history)
     reports = {}
     specs = {}
-    for label in ("equity","trade_cash","lending","booked","reached","no_rug","sane_history"):
+    for label in ("equity","trade_cash","lending","booked","reached","no_rug","sane_history","history_path"):
         report = json.loads((project/("current-"+label+".json")).read_bytes())
         reports[label] = report
         items = (report["contracts"] if label!="equity" else

@@ -1,0 +1,28 @@
+# Fold an entry into the same watched set, even when its writers change.
+# The complement is split too. No wallet can occur in both parts.
+program history_members
+input removed:u64 added:u64 pick_old:u64 pick_new:u64 next_limit:u64
+account balances mut owned limit:u64 total:u64 selected:u64
+
+ensures balances.selected <= balances.total
+ensures balances.total <= balances.limit
+ensures balances.selected + pick_old == old(balances.selected) + pick_new
+ensures balances.total + removed == old(balances.total) + added
+ensures balances.limit + old(balances.total) >= old(balances.limit) + balances.total
+
+require balances.total <= balances.limit
+require removed <= balances.total
+require pick_old <= removed
+require pick_old <= balances.selected
+let outside:u64 = balances.total - removed
+let retained:u64 = balances.selected - pick_old
+require retained <= outside
+require pick_new <= added
+require added <= next_limit
+require balances.limit - removed <= next_limit - added
+prove safe(outside + added) == 1
+prove safe(retained + pick_new) == 1
+balances.selected = retained + pick_new
+balances.total = outside + added
+balances.limit = next_limit
+accept
