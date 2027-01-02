@@ -204,8 +204,19 @@ def payment(tag,lines,values):
             "payment status word")
     base = z.And(words(status,pad,front,marker),status<256,pad<256,front<65536,marker<2**32)
     at = lines.index("let calc1:u64 = step_read_17 / 281474976710656")
-    hdr = block(lines[at:at+7],{"step_read_17":word})
-    prove("Index paid status guard",base,z.And(hdr.ok,hdr[4]==z.If(status==0,1,0)))
+    code = lines[at:at+7]
+    require(code[1:3]==["let calc2:u64 = step_read_17 / 4294967296",
+                        "let calc3:u64 = calc2 % 256"],"status slice")
+    high = status+256*pad+65536*front
+    upper = pad+256*front
+    # Unique quotient and remainder at each of the two divisions.
+    # Separate the packed lanes from the decision on any decoded byte.
+    prove("Index status Euclidean decomposition",base,z.And(
+          words(word,high,upper),word==high*2**32+marker,0<=marker,marker<2**32,
+          high==upper*256+status,0<=status,status<256))
+    raw = z.Int("status_word")
+    hdr = block(code,{"step_read_17":raw})
+    prove("Index paid status guard",words(raw),z.And(hdr.ok,hdr[4]==z.If(hdr[3]==0,1,0)))
     ok = z.And(words(*env.values()),active<=1,p.ok)
     both = z.And(active==1,owed<=available)
     paid = (z.If(both,claim0,0),z.If(both,claim1,0))
@@ -349,14 +360,19 @@ def verify(tag,t,source):
     lines = [s.strip().replace("step_fn2_calc","calc") for s in source.splitlines()]
     merges = wire(tag,t,lines)
     values = inputs(tag,lines)
-    for i,operands in enumerate(values):
-        loss(tag,lines,i,operands)
-    payment(tag,lines,values)
-    outputs(tag,lines)
-    finish(tag,lines)
+    checks = [(loss,(tag,lines,i,row)) for i,row in enumerate(values)]
+    checks += [(payment,(tag,lines,values)),(outputs,(tag,lines)),(finish,(tag,lines))]
     if tag==15:
-        loser(lines)
-    not_smaller(tag)
+        checks.append((loser,(lines,)))
+    checks.append((not_smaller,(tag,)))
+    failures = []
+    for check,args in checks:
+        try:
+            check(*args)
+        except Exception as e:
+            failures.append(e)
+    if failures:
+        raise ExceptionGroup("Index links "+str(tag),failures)
     return dict(target="NoRugText.LockStays",scope=__doc__,rows=16,
                 index_stores=32,merges=merges,formal_equivalence=False,
                 history_proved=False)
