@@ -314,6 +314,19 @@ follow the single hit into the quantity and both purses. These proofs use
 the projected record, division, margin and settlement lemmas. They do not
 provide a single implication from the original call predicates to all guards.
 
+[Trade forecasts](current_trade_forecast.py) use the original market funds,
+the denominator after both bookings and the agreed signed position on
+each of 16 visits. The price and size come from the returned quote on 23.
+The same symbolic book supplies the eight cash tests and the eight closing
+tests. Reductions at the mark use Ready alone for the debt test. One-unit
+shortfalls are negative controls on the projected inequalities. The bridge
+still uses the scalar booking, rounding, share and row-selection results.
+
+[Takeover](current_takeover_total.py) follows the six share calculations,
+the ordered split and each margin denominator into the cash tests on the
+selected visit. It distinguishes complete removal from a partial transfer,
+including a fractional remainder on a cut side.
+
 ### Record and history checks
 
 The [price contract](price_authority.root) checks both alternatives of
@@ -386,6 +399,22 @@ uses a common map for repeated recipients. It relies on the unsigned
 release witnesses and reached-record premises. The history checks still
 need all the conditions of Sane and each required witness to hold on the
 same reachable chain. No history flag is inferred from the list of proofs.
+
+[The paired step](current_history_induction.py) uses a common choice of
+participants for the two raw bases, active count, gains and protections.
+It includes the debit to the losing position on 15. [The DEX exit
+step](current_exit_induction.py) starts at resolved markets and composes
+claims for eight physical rows with the signed withdrawal, allowing a
+recipient to appear more than once. It assumes the earlier unsigned steps
+have supplied those records.
+
+[CoreHistory](CoreHistory.lean) checks a conditional induction on the
+original Lean history constructors. MatchesOnBooks requires a matching
+successful Core step on a state with Sane, exact counts and the conditional
+vault guarantees. The induction recovers those inputs from each preceding
+prefix using the upstream HistoryOps theorems, including reaping and time.
+Instantiating MatchesOnBooks with the generated Rootbit entrypoint is an
+open obligation. The scalar and row checks do not discharge it.
 
 ### Evidence
 

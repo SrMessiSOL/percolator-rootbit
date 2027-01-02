@@ -93,6 +93,45 @@ def queries(v):
                 accepted == allowed, z.Implies(rate == fee, need == held)))
 
 
+def split_bounds(x, b, o, h, q, a, c):
+    return z.And(0 < q, q <= h, h <= o, o <= b, x <= b, 0 < a, a <= c, c <= a+1,
+                 c <= x, x+o <= b+h, q <= a, z.Implies(q < h, c < x),
+                 z.Implies(b == o, z.And(h == x, a == q, c == q)))
+
+
+def euclidean():
+    # The same generated tuple of inequalities is instantiated over the
+    # reals for product reasoning, and over the integers for the strict
+    # one-unit gaps. No user-supplied quotient estimates are consumed.
+    def bounds(x, b, o, h, q, a, c):
+        return z.And(h < o+1, a > 0, a <= c, c < a+2, c < x+1,
+                     x+o < b+h+1, q < a+1, z.Implies(q+1 <= h, c < x),
+                     z.Implies(b == o, z.And(h <= x, x < h+1, a <= q, q <= c, c < q+1)))
+    names = "old_units old_basis oi held qty added retired_ceil"
+    x, b, o, h, q, a, c = args = z.Reals(names)
+    # h = floor(x*o/b), a = floor(q*b/o), c = ceil(q*b/o). These are
+    # the exact three products and divisors checked at the use sites.
+    pre = z.And(0 < x, x <= b, 0 < o, o <= b, 1 <= q, q <= h,
+                h*b <= x*o, x*o < (h+1)*b, a*o <= q*b, q*b < (a+1)*o,
+                (c-1)*o < q*b, q*b <= c*o)
+    prove("15 floor and ordinary ceil before full retirement", pre, bounds(*args), "QF_NRA")
+    x, b, o, h, q, a, c = args = z.Ints(names)
+    prove("15 integer inputs to the actual two splits",
+          z.And(bounds(*args), x <= b, 0 < o, o <= b, 1 <= q, q <= h),
+          split_bounds(*args))
+    # Connect the two products of each new rate calculation to the
+    # old one. For both pairs the price and both rates must be shared.
+    y, u, oi, price = z.Reals("new_count old_count oi mark")
+    prove("15 compared notionals from one mark",
+          z.And(0 <= y, y <= u, u <= oi, price >= 0, oi*price <= VALUE*10**6),
+          z.And(0 <= y*price, y*price <= u*price, u*price <= VALUE*10**6), "QF_NRA")
+    m, i = z.Reals("mm_rate im_rate")
+    prove("15 both pairs of margin products",
+          z.And(0 <= y, y <= u, 0 <= m, m <= i, i <= 10000),
+          z.And(0 <= u*m, u*m <= u*i, u*i <= u*10000,
+                0 <= y*m, y*m <= y*i, y*m <= u*m, y*i <= u*i), "QF_NRA")
+
+
 def split(v, long):
     # In particular c177 is the *ordinary ceil*, NOT the value after the
     # override. c179, c390 and c410 must themselves select the full row.
@@ -102,9 +141,7 @@ def split(v, long):
     post = b-gone+a
     debit = least(nominal, share_due)
     pre = z.And(words(x, b, other, o, h, q, a, c, legs, lock, share_due, gross, nominal),
-                0 < q, q <= h, h <= o, o <= OI, o <= b, b <= RAW, o <= other, other <= RAW,
-                x <= b, 0 < a, a <= c, c <= a+1, c <= x, x+o <= b+h, q <= a,
-                z.Implies(q < h, c < x), z.Implies(b == o, z.And(h == x, a == q, c == q)),
+                split_bounds(x, b, o, h, q, a, c), o <= OI, b <= RAW, o <= other, other <= RAW,
                 share_due <= lock, 1 <= legs, legs < 2**63)
     for dest, u, w, den, up in (
             (57, 55, 53, 54, False), (172, 163, rd(13), Z(10**6), False),
@@ -127,11 +164,11 @@ def split(v, long):
     results = [53, 54, 55, 59, 179, 183, 184, 376, 379, 397, 399, 390, 410,
                392, 412, 394, 414, 544, 549, 553, 558, 559, 598, 599]
 
-    def expected(O, B, X, H, G, F, N, ql, al, qs, ass, gl, gs, ol, os, bl, bs,
+    def expected(O, B, X, H, G, F, N, ql, al, qs, opened_short, gl, gs, ol, os, bl, bs,
                  bid, ask, live, ob, db, oa, da):
         y, w = (bid, ask) if long else (ask, bid)
         return z.And(O == o, B == b, X == x, H == h, G == gone,
-                     ql == al, qs == ass, ql == (q if long else 0), qs == (0 if long else q),
+                     ql == al, qs == opened_short, ql == (q if long else 0), qs == (0 if long else q),
                      gl == (G if long else 0), gs == (0 if long else G),
                      F == debit, N+F == lock, ol == o, os == o,
                      bl == (post if long else other), bs == (other if long else post),
@@ -251,6 +288,7 @@ def verify(tag, t, source):
     require(tag == 15 and t.typed and t.group_size == 16 and not t.calls and
             sha256(source.encode()).hexdigest() == PINS[15][1], "15 actual hit source")
     e, proofs = Edges(tag, t), Proofs()
+    euclidean()
     for i in range(16):
         scan = Visit(e, proofs, (i,), True)
         v = Visit(e, proofs, (i,), False)

@@ -1,9 +1,10 @@
 import Percolator.Core.Audit.Never
+import Percolator.Core.Proofs.HistoryOps
 
 /-! Conditional transport of Core history promises. The candidate entrypoint
 must model the actual port. This file supplies neither that model nor a proof
-of its local simulation. The reference proofs are explicit arguments so that
-this module imports only the statements and their dependencies. -/
+of its local simulation. The reachable-prefix induction below uses the
+audited HistoryOps proofs at each prefix of the same history. -/
 
 set_option autoImplicit false
 namespace Rootbit.CoreHistory
@@ -112,6 +113,83 @@ theorem fundingUnderTheCap (h : Simulates p Percolator.Core.program)
 example : CountsAreExactFor Percolator.Core.program = Never.CountsAreExact := rfl
 example : FundingUnderTheCapFor Percolator.Core.program = Headline.FundingUnderTheCap := rfl
 
+/-! A sufficient local simulation on valid books only. This is weaker
+than asking for agreement on arbitrary corrupt records. The induction
+constructs the reference history and obtains the state premises for
+the next call. In particular operation 13 gets sanity for every DEX. -/
+
+def Books (dep : Deployment) (c : Chain) : Prop :=
+  (∀ dex, Sane c dep.progId dex) ∧
+  (∀ dex, Exact.ExactCounts c dep.progId dex) ∧
+  ∀ dex, DexOf c dep.progId dex →
+    let vault := (dexAt c dex).vaultPda
+    OnlyItSigns dep vault → Headline.VaultIsThere c dex ∧ VaultCovers c dep.progId dex vault
+
+abbrev referenceDep (dep : Deployment) := withProgram dep Percolator.Core.program
+
+theorem booksOfPrefix {dep : Deployment} {c : Chain}
+    (r : Reached Percolator.Core.program (referenceDep dep) c) : Books dep c :=
+  ⟨(Percolator.Core.Proofs.Never.reached_sane Percolator.Core.Proofs.Never.opsStep r).2,
+   fun dex => Percolator.Core.Proofs.Never.countsAreExact _ _ dex r,
+   fun dex isDex => (Percolator.Core.Proofs.Never.staysSane _ _ dex r isDex).2⟩
+
+def MatchesOnBooks (entry : EntryPoint) : Prop :=
+  ∀ (dep : Deployment) (a b : Chain) (ms : List TxAccMeta) (sg : List Pubkey)
+    (ix : ByteArray) (calls : List CpiCall),
+    dep.entrypoint = entry → Books dep a →
+    EntryStep dep a (.ours ms sg ix calls) b →
+    EntryStep (referenceDep dep) a (.ours ms sg ix calls) b
+
+theorem prefixStep (h : MatchesOnBooks p) {dep : Deployment} (installed : dep.entrypoint = p)
+    {a b : Chain} {e : TxEntry} (r : Reached Percolator.Core.program (referenceDep dep) a)
+    (one : EntryStep dep a e b) : EntryStep (referenceDep dep) a e b := by
+  cases e with
+  | ours ms sg ix calls => exact h dep a b ms sg ix calls installed (booksOfPrefix r) one
+  | other pid =>
+    cases one with
+    | other different rules clock => exact .other different rules clock
+
+theorem advance {dep : Deployment} {a b : Chain} {es : List TxEntry}
+    (r : Reached Percolator.Core.program dep a) (path : HistoryPath (EntryStep dep) a es b) :
+    Reached Percolator.Core.program dep b := by
+  obtain ⟨entry, ne, start, before, fresh, prefixPath⟩ := r
+  exact ⟨entry, ne, start, _, fresh, Percolator.Core.Proofs.Never.path_append prefixPath path⟩
+
+theorem replayPrefix (h : MatchesOnBooks p) {dep : Deployment} (installed : dep.entrypoint = p)
+    {a b : Chain} {es : List TxEntry} (path : HistoryPath (EntryStep dep) a es b)
+    (r : Reached Percolator.Core.program (referenceDep dep) a) :
+    HistoryPath (EntryStep (referenceDep dep)) a es b := by
+  induction path with
+  | nil => exact .nil _
+  | entry one _ ih =>
+    have step := prefixStep h installed r one
+    exact .entry step (ih (advance r (.entry step (.nil _))))
+  | reap _ ih => exact .reap (ih (advance r (.reap (.nil _))))
+  | time slot accts _ ih => exact .time slot accts (ih (advance r (.time slot accts (.nil _))))
+
+theorem booksReached (h : MatchesOnBooks p) {dep : Deployment} {c : Chain}
+    (r : Reached p dep c) : Books dep c := by
+  obtain ⟨entry, ne, start, es, fresh, path⟩ := r
+  have initial : Reached Percolator.Core.program (referenceDep dep) start :=
+    ⟨rfl, ne, start, [], fresh, .nil _⟩
+  exact booksOfPrefix (advance initial (replayPrefix h entry path initial))
+
+def StaysSaneFor (entry : EntryPoint) : Prop :=
+  ∀ (dep : Deployment) (c : Chain) (dex : Pubkey), Reached entry dep c →
+    DexOf c dep.progId dex →
+    let vault := (dexAt c dex).vaultPda
+    Sane c dep.progId dex ∧
+    (OnlyItSigns dep vault → Headline.VaultIsThere c dex ∧ VaultCovers c dep.progId dex vault)
+
+example : StaysSaneFor Percolator.Core.program = Headline.StaysSane := rfl
+
+theorem staysSaneOnBooks (h : MatchesOnBooks p) : StaysSaneFor p := by
+  intro dep c dex reached isDex
+  have allBooks := booksReached h reached
+  exact ⟨allBooks.1 dex, allBooks.2.2 dex isDex⟩
+
+#print axioms Rootbit.CoreHistory.booksReached
+#print axioms Rootbit.CoreHistory.staysSaneOnBooks
 #print axioms Rootbit.CoreHistory.historyIff
 #print axioms Rootbit.CoreHistory.reachedIff
 #print axioms Rootbit.CoreHistory.countsAreExact

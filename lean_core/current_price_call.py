@@ -144,7 +144,7 @@ class Chain:
         self.known = [domain]
         self.expected,self.results = {},{}
 
-    def check(self,name,law,allowed,*facts,keep=()):
+    def check(self,name,law,allowed,*facts,keep=(),carry=None):
         p = self.p
         base = z.And(*self.known,law,p.links[name])
         label = "Price.Works "+name
@@ -157,9 +157,17 @@ class Chain:
             cuts = z.And(*facts[:2])
             prove(label+" division outputs",prefix,cuts)
             wins = p.reg(127)==int(name=="long")
+            # Keep the original guards, both index writes and the exact
+            # remainder. Split only on exhaustive Boolean alternatives.
+            # A carry on a one-unit side is impossible, so don't split
+            # the raw==0 case out of either of these satisfiable domains.
+            require(z.is_bool(carry),"missing index carry")
+            result = z.And(*facts,*keep)
             for side in (True,False):
-                prove(label+" results "+str(side),z.And(prefix,cuts,wins==side),
-                      z.And(*facts,*keep))
+                for crossing in (True,False):
+                    branch = z.And(prefix,cuts,wins==side,carry==crossing)
+                    prove(label+" results "+str((side,crossing)),branch,result,
+                          timeout_ms=60_000)
         elif facts or keep:
             prove(label+" results",z.And(base,allowed),z.And(*facts,*keep))
         self.results[name] = z.And(*facts,*keep)
@@ -386,8 +394,9 @@ def verify(project,history):
                 p.operands[name+"_num"][1]==r(132),
                 p.operands[name+"_whole"][0]==q,
                 (r(127 if name=="long" else 174)==1)==win))
+        previous = least(res,units-1)
         chain.check(name,division_law,words(index),r(146+off)==q,r(149+off)==fraction,
-                    credit>=0,credit<units,
+                    credit>=0,credit<units,carry=z.If(win,fraction>=units-previous,fraction>previous),
                     keep=(r(173+off)==index,r(167+off)==credit,words(r(173+off),r(167+off))))
         stores.extend([p.after_word(304+addr)==index,p.after_word(424+addr)==credit])
         interface.extend([words(q,fraction),fraction<units])
