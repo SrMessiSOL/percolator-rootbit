@@ -137,8 +137,8 @@ abbrev referenceDep (dep : Deployment) := withProgram dep Percolator.Core.progra
 theorem booksOfPrefix {dep : Deployment} {c : Chain}
     (r : Reached Percolator.Core.program (referenceDep dep) c) : Books dep c :=
   ⟨(Percolator.Core.Proofs.Never.reached_sane Percolator.Core.Proofs.Never.opsStep r).2,
-   fun dex => Percolator.Core.Proofs.Never.countsAreExact _ _ dex r,
-   fun dex isDex => (Percolator.Core.Proofs.Never.staysSane _ _ dex r isDex).2⟩
+   fun dex => Percolator.Core.Proofs.Never.countsAreExact (referenceDep dep) c dex r,
+   fun dex isDex => (Percolator.Core.Proofs.Never.staysSane (referenceDep dep) c dex r isDex).2⟩
 
 def MatchesOnBooks (entry : EntryPoint) : Prop :=
   ∀ (dep : Deployment) (a b : Chain) (ms : List TxAccMeta) (sg : List Pubkey)
@@ -316,10 +316,10 @@ def BufferFor (entry : EntryPoint) : Prop :=
     min (marketAt c k).bankruptcyBuffer.toNat floor ≤ (marketAt c' k).bankruptcyBuffer.toNat + gone
 
 abbrev Withdrawal (entry : EntryPoint) :=
-  Attempt entry IxOp.withdrawCollateral Percolator.Core.Impl.Withdraw.count
+  Attempt entry IxOp.withdrawCollateral Percolator.Core.Impl.Withdraw.Withdraw.count
 
 def pflKey (d : Withdrawal p) : Pubkey :=
-  (d.account Percolator.Core.Impl.Withdraw.pfl Rec.Portfolio.readBytes).key
+  (d.account Percolator.Core.Impl.Withdraw.Withdraw.pfl Rec.Portfolio.readBytes).key
 
 def MarginPaid (c : Chain) (k : Pubkey) : Prop :=
   let held := Rec.Portfolio.readBytes (c.acctOrEmpty k).data
@@ -332,6 +332,7 @@ def MarginFor (entry : EntryPoint) : Prop :=
 def NoRugFor (entry : EntryPoint) : Prop :=
   LockFor entry ∧ MarginFor entry ∧ GainsFor entry ∧ BufferFor entry
 
+set_option maxHeartbeats 1200000 in
 example : NoRugFor Percolator.Core.program = NoRugText.NoRug := rfl
 
 /-- Change just the code. Keep the actual instruction, account list,
@@ -345,6 +346,7 @@ theorem afterRun {op : UInt8} {n : Nat} (d : Attempt p op n) {post : SvmState}
     d.after = removeEmptied d.c (commitIx d.c d.metas d.sg post) := by
   simp only [Attempt.after, Attempt.committed, d.result_of_run run accepted]
 
+set_option maxHeartbeats 1200000 in
 theorem sameWithdrawal (h : AgreesOnBooks p) {dep : Deployment} {d : Withdrawal p}
     (books : Books dep d.c) (pid : d.pid = dep.progId) (ok : d.ok) :
     (asCore d).ok ∧ (asCore d).after = d.after := by
@@ -353,28 +355,30 @@ theorem sameWithdrawal (h : AgreesOnBooks p) {dep : Deployment} {d : Withdrawal 
   rw [← pid] at step
   obtain ⟨other, ran, _, valid, same⟩ := step d.policy d.fits d.unlinked run accepted
   refine ⟨⟨other, ran, valid⟩, ?_⟩
-  rw [afterRun (asCore d) (post := other) ran valid, afterRun d run accepted]
-  exact congrArg (removeEmptied d.c) same
+  exact (afterRun (asCore d) (post := other) ran valid).trans
+    ((congrArg (removeEmptied d.c) same).trans (afterRun d run accepted).symm)
 
+set_option maxHeartbeats 1200000 in
 theorem noRugOnBooks (h : AgreesOnBooks p) : NoRugFor p := by
   have reference : NoRugText.NoRug := Percolator.Core.Proofs.NoRug.noRug
   have sim := matchesOfAgrees h
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro dep dex k owner floor c last gone r market portfolio minimum path
     have start := reachedOnBooks sim r
-    exact reference.1 _ dex k owner floor c last gone start market portfolio minimum
+    exact reference.1 (referenceDep dep) dex k owner floor c last gone start market portfolio minimum
       (mapTallied sim r.1 path start)
   · intro dep d r pid ok
     obtain ⟨accepted, same⟩ := sameWithdrawal h (booksReached sim r) pid ok
-    rw [← same]
-    exact reference.2.1 (referenceDep dep) (asCore d) (reachedOnBooks sim r) pid accepted
+    have margin : MarginPaid (asCore d).after (pflKey d) :=
+      reference.2.1 (referenceDep dep) (asCore d) (reachedOnBooks sim r) pid accepted
+    exact (congrArg (fun c => MarginPaid c (pflKey d)) same).mp margin
   · intro dep dex k ps c last gone r market live unique portfolios path
     have start := reachedOnBooks sim r
-    exact reference.2.2.1 _ dex k ps c last gone start market live unique portfolios
+    exact reference.2.2.1 (referenceDep dep) dex k ps c last gone start market live unique portfolios
       (mapTallied sim r.1 path start)
   · intro dep dex k floor c last gone r market live minimum path
     have start := reachedOnBooks sim r
-    exact reference.2.2.2 _ dex k floor c last gone start market live minimum
+    exact reference.2.2.2 (referenceDep dep) dex k floor c last gone start market live minimum
       (mapTallied sim r.1 path start)
 
 #print axioms Rootbit.CoreHistory.RugStep.mapTallied
