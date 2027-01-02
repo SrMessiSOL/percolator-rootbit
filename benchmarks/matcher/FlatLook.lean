@@ -49,8 +49,8 @@ private theorem zeroMargin (t : Settle.Terms) (bps : UInt64) :
   rw [Settle.marginFor, Scalar.eval_bind, h]
   rfl
 
-private theorem flatCurrent (m : MarketAsk) (f k cap : UInt64) :
-    (upToDate m ⟨0, 0, f, k, 0, 0, 0, 0⟩ cap).eval = .ok () := by
+private theorem flatCurrent (m : MarketAsk) (f k unpaid cap : UInt64) :
+    (upToDate m ⟨0, 0, f, k, unpaid, 0, 0, 0⟩ cap).eval = .ok () := by
   have add : (checkedAdd 0 0).eval = .ok 0 := by rfl
   have parts (s : Settle.Side) : (Settle.contractsOf s 0 f).eval = .ok 0 := by rfl
   unfold upToDate
@@ -61,27 +61,32 @@ private theorem flatCurrent (m : MarketAsk) (f k cap : UInt64) :
     rfl
   · simp [Scalar.eval_require, Scalar.eval_pure, h, bindOK] <;> rfl
 
-private theorem flatCounts (flags stale : UInt64) :
-    flags ||| ((stale &&& 0) <<< 32) ||| ((stale &&& 0) <<< 33) = flags := by
-  bv_decide
+private theorem checkSide (m : MarketAsk) (p : Position) (cap : UInt64) :
+    (Scalar.ite ((p.long ||| p.short ||| p.mm ||| p.im ||| p.lock) == 0)
+      (Scalar.pure ()) (upToDate m p cap)).eval = (upToDate m p cap).eval := by
+  rw [Scalar.eval_ite]
+  split
+  · rename_i h
+    rcases p with ⟨a, b, f, k, c, d, e, g⟩
+    simp only [beq_iff_eq, orZero] at h
+    obtain ⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := h
+    exact (flatCurrent m f k c cap).symm
+  · rfl
 
 /-- Every input gives the same three words on success or the same error. -/
 theorem flatLookCalc_eq (capT capM qty slot counts credT credM : UInt64)
     (m : MarketAsk) (p q : Position) :
     (lookCalc capT capM qty slot counts credT credM m p q).eval =
     (stockLookCalc capT capM qty slot counts credT credM m p q).eval := by
-  unfold lookCalc
-  split
-  · rename_i h
-    rcases p with ⟨a, b, f, k, c, d, e, g⟩
-    rcases q with ⟨a', b', f', k', c', d', e', g'⟩
-    simp only [beq_iff_eq, orZero] at h
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := h
-    have z : pick (0 ||| 0 ||| 0) 1 0 = 0 := by rfl
-    cases hcredit : (creditOf m 0).eval <;>
-      simp only [stockLookCalc, Scalar.eval_bind, flatCurrent, z, flatCounts, hcredit,
-        show ((0 : UInt64) == 0) = true from rfl, if_true, bindOK, bindErr] <;> rfl
-  · rfl
+  by_cases hqty : qty = 0
+  · subst qty
+    simp only [lookCalc, stockLookCalc, Scalar.eval_bind, checkSide,
+      show ((0 : UInt64) == 0) = true from rfl, if_true]
+    by_cases h : p.unpaid = q.unpaid
+    · cases hc : (creditOf m q.unpaid).eval <;>
+        simp only [Scalar.eval_ite, h, beq_self_eq_true, if_true, hc, bindOK, bindErr] <;> rfl
+    · simp only [Scalar.eval_ite, beq_iff_eq, h, if_false]
+  · simp only [lookCalc, stockLookCalc, Scalar.eval_bind, checkSide, beq_iff_eq, hqty, if_false]
 
 #print axioms flatLookCalc_eq
 end Percolator.Core.Impl.TradeWithMatcher
