@@ -478,7 +478,7 @@ def derive_ledger(reducing):
             old["stale"+s]==bit(expired!=0),f["debt"]<=free]
         cash += free+header
         for a,l,m,i,h in zip(other,locked,mm,im,here,strict=True):
-            domain += [0<=a,a<=1,h>=0,h<=CAP*(1-a),0<=l,l<=m,m<=CAP*a,
+            domain += [0<=a,a<=1,h>=0,h<=MAX*(1-a),0<=l,l<=m,m<=CAP*a,
                        0<=i,i<=CAP*a,z.Implies(free!=0,l==m)]
         if reducing:
             domain.extend([f["needs"]==0,f["paid"]==0,f["got"]==0])

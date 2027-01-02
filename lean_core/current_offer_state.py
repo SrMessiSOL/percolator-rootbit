@@ -524,11 +524,13 @@ def row_induction():
     before = z.Sum(cells)
     read = lambda xs,j: z.Sum([z.If(j==i,x,0) for i,x in enumerate(xs)])
     after = [z.If(index==i,insert,x) for i,x in enumerate(cells)]
+    # Sane bounds cached margins. An old lock in a traded market
+    # need only fit a word. Its replacement is clipped to the new mm.
     bounds = z.And(0<=index,index<8,0<=other,other<8,index!=other,
-        *(z.And(x>=0,x<=CAP) for x in [*cells,insert]))
+                   words(*cells,insert))
     prove("Offer exact slot replacement and other lookup",bounds,z.And(
         read(after,index)==insert,read(after,other)==read(cells,other),
-        z.Sum(after)+read(cells,index)==before+insert,z.Sum(after)<=8*CAP))
+        z.Sum(after)+read(cells,index)==before+insert))
     # Keep all prior fills occupied, including a zero-data row awaiting
     # finish. A new market may consume one of the free slots, a hit never
     # consumes a free slot. EightPlaces counts the union, not the sum.
@@ -553,12 +555,21 @@ def row_induction():
     # last. Empty rows may be erased only if all three columns are zero.
     others,unseen,removed,written,total,new = z.Ints(
         "other_rows not_yet_replaced old_value replaced header new_value")
-    domain = z.And(words(others,unseen,removed,written,total,new),
-        total==others+unseen+written,removed<=unseen,
-        others+unseen-removed+written+new<=8*CAP)
+    # No machine instruction sums the mixed old and new table.
+    # Keep the prefix equality over naturals until all replacements
+    # are complete. EightPlaces bounds the disjoint sets of untouched
+    # and touched rows. Fresh bounds the former, clip and top up the latter.
+    untouched,done,todo = z.Ints("untouched visited pending")
+    domain = z.And(untouched>=0,done>=0,todo>0,untouched+done+todo<=8,
+        words(others,unseen,removed,written,new),total==others+unseen+written,
+        removed<=unseen,others<=untouched*CAP,written<=done*CAP,new<=CAP,
+        z.Implies(todo==1,removed==unseen))
+    updated = total-removed+new
     prove("Offer prefix to full rescan",domain,z.And(
-        total-removed+new==others+(unseen-removed)+(written+new),
-        total-removed+new<=MAX))
+        updated==others+(unseen-removed)+(written+new),written+new<=(done+1)*CAP,
+        z.Implies(todo==1,z.And(updated==others+written+new,updated<=8*CAP,updated<=MAX))))
+    prove("Offer empty fill list rescan",z.And(0<=untouched,untouched<=8,
+          0<=others,others<=untouched*CAP),others<=MAX)
     # The partial reserve gap and free cash telescope in touched order.
     cash,gap,lock,target = z.Ints("cash visited_gap held target")
     old_top = least(cash,gap)
