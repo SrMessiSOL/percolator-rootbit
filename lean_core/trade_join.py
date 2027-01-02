@@ -442,7 +442,10 @@ def verify(tag,t,source):
     lines = [s.strip() for s in source.splitlines()]
     e = Edges(tag,t)
     scan_laws()
-    full,base,payment = walk(e,schema(tag))
+    from trade_full import bind
+    model = schema(tag)
+    full,base,payment = walk(e,model)
+    bind(e,full,base,model)
     topups(e)
     for reduce in ((False,True) if tag==11 else (False,)):
         projection(reduce)

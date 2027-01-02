@@ -6,7 +6,7 @@ Use the generated writes in the next member's reads, including for a
 repeated destination. At the empty table use that same withdrawal, even
 at zero, as the input to the generated owner close.
 
-This is the signed part of Exit. It uses the Reached consequences proved
+This connects Released to the signed part of Exit. It uses the Reached consequences proved
 on decoded projections, the token and owner premises of Exit and the
 SPL and account-close primitive semantics. It does not establish the
 unsigned release schedule, the ABI loader, or an SVM simulation.
@@ -89,6 +89,219 @@ def lists():
           tokens+paid<=MAX)
 
 
+def pending_claim(native,clear,clear_domain,claim,read,claim_domain,claim_step,share):
+    """Send the actual slot and surviving words through 13 and 17."""
+    from current_records import MKTP
+    from source_claim import M, P, promises
+
+    def key(row):
+        return sum(row[16+8*i]*2**(64*i) for i in range(4))
+    def pending(p,m,j,row,wire):
+        return z.And(keys(p,m),p!=m,0<=j,j<8,words(*row.values()),
+            row[0]/256%256==0,row[48]==0,row[72]==0,row[80]==0,row[88]==0,
+            z.If(row[64]==0,z.And(wire==0,row[0]%256==0),
+                 z.And(row[0]%256!=0,key(row)==m,wire==17+256*j)))
+    def witness(p,j,cash,total,row):
+        return native("exit_history_row",p,dict(slot=j),
+             dict(cash=cash,locked=total,stake=row[88],units=row[48],
+                  gain=row[64],clear=0,wire=0))
+
+    # A directional row after the walk requires 13. Bind its actual
+    # index, key, capital, lock and all twelve words to the next phase.
+    port, market = clear.meta[P]["key"],clear.meta["market"]["key"]
+    before = clear.before
+    a = witness(port,clear.i,before[P,104,8],before[P,112,8],clear.original)
+    prove("Exit 13 produces the exact pending claim or an empty row",clear_domain,
+          z.And(clear.ok,a.admit,a.clear==13,a.cash==clear.after[P,104,8],
+                a.locked==clear.after[P,112,8],a.gain==clear.row[64],
+                pending(port,market,clear.i,clear.row,a.wire)),timeout_ms=60000)
+
+    # An already-flat position can skip 13, including at a market which
+    # was resolved before this exit started. Its retained gain is positive.
+    row = {o:z.Int("pending_word_"+str(o)) for o in range(0,96,8)}
+    j,wire = z.Ints("original_slot claim_wire")
+    p,m = claim.meta[P]["key"],claim.meta[M]["key"]
+    cash,total = claim.before[P,104,8],claim.before[P,112,8]
+    gain = row[64]
+    flat = z.And(keys(p,m),p!=m,0<=j,j<8,words(cash,total,*row.values()),cash+total<=MAX,
+                 row[0]%256!=0,row[0]/256%256==0,key(row)==m,gain>0,
+                 row[48]==0,row[72]==0,row[80]==0,row[88]==0)
+    b = witness(p,j,cash,total,row)
+    prove("Exit flat survivor needs only 17",flat,
+          z.And(b.admit,b.clear==0,b.cash==cash,b.locked==total,pending(p,m,j,row,b.wire)))
+
+    # Other rows in the same portfolio may have been processed since
+    # the clear. Read the CURRENT capital and market pots. The selected
+    # row and its index survive intervening writes to other slots.
+    i,o = z.Ints("other_slot limb")
+    prove("Exit separate slots preserve every pending limb",
+          z.And(0<=i,i<8,0<=j,j<8,i!=j,0<=o,o<96),
+          z.Or(136+96*j+o<136+96*i,136+96*j+o>=136+96*(i+1)))
+    first = row[0]
+    loads = {0:first%256,1:first/256%256,2:first/65536%65536,
+             4:first/2**32,8:row[8],16:key(row),
+             **{o:row[o] for o in (48,56,64,72,80,88)}}
+    bind = [(claim.ix[0,1],wire%256),(claim.ix[1,1],wire/256)]
+    bind.extend((x,loads[o]) for (o,n),x in claim.leg.items())
+    def on_row(expr):
+        return instance(expr,bind)
+    f = claim.before
+    amt = lambda o: f[M,o,8]
+    # Use the bound variables of current_release.claim_state, specializing
+    # them below to the very product and quotient of the generated code.
+    wide,q = z.Ints("share_product share_floor")
+    resolved = z.And(*(fits(x,n) for (_,o,n),x in f.items()),
+          words(claim.clock,claim.meta[P]["lamports"],claim.meta[M]["lamports"]),
+          claim.meta[P]["lamports"]>0,claim.meta[M]["lamports"]>0,claim.length==904,
+          f[P,0,4]==PFLO,f[M,0,4]==MKTP,f[P,8,32]==f[M,16,32],f[M,4,1]==2,
+          gain<=amt(376),amt(408)<=amt(416),
+          cash+total+amt(360)+amt(368)+amt(392)+amt(400)<MAX)
+    # The interval is the consequence of Covered and the Euclidean
+    # quotient proved by current_exit_join.arithmetic, including d=0.
+    bounds = z.And(0<=wide,wide<=MAX**2,0<=q,q<=gain,q<=amt(360),
+                   z.Implies(amt(416)==0,q==0))
+    pre = z.And(pending(p,m,j,row,wire),gain>0,resolved,bounds)
+    decoded = on_row(claim_domain)
+    prove("Exit physical survivor supplies all generated inputs of 17",pre,
+          z.And(decoded,wire%256==17,wire/256==j),timeout_ms=45000)
+    collect = native("exit_collect",p,dict(share=share),
+              dict(capital=cash,gain=gain,owed=amt(376),pool=amt(360),
+                   numerator=amt(408),denominator=amt(416)))
+    effects = z.And(on_row(claim_step),collect.admit,
+          collect.capital==on_row(read(claim.after[P,104,8])),
+          collect.owed==on_row(read(claim.after[M,376,8])),
+          collect.pool==on_row(read(claim.after[M,360,8])),
+          *(on_row(read(v))==0 for _,v in claim.clear))
+    prove("Exit source claim clears this row and pays the portfolio",pre,effects,
+          timeout_ms=60000)
+    _,_,product,ratio = promises(claim)
+    product,ratio = z.substitute(product,*bind),z.substitute(ratio,*bind)
+    exact = z.If(amt(416)==0,0,ratio)
+    require(z.eq(product,gain*amt(408)) and z.eq(ratio,product/amt(416)),
+            "Exit pending claim quotient")
+    statement = z.Implies(pre,z.And(decoded,effects))
+    applied = z.substitute(statement,(wide,product),(q,exact))
+    # Replace the outer division first, then its product, to leave
+    # unrelated occurrences of the same position and market untouched.
+    restored = z.substitute(z.substitute(applied,(exact,q)),(product,wide))
+    require(z.eq(restored,statement),"Exit pending specialization")
+
+
+def unsigned_sources(project,history,native):
+    """Prove that a physical row after an unsigned call either has the
+    same active reference or is empty. Check each allowed write shape.
+    """
+    from current_exit_history import UNSIGNED
+    from current_release import clear_state, claim_state
+    from source_walk import parse as parse_walk
+
+    inventory = json.loads((project/"inventory.json").read_bytes())["selectors"]
+    sources = {}
+    for tag in UNSIGNED:
+        key = str(tag)
+        sources[tag] = (project/inventory[key]["output"]).read_text(encoding="ascii")
+        frame = history["selectors"][key]
+        spans = frame["portfolio_write_ranges"]
+        # Together with Native's no-close, no-external-call and no-DEX
+        # conditions, this is the frame used below for the whole prefix.
+        require(all(a>=104 or 4<=a<b<=8 for _,a,b in spans),
+                "unsigned portfolio identity "+key)
+        if tag in (14,16):
+            require(not spans,"market-only operation "+key)
+
+    # Both walk interpreters reject a partial update before byte 56.
+    # Their only other outcome is the twelve-word zeroing loop. Reject
+    # any extra indirect store outside that checked pass.
+    for tag in (10,12):
+        middle,tail = parse_walk(sources[tag],tag,count_closes=tag==12)
+        require(all("store" not in s for s in middle+tail),"walk stores outside visit")
+    header = z.Int("walk_position_header")
+    wipe = z.Bool("walk_wipes_position")
+    parts = z.IntVector("walk_market_lane",4)
+    def key(row):
+        return sum(row[16+8*i]*2**(64*i) for i in range(4))
+    def same(old,new):
+        return z.Implies(new[0]%256!=0,z.And(old[0]%256!=0,key(new)==key(old)))
+    original = {0:header,**{16+8*i:v for i,v in enumerate(parts)}}
+    visited = {o:z.If(wipe,0,v) for o,v in original.items()}
+    check("walk identity through any visit",words(header,*parts),same(original,visited))
+    clear,_,clear_domain,_ = clear_state(sources[13])
+    prove("Exit actual surviving key after 13",clear_domain,same(clear.original,clear.row),
+          timeout_ms=45000)
+    claim,read,domain,effect,share = claim_state(sources[17])
+    pending_claim(native,clear,clear_domain,claim,read,domain,effect,share)
+    require([o for o,_ in claim.clear]==list(range(0,96,8)),"claim row shape")
+    prove("Exit actual erasure at 17",domain,z.And(*(read(v)==0 for _,v in claim.clear)))
+    # An arbitrary sequence of these writes, including a different
+    # holder or another slot. Keep the key's four limbs in LE order.
+    p,q,i,j = z.Ints("owner_portfolio touched_portfolio position_index written_index")
+    a,b,c = z.Ints("first_flag prior_flag next_flag")
+    x,y,t = z.Ints("first_key prior_key next_key")
+    hit = z.And(p==q,i==j)
+    cell = z.And(keys(p,q),0<=i,i<8,0<=j,j<8)
+    check("physical slot address",cell,(8*p+i==8*q+j)==hit)
+    def inherited(old,market,new,next_market):
+        return z.Implies(new%256!=0,z.And(old%256!=0,next_market==market))
+    check("row origin at the empty prefix",cell,inherited(a,x,a,x))
+    check("row origin at an arbitrary prefix",
+          z.And(cell,inherited(a,x,b,y),z.If(hit,inherited(b,y,c,t),z.And(b==c,y==t))),
+          inherited(a,x,c,t))
+
+
+def release_inputs(r, pid, dex, p, to, typed, sums, covered, empty, submit):
+    """Pass from the two whole-market exits to the owner fold."""
+    def table(label):
+        return z.Function(label,z.IntSort(),z.IntSort(),z.IntSort())
+    first, mid, data = (table(name) for name in ("original_chain","unsigned_prefix","new_data"))
+    vault, mint = first(dex,40), first(dex,8)
+    # Arbitrary updates to all mutable market and portfolio data. This
+    # overapproximation permits multi-market writes in the same call.
+    def after(k,o):
+        modified = z.Or(z.And(mid(k,SIZE)==472,o>=0),
+                        z.And(mid(k,SIZE)==904,z.Or(o==4,o>=104)))
+        return z.If(modified,data(k,o),mid(k,o))
+    def identity(s):
+        return z.And(s(p,PROGRAM)==pid,s(p,SIZE)==904,s(p,0)==PFLO,s(p,8)==dex)
+    def frozen(s):
+        fields = ((dex,(PROGRAM,SIZE,SOL,0,5,8,40)),
+                  (p,(PROGRAM,SIZE,SOL,0,8,40)),(mint,(PROGRAM,SIZE,44,45)),
+                  (vault,(PROGRAM,SIZE,EXEC,SOL,0,32,64,72,108,109,129)),
+                  (to,(PROGRAM,SIZE,EXEC,SOL,0,64,108,109)))
+        return z.And(*(s(k,o)==first(k,o) for k,offsets in fields for o in offsets))
+    start = z.And(identity(first),exchange(first,pid,dex),receive(first,dex,p,to),
+                  first(to,64)+first(vault,64)<=MAX)
+    arbitrary = z.Int("any_unsigned_key")
+    check("unsigned frame at zero calls",start,frozen(first))
+    check("unsigned frame at the next call",z.And(start,frozen(mid)),
+          frozen(after),after(arbitrary,SIZE)==mid(arbitrary,SIZE))
+    end = z.And(start,frozen(r))
+    check("token and beneficiary premises at the later slot",end,
+          identity(r),exchange(r,pid,dex),receive(r,dex,p,to),
+          r(to,64)==first(to,64),r(dex,40)==vault,
+          r(to,64)+r(r(dex,40),64)<=MAX)
+
+    # For one market, membership is equality with that market. For a
+    # whole DEX use membership in the list of dead or resolved markets.
+    # AllHolders is a condition on the original chain. Released is a
+    # condition on the result of the unsigned witness, not on the input.
+    member = z.Function("exiting_market",z.IntSort(),z.BoolSort())
+    def market(s,o):
+        return sum(s(p,o+16+8*i)*2**(64*i) for i in range(4))
+    rows = []
+    for o in ROWS:
+        before, now = first(p,o)%256!=0, r(p,o)%256!=0
+        old, new = market(first,o), market(r,o)
+        rows += [z.Implies(before,member(old)),
+                 z.Implies(now,z.And(before,new==old)),
+                 z.Implies(now,z.Not(member(new)))]
+    check("Released plus original membership empties the eight rows",z.And(*rows),empty)
+    # Reached at the end of Unsigned supplies SumsExact, liveness and
+    # VaultCovers on this selection. No separate NoOpenPosition, token
+    # capacity, or recipient-validity hypothesis at this boundary.
+    check("unsigned post supplies the generated ALL precondition",
+          z.And(end,*rows,typed,sums,covered,words(r(to,64))),submit)
+
+
 def owner_calls(project, native):
     w, leg = parse((project/"lookup.root").read_text(encoding="ascii"),
                    current=True,withdraw_all=True)
@@ -137,16 +350,17 @@ def owner_calls(project, native):
     # At a single close the selection has no tail. Positive lamports on
     # present records are the liveness consequence of Reached.
     total, owed, same = z.Ints("tail_free tail_owed tail_to_this_recipient")
-    well = z.And(keys(pid,dex,p,to),words(slot,held),*widths,
+    typed = z.And(keys(pid,dex,p,to),words(slot,held),*widths,
             *(words(r(k,SOL)) for k in accounts.values()),
-            *(z.Implies(r(k,SIZE)>0,r(k,SOL)>0) for k in (dex,p)),
-            exchange(r,pid,dex),r(p,PROGRAM)==pid,r(p,SIZE)==904,
+            *(z.Implies(r(k,SIZE)>0,r(k,SOL)>0) for k in (dex,p)))
+    well = z.And(typed,exchange(r,pid,dex),r(p,PROGRAM)==pid,r(p,SIZE)==904,
             r(p,0)==PFLO,r(p,8)==dex)
     sane = z.And(read(sums_exact(w)),flat)
     covered = z.And(0<=same,same<=total,total<=owed,free+locked+owed<=held)
     can = z.And(receive(r,dex,p,to),words(receipt),receipt+free+same<=MAX)
     common = z.And(well,sane,covered)
     submit = z.And(common,can)
+    release_inputs(r,pid,dex,p,to,typed,read(sums_exact(w)),covered,empty,submit)
     check("7 has valid inputs and is funded",submit,roles,word==MAX,
           read(z.And(*w.domain)),free<=held,receipt+free<=MAX,
           read(w.ok),read(z.And(*w.effects.values())),read(w.qty)==free)
@@ -312,8 +526,12 @@ def verify(project,history):
             native.checked[file] = label,spec["sha256"]
             specs[file] = spec
     lists()
+    joined = json.loads((project/"current-exit_join.json").read_bytes())
+    require(joined["source_sha256"]==native.hashes,"Exit quotient binding")
+    unsigned_sources(project,history,native)
     owner_calls(project,native)
-    return dict(scope=__doc__,targets=["Exit.EverybodyCanLeave","Exit.AlwaysCanClose"],
+    return dict(scope=__doc__,targets=["Exit.EverybodyCanLeave","Exit.AlwaysCanClose",
+                "Exit.EverybodyLeavesADeadMarket","Exit.EverybodyLeavesTheDex"],
                 contracts=[s for f,s in specs.items() if f in native.used],
                 source_sha256=native.hashes,uses=native.used,
                 history_proved=False,formal_equivalence=False)
