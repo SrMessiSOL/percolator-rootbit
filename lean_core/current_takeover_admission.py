@@ -227,8 +227,23 @@ def scan(lines):
     a = Fragment(lines[524:531],{"read_17":header})
     b = Fragment(lines[927:934],{"read_17":header})
     active = z.If(status==0,1,0)
-    prove("15 common scan/fill lending and active",dom,z.And(ok(a),ok(b),
-          a[97]==lend,b[1]==lend,a[100]==active,b[4]==active))
+    # Expose the three Euclidean decompositions separately. A single
+    # mixed mod/div query over the packed word was timing out. Prove
+    # each remainder bound, then instantiate the general quotient law.
+    facts = []
+    upper = status+256*pad+65536*lend
+    low = marker+status*2**32+pad*2**40
+    for value,d,whole,part in ((header,2**48,lend,low),(header,2**32,upper,marker),
+                               (upper,256,pad+256*lend,status)):
+        x,q,r = z.Ints("packed_word quotient remainder")
+        premise = z.And(x==d*q+r,q>=0,0<=r,r<d)
+        result = z.And(x/d==q,x%d==r)
+        prove("15 header Euclidean division "+str(d),premise,result)
+        terms = [(x,value),(q,whole),(r,part)]
+        prove("15 header radix bounds "+str(d),dom,z.substitute(premise,*terms))
+        facts.append(z.substitute(result,*terms))
+    prove("15 common scan/fill lending and active",z.And(dom,*facts),z.And(ok(a),ok(b),
+          a[97]==lend,b[1]==lend,a[100]==active,b[4]==active),timeout_ms=60_000)
     n,prior,gain,live = z.Ints("visited prefix gain live")
     young = z.And(mark>0,slot<=last+age)
     priced = z.Implies(z.And(live==1,long+short!=0),young)
