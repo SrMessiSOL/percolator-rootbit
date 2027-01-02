@@ -305,7 +305,9 @@ def rebuild(e,i,apply):
     for j,role in enumerate(roles(e.tag)):
         raw = plus(*(orient(raw_sides[j][k],raw_sides[1-j][k]) for k in (0,1)))
         same(e.writes[role][12*i+6].value,raw,"margin uses the two posted raw sides")
-    return gate,values
+    from current_trade_forecast import forecast
+    budget = forecast(e,i,read,qty,holdings,gains,orient)
+    return gate,values,budget
 
 
 def projected(row,old,reducing):
@@ -333,9 +335,10 @@ def bind(e,full,base,model=None):
     x,item,_ = model if model is not None else schema(e.tag)
     apply = watched_rule(e.tag)
     actual = EMPTY
+    forecast = EMPTY
     for i in range(16):
         scanned(e,i)
-        gate,leaves = rebuild(e,i,apply)
+        gate,leaves,budget = rebuild(e,i,apply)
         require(set(x)==set(leaves),"not every economic leaf was reconstructed")
         current = {k:instantiate(v,x,leaves) for k,v in item.items()}
         for k in ("mm","im","kept"):
@@ -344,6 +347,7 @@ def bind(e,full,base,model=None):
                 same(e.writes[roles(e.tag)[j]][12*i+offset].value,current[k+s],
                      ("trade word",e.tag,i,k,s))
         actual = totals(actual,selected(gate,current))
+        forecast = totals(forecast,selected(gate,current|budget))
     for key in COLUMNS:
         same(actual[key],full[key],"full reconstructed column "+key)
     for reducing in ((False,True) if e.tag==11 else (False,)):
@@ -357,3 +361,4 @@ def bind(e,full,base,model=None):
               goal,z.substitute(records,*witnesses(row,old)))
         same(instantiate(goal,row|old,full|base),projected(actual,base,reducing),
              "independent instantiation of economic premises")
+    return forecast

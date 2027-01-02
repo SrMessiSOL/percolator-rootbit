@@ -427,13 +427,31 @@ def discharge(e,lines,full,base,payment,reduce):
     at = lines.index("let finishcalc41:u64 = finishstate4 % 65536")+1
     tests = [g.value for (line,pos),g in e.guards.items() if line>=at and not pos]
     require(len(tests)==8,"missing closing trade guard")
-    claim = z.And(*(abstract.read(t) for t in tests))
-    direct = z.And(*(concrete.read(t) for t in tests))
+    # Include the four ordered cash checks on each side before the
+    # physical top-ups. Bind every operand from this very same ledger.
+    first = lines.index("require input_capT >= st_dT else 107")+1
+    cash_tests = [e.guards[k,()].value for k in range(first,first+16,2)]
+    # Cash guards have a smaller cut. The last eight use post-scan
+    # totals, so an alias at a shared carry cannot shadow those totals.
+    left,right = Cut(),Cut()
+    for j,s in enumerate("TM"):
+        entry = e.trace.initial[roles(e.tag)[j]+".cash"]
+        left.bind(entry,old["free"+s])
+        right.bind(entry,base["free"+s])
+        for col in "dfgp":
+            key = "st_"+col+s
+            left.bind(e.trace.env[key],reg[key])
+            right.bind(e.trace.env[key],physical_reg[key])
+    claim = z.And(*(left.read(t) for t in cash_tests),*(abstract.read(t) for t in tests))
+    direct = z.And(*(right.read(t) for t in cash_tests),*(concrete.read(t) for t in tests))
+    require(left.used==set(left.values) and right.used==set(right.values),"unused cash endpoint")
     require(abstract.used==set(abstract.values) and concrete.used==set(concrete.values),
             "unused economic endpoint")
     same(direct,instantiate(claim,row|old,full|base),"instantiated admission conclusion")
     prove("Offer join all native closing guards "+str((e.tag,reduce)),
           z.And(invariant(row),records),claim,timeout_ms=60000)
+    from current_trade_forecast import economic_proof
+    return economic_proof(e.tag,reduce,row,old,full,base,claim,direct)
 
 
 def verify(tag,t,source):
@@ -445,11 +463,14 @@ def verify(tag,t,source):
     from trade_full import bind
     model = schema(tag)
     full,base,payment = walk(e,model)
-    bind(e,full,base,model)
+    forecast = bind(e,full,base,model)
+    from current_trade_forecast import scalar_proofs
+    scalar_proofs()
     topups(e)
+    checks = []
     for reduce in ((False,True) if tag==11 else (False,)):
         projection(reduce)
         induction(reduce)
-        discharge(e,lines,full,base,payment,reduce)
+        checks.append(discharge(e,lines,forecast,base,payment,reduce))
     return dict(targets=list(LABELS[tag]),scope=__doc__,joins=e.cut_count,
-                formal_equivalence=False)
+                forecast=checks,formal_equivalence=False)

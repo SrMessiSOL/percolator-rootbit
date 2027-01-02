@@ -118,8 +118,9 @@ def handler(tag,project,meta,inventory):
     import current_sane_offer, current_offer_setup, take_join, trade_join
     import current_reservations
     if tag==15:
-        import take_full, take_gain
-        joins = (("entry_join",take_join),("economics",take_full),("hit",take_gain))
+        import take_full, take_gain, current_takeover_total
+        joins = (("entry_join",take_join),("economics",take_full),("hit",take_gain),
+                 ("takeover_total",current_takeover_total))
     else:
         joins = (("entry_join",trade_join),)
     admission = current_takeover_admission if tag==15 else current_trade_admission

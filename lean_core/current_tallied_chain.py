@@ -322,6 +322,8 @@ def verify(project,history):
         calls = Fill(tag,native,shared).execute()
         selectors[key] = dict(source_sha256=digest,ordered_calls=calls)
         bindings[key] = digest
-    return dict(contracts=[specs[file] for file in native.used],scope=__doc__,
+    from current_history_induction import verify as check_induction
+    induction = check_induction(project, history, native)
+    return dict(contracts=[specs[file] for file in native.used],scope=__doc__,induction=induction,
         targets=[LOCK,GAINS],selectors=selectors,source_sha256=bindings,uses=native.used,
         history_proved=False,formal_equivalence=False)
