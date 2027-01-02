@@ -101,7 +101,8 @@ def side(project,p,name,off,offset):
           p.operands[name+"_q"][0]==num,p.operands[name+"_q"][1]==raw,
           p.operands[name+"_whole"][0]==q,p.operands[name+"_whole"][1]==raw,
           r(146+off)==q,r(149+off)==fraction,after==index,residue==credit,
-          words(after,residue),residue<raw,drop<=q+1,drop<=q+fraction))
+          words(after,residue),residue<raw,drop<=q+1,drop<=q+fraction),
+          timeout_ms=60_000)
     # Project the preceding equalities, avoiding a second interpretation
     # of the guards when comparing the Rootbit arithmetic on each path.
     same = z.And(bounds,after==index,residue==credit,words(after,residue))

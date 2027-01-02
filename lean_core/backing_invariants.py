@@ -23,9 +23,9 @@ def require(ok, detail):
         raise AssertionError(detail)
 
 
-def prove(name, domain, claim, logic="QF_LIA"):
+def prove(name, domain, claim, logic="QF_LIA", *, timeout_ms=10_000):
     s = z.SolverFor(logic)
-    s.set(timeout=10_000)
+    s.set(timeout=timeout_ms)
     s.add(domain)
     require(s.check() == z.sat, f"{name}: unreachable or unknown premises")
     s.add(z.Not(claim))

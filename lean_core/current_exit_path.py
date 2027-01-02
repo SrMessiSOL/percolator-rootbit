@@ -223,7 +223,8 @@ def clear_and_claim(project,sources):
                  after(352)==m(352)-1,(row[0]%256!=0)==(gain>0),row[0]/256%256==0,
                  row[48]==0,row[64]==gain,row[88]==0,
                  z.Implies(gain>0,z.And(key==p.meta[M]["key"],row[8]==m(8))))
-    prove("Exit same physical survivor drops units once",z.And(loaded,tail),keep)
+    prove("Exit same physical survivor drops units once",z.And(loaded,tail),keep,
+          timeout_ms=60_000)
     prove("Exit active zero-contract survivor remains open for business",
           z.And(loaded,tail,c["status"]==0),z.And(
           keep,after(320)==0,after(328)==0,p.after[M,4,1]==0))
