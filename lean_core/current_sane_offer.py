@@ -71,12 +71,26 @@ def live_status(tag,lines):
         body = header+lines[gate-9:gate+1]
     marker,status,pad,front,mark = z.Ints("marker status pad front mark")
     encoded = marker+status*2**32+pad*2**40+front*2**48
-    f = block(body,{"step_read_17":encoded,"step_read_13":mark})
+    # Decode before introducing the market predicates. Use Euclidean
+    # quotient witnesses for the two radix cuts to avoid mixing packed
+    # 64-bit literals and products of the branch flags in one query.
+    word = z.Int("status_word")
+    upper = status+256*pad+65536*front
+    read = block(body[:3],{"step_read_17":word})
+    prove("Offer actual header extraction",words(word),
+          z.And(read.ok,*read.flags,read[3]==word/2**32%256))
+    f = block(body[3:],{3:status,"step_read_13":mark})
     typed = z.And(words(marker,status,pad,front,mark),marker<2**32,
                   status<256,pad<256,front<65536)
+    for dividend,q,r,d in ((encoded,upper,marker,2**32),(upper,pad+256*front,status,256)):
+        prove("Offer status decomposition "+str(d),typed,
+              z.And(dividend==q*d+r,words(dividend,q),0<=r,r<d))
+        a,b,c = z.Ints("dividend quotient remainder")
+        prove("Offer status unique quotient "+str(d),
+              z.And(b>=0,c>=0,c<d,a==b*d+c),z.And(a/d==b,a%d==c))
     expected = status==0 if tag==15 else z.And(status<=1,mark!=0)
     prove("Offer status of a newly reserved position "+str(tag),typed,
-          z.And(*f.flags,f[3]==status,f.ok==expected,z.Implies(f.ok,status!=2)))
+          z.And(*f.flags,f.ok==expected,z.Implies(f.ok,status!=2)))
     return gate+1
 
 
@@ -145,8 +159,12 @@ def matcher(e,lines):
     # the owner. Use the low 32 bits, just as Audit.Accounts does.
     mem = z.Array("matcher_data",z.IntSort(),z.IntSort())
     pos = Z(-144)
-    prove("Offer matcher low marker",z.BoolVal(True),
-          read_bytes(mem,pos,4)==read_bytes(mem,pos,8)%2**32,"QF_AUFLIA")
+    low,high = read_bytes(mem,pos,4),read_bytes(mem,pos+4,4)
+    prove("Offer matcher header decomposition",z.BoolVal(True),
+          z.And(read_bytes(mem,pos,8)==low+high*2**32,0<=low,low<2**32),"QF_AUFLIA")
+    lo,hi = z.Ints("marker_lo marker_hi")
+    prove("Offer matcher low marker",z.And(0<=lo,lo<2**32),
+          (lo+hi*2**32)%2**32==lo)
     p,target,previous,returned,first = z.Ints("pid target previous returned first")
     size,magic = z.Ints("returned_size original_marker")
     old_size = z.Int("original_size")
